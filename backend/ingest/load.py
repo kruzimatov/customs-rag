@@ -1,0 +1,94 @@
+"""Sync chunks into Postgres, then embed the chunks that have no vector yet.
+
+Run: python -m ingest.load md_files [--lex 4587239 ...] [--yes]
+Safe to rerun: unchanged chunks keep their embedding and are never paid for twice.
+"""
+import argparse
+from pathlib import Path
+
+import numpy as np
+import psycopg
+import tiktoken
+from langchain_openai import OpenAIEmbeddings
+from pgvector.psycopg import register_vector
+
+from app import config
+from ingest.chunker import chunk_file, embed_text
+
+BATCH = 100
+
+UPSERT_DOC = """
+INSERT INTO documents (lex_id, title, form, status, entry_into_force, adopted_by, source_url, file)
+VALUES (%(lex_id)s, %(title)s, %(form)s, %(status)s, %(entry_into_force)s, %(adopted_by)s, %(source_url)s, %(file)s)
+ON CONFLICT (lex_id) DO UPDATE SET
+    title = EXCLUDED.title, form = EXCLUDED.form, status = EXCLUDED.status,
+    entry_into_force = EXCLUDED.entry_into_force, adopted_by = EXCLUDED.adopted_by,
+    source_url = EXCLUDED.source_url, file = EXCLUDED.file
+"""
+
+UPSERT_CHUNK = """
+INSERT INTO chunks (id, lex_id, path, text, inferred)
+VALUES (%(id)s, %(lex_id)s, %(path)s, %(text)s, %(inferred)s)
+ON CONFLICT (id) DO UPDATE SET
+    lex_id = EXCLUDED.lex_id, path = EXCLUDED.path, text = EXCLUDED.text, inferred = EXCLUDED.inferred,
+    embedding = CASE WHEN chunks.path = EXCLUDED.path AND chunks.text = EXCLUDED.text
+                     THEN chunks.embedding END
+"""
+
+
+def sync(conn, files):
+    """Write documents and chunks; drop chunks that no longer exist in a file."""
+    lex_ids = []
+    for f in files:
+        doc, chunks = chunk_file(f)
+        lex_ids.append(doc["lex_id"])
+        conn.execute(UPSERT_DOC, doc)
+        conn.execute(
+            "DELETE FROM chunks WHERE lex_id = %s AND NOT id = ANY(%s)", (doc["lex_id"], [c["id"] for c in chunks])
+        )
+        with conn.cursor() as cur:
+            cur.executemany(UPSERT_CHUNK, chunks)
+    conn.commit()
+    # ponytail: documents whose file was removed stay in the DB; delete by lex_id when that happens
+    return lex_ids
+
+
+def embed_missing(conn, lex_ids, yes):
+    rows = conn.execute(
+        "SELECT id, path, text FROM chunks WHERE embedding IS NULL AND lex_id = ANY(%s) ORDER BY id", (lex_ids,)
+    ).fetchall()
+    texts = [embed_text({"path": path, "text": text}) for _, path, text in rows]
+    enc = tiktoken.encoding_for_model(config.EMBED_MODEL)
+    print(f"{len(rows)} chunks to embed, {sum(len(enc.encode(t)) for t in texts)} tokens ({config.EMBED_MODEL})")
+    if not rows or (not yes and input("Embed now? This is a paid API call. [y/N] ").strip().lower() != "y"):
+        return
+    model = OpenAIEmbeddings(model=config.EMBED_MODEL)
+    for i in range(0, len(rows), BATCH):
+        vectors = model.embed_documents(texts[i : i + BATCH])
+        with conn.cursor() as cur:
+            cur.executemany(
+                "UPDATE chunks SET embedding = %s WHERE id = %s",
+                [(np.array(v), r[0]) for v, r in zip(vectors, rows[i : i + BATCH])],
+            )
+        conn.commit()  # each batch is saved, so a crash loses at most one batch
+        print(f"embedded {min(i + BATCH, len(rows))}/{len(rows)}")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("folder")
+    ap.add_argument("--lex", nargs="*", help="only these Lex IDs")
+    ap.add_argument("--yes", action="store_true", help="skip the cost confirmation")
+    a = ap.parse_args()
+    files = sorted(Path(a.folder).glob("*.md"))
+    if a.lex:
+        files = [f for f in files if any(f"**Lex ID:** {x}\n" in f.read_text(encoding="utf-8")[:500] for x in a.lex)]
+    with psycopg.connect(config.DATABASE_URL) as conn:
+        register_vector(conn)
+        lex_ids = sync(conn, files)
+        print(f"synced {len(files)} files")
+        embed_missing(conn, lex_ids, a.yes)
+
+
+if __name__ == "__main__":
+    main()
