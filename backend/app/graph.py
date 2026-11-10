@@ -57,14 +57,19 @@ def not_found(state: State):
     return {"status": "not_found", "answer": [], "messages": [AIMessage(NOT_FOUND)]}
 
 
-def respond(state: State):
-    groups = []  # consecutive sentences with the same sources share one citation mark
-    for s in state["answer"]:
+def group_sentences(answer):
+    """Consecutive sentences with the same sources share one citation mark: [(texts, ids), ...]."""
+    groups = []
+    for s in answer:
         if groups and groups[-1][1] == s["citation_ids"]:
             groups[-1][0].append(s["text"])
         else:
             groups.append(([s["text"]], s["citation_ids"]))
-    text = " ".join(f"{' '.join(texts)} [{', '.join(ids)}]" for texts, ids in groups)
+    return groups
+
+
+def respond(state: State):
+    text = " ".join(f"{' '.join(texts)} [{', '.join(ids)}]" for texts, ids in group_sentences(state["answer"]))
     return {"status": "answered", "messages": [AIMessage(text)]}
 
 
@@ -113,7 +118,9 @@ def ask(graph, question, conversation_id):
         "status": out["status"],
         "text": out["messages"][-1].content,
         "answer": out.get("answer", []),
-        "sources": [d.metadata for d in out.get("docs", [])] if out["status"] == "answered" else [],
+        "sources": [{**d.metadata, "text": d.page_content} for d in out.get("docs", [])]
+        if out["status"] == "answered"
+        else [],
     }
 
 

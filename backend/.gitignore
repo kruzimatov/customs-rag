@@ -5,6 +5,5 @@ __pycache__/
 .DS_Store
 *.webloc
 
-# client data, keep local
-md_files/
+# client documents, keep local
 prd/
