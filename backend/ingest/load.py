@@ -49,7 +49,7 @@ def sync(conn, files):
         with conn.cursor() as cur:
             cur.executemany(UPSERT_CHUNK, chunks)
     conn.commit()
-    # ponytail: documents whose file was removed stay in the DB; delete by lex_id when that happens
+    # documents whose file was removed stay in the DB; delete them by lex_id
     return lex_ids
 
 

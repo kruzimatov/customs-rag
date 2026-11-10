@@ -1,118 +1,130 @@
-# customs-rag: System Design (draft for discussion)
+# System design
 
-Status: proposal. Decisions marked OPEN are not made yet.
-Inputs: task card (prd/), `Customs Q&A API Technical Plan and Model Choices.docx`, corpus in `md_files/`.
+Question answering over Uzbek regulations from lex.uz. Answers are in Russian, come only from the corpus,
+and cite the exact provision. If the corpus has no answer, the system says so; if the question is unclear, it asks.
 
-## 1. Corpus facts (measured on md_files/, 2026-11-09)
+## Corpus
 
-- 301 Markdown files, 25 MB total. Median file 36 KB, smallest 1.4 KB, largest 2.1 MB (Налоговый кодекс).
-- Big codes: Налоговый кодекс 2.1 MB, Кодекс об адм. ответственности 1.0 MB, Таможенный кодекс 0.9 MB.
-- Source is lex.uz: Uzbek law, not EAEU customs code.
-- Body text: 298 files Russian, 3 files Uzbek Cyrillic. Titles are often Uzbek.
-- All 301 files have `Lex ID` and `Source`. 46 files miss `Status` / `Document form` lines.
-- Status values are mixed in 3 scripts: Действующий, Амалда, Amalda (in force); Утративший силу, Ўз кучини йўқотган, O‘z kuchini yo‘qotgan (repealed). Need one normalised field.
-- 178 files contain Markdown tables. 0 images. No PDF parsing or OCR needed.
+- 301 Markdown files in `md_files/`, 25 MB. Median file 36 KB, largest 2.1 MB (Налоговый кодекс).
+- 298 files have Russian body text, 3 are in Uzbek. Titles are often in Uzbek.
+- Every file starts with a metadata block: Lex ID, Source, and usually Status, Document form, Entry into force, Adopted by.
+  46 files have no Status line. Status values appear in three scripts (Действующий / Амалда / Amalda).
+- 178 files contain Markdown tables (tariff lists and similar). No images, no scans.
 
-Structure, two kinds:
-- Codes: `## Раздел`, `### Глава`, `#### Статья N. Title`, then parts, пункты, подпункты `а)`. Таможенный кодекс has 421 статьи headings.
-- Decrees (Постановление, Указ, Приказ): no статьи. Numbered пункты `1.`, `2.`, подпункты `а)`, often an attached ПРИЛОЖЕНИЕ / Положение with its own `### N-глава`.
+Two structures:
 
-Traps:
-- Пункт numbers restart inside one document (постановление 1-2, then приложение 1-10). Citation ID needs the part.
-- Some пункт numbers lost in conversion (sample doc: definitions with no "1."). Parser must infer or flag.
-- Exact strings matter: "№ ПП-4230", "№ 202", "ст. 18". Needs keyword search, not only vectors.
+- Codes and laws: `Раздел` > `Глава` > `Статья N` > пункты `1)` > подпункты `а)`.
+  Heading levels (`##` to `#####`) differ between files.
+- Decrees (Постановление, Указ, Приказ): numbered пункты `1.` and one or more `ПРИЛОЖЕНИЕ` parts, each restarting at 1.
 
-## 2. Architecture
+## Architecture
 
 ```
-OFFLINE (plain Python, run once and on re-index)
-md_files -> parse header -> split by structure -> chunk + citation ID + metadata
-         -> embeddings -> PostgreSQL (pgvector + Russian full-text)
+Ingestion (plain Python, run once and on re-index)
+  md_files/*.md -> chunker -> chunks with citation IDs -> OpenAI embeddings -> PostgreSQL
 
-ONLINE (LangGraph, per question)
-question -> rewrite (follow-up, typos, abbreviations) -> clarify?
-         -> hybrid search (BM25 + vector, RRF) -> [rerank] -> enough evidence?
-         -> generate answer with citation IDs -> verify citations -> response
-             no evidence -> "not found in the documents"
+Answering (LangGraph, per question)
+  question -> rewrite -> retrieve -> evidence check -> generate -> verify -> answer
 ```
 
-Why ingestion is not in LangGraph: chunk boundaries and IDs must be exact and repeatable. Same view in the Technical Plan doc.
+Ingestion is plain code because citation IDs must be exact and identical on every run.
 
-## 3. Decisions
+## Chunking (`ingest/chunker.py`)
 
-| # | Decision | Options | Recommendation | Why | Status |
-|---|---|---|---|---|---|
-| 1 | Database | Postgres+pgvector; Qdrant; Chroma; MongoDB+Pinecone | Postgres + pgvector | One system for vectors, Russian full-text, metadata, date filter, chat memory. Pinecone has no real BM25; two DBs must stay in sync | DECIDED |
-| 2 | Chunk unit | статья; пункт; подпункт; fixed size | One chunk per пункт (codes: per статья part/пункт), подпункты inside | F1 is exact match on paragraph IDs. Confirm with PM how deep gold IDs go | DECIDED (pending PM on gold depth) |
-| 3 | Big chunks | keep; split | Split long статьи by пункт, keep parent ID | Codes have very long статьи | OPEN |
-| 4 | Chunk header | none; structural | Doc title + part + глава + статья/пункт prepended before embedding | Short пункт keeps its context | OPEN |
-| 5 | Tables | keep as Markdown; flatten | Keep Markdown table inside its пункт chunk | 178 files have tables | OPEN |
-| 6 | Embeddings | BGE-M3 local; cloud API (OpenAI / Gemini) | Demo: cloud API if allowed. Final: compare BGE-M3 vs API on golden set | lex.uz is public text, low privacy risk. Confirm with PM | OPEN |
-| 7 | Search | vector only; hybrid | Hybrid: Postgres full-text (russian) + pgvector, merged with RRF (k=60) | Exact numbers and terms + paraphrased questions | OPEN |
-| 8 | Reranker | now; after demo | After demo, bge-reranker-v2-m3 | Precision gain, not needed to show flow | OPEN |
-| 9 | LLM | API model; local | API model the team has a key for | Speed for demo; compare vendors later on golden set | OPEN |
-| 10 | Flow | LangGraph | rewrite, retrieve, decide, generate, verify | Already chosen | DECIDED |
-| 11 | Follow-ups | LangGraph checkpointer | conversation_id = thread_id | Built-in memory | OPEN |
-| 12 | Demo UI | Streamlit template | Yes, demo only | UI is out of scope for the PR | DECIDED |
-| 13 | API | FastAPI | After demo, before PR | Required deliverable (REST) | OPEN |
+One chunk per пункт.
 
-## 4. Citation ID scheme (proposal)
+- The metadata block becomes a `documents` row. Status is normalised to `in_force`, `repealed` or `unknown`.
+- Headings are recognised by their words, not their level: `Статья N` opens a статья, `ПРИЛОЖЕНИЕ` opens a new part.
+  Other headings (глава, раздел, боб, §) only update the path.
+- Пункт markers: `N.` or `N)`. The first style seen in a статья or part is used for splitting; the other style stays inside the chunk.
+- Подпункты (`а)`), tables and plain lines stay inside their пункт.
+- The intro text of a статья is added to each of its пункты.
+- If пункт numbers restart inside a статья, they are lists inside части, so the whole статья is one chunk.
+- If numbering restarts outside статьи without a ПРИЛОЖЕНИЕ heading, a new part starts.
+- Text before пункт 2 with no пункт 1 becomes пункт 1 with `inferred = true`.
+- Chunks over 6,000 characters are split into pieces at line boundaries. Each piece repeats the first line and,
+  inside a table, the table header. Single lines over 6,000 characters are cut at sentence ends.
+- Embedded text = path + chunk text.
+
+### Citation IDs
 
 ```
-lex-<LexID>/<part>/<path>
-lex-4587239/main/p-2           постановление, пункт 2
-lex-4587239/pril-1/ch-2/p-3/a  приложение 1, глава 2, пункт 3, подпункт а
-lex-<TK id>/st-18/p-1          Таможенный кодекс, статья 18, пункт 1
+lex-<LexID>/<part>[/st-<N>][/p-<N>][#<piece>]
+
+lex-4587239/main/p-2            decree, пункт 2
+lex-4587239/pril-1/p-3          приложение 1, пункт 3
+lex-2876352/main/st-18/p-1      Таможенный кодекс, статья 18, пункт 1
+lex-97661/main/st-175²          статья 175² (written "175 ^2" or "175 ²" in the source)
+lex-3802366/pril-1#4            piece 4 of a long chunk; the citation is lex-3802366/pril-1
 ```
 
-Must match the format used in the golden dataset. Ask PM.
+Parts are `main`, `pril-N` (after a ПРИЛОЖЕНИЕ heading) or `part-N` (numbering restart).
+Result on the corpus: 17,207 chunks, no duplicate IDs, 31 inferred.
 
-## 5. Data model (minimum)
+## Storage (`sql/schema.sql`)
 
-- documents: lex_id, title, form, status (normalised: in_force / repealed / unknown), entry_into_force, adopted_by, source_url, file.
-- chunks: id (citation ID), lex_id, part, path, heading text, text, embedding, tsvector.
-- Later: chunk_links (cross-references, amends, repeals) for `as_of_date` and expansion.
+PostgreSQL 17 with pgvector.
 
-## 6. Demo scope (tomorrow)
+- `documents`: lex_id, title, form, status, entry_into_force, adopted_by, source_url, file.
+- `chunks`: id (citation ID), lex_id, path, text, inferred, `embedding vector(1536)`,
+  `tsv` (generated full-text column, `russian` configuration).
+- Indexes: HNSW (cosine) on `embedding`, GIN on `tsv`, B-tree on `lex_id`.
+- LangGraph creates its own checkpoint tables for chat memory.
 
-Include:
-- Ingest all 301 files with structure-aware chunker.
-- Hybrid search.
-- Answers in Russian with citations (document + пункт / статья).
-- "Not found in the documents" on weak evidence.
-- Follow-up questions in Streamlit chat.
+One database holds vectors, keyword search, metadata and memory, so there is nothing to keep in sync.
 
-Skip for now: golden dataset, F1 harness, as_of_date, reranker, cross-references, FastAPI.
+## Loading (`ingest/load.py`)
 
-Template warning: most templates use `RecursiveCharacterTextSplitter`. Replace it with the structure chunker.
+- Upserts documents and chunks, deletes chunks that no longer exist in a file.
+- An unchanged chunk keeps its embedding; a changed one is embedded again. Reruns do not pay twice.
+- Shows the token count and asks before calling the API. Saves after every batch of 100.
+- Embedding model: `text-embedding-3-small` (1536 dimensions). Full corpus: 8.8M tokens.
 
-## 7. After demo (to PR, deadline 25 Nov 2026 23:59 KST)
+## Retrieval (`app/retrieval.py`)
 
-1. FastAPI `POST /ask` (question, conversation_id, as_of_date).
-2. Golden dataset (300+), annotation guide, F1 scoring script, held-out test split.
-3. Reranker, clarification_needed, as_of_date filter, citation verification.
-4. Error analysis until F1 >= 0.80 (M1), then >= 0.90.
-5. Test and re-index instructions.
+One SQL query:
 
-## 8. Open questions
+1. Keyword search: question words joined with OR, `to_tsquery('russian')`, ranked by `ts_rank_cd`, top 50.
+2. Vector search: cosine distance on the question embedding, top 50.
+3. Reciprocal Rank Fusion: `1/(60 + rank)` from each list, summed.
+4. Pieces of the same пункт are merged; the top 8 distinct citations are returned.
 
-1. Is a cloud LLM / embedding API allowed? Which provider has a key?
-2. Citation granularity in gold: статья, пункт or подпункт?
-3. Exact ID format expected by graders?
-4. Is amendment history available for as_of_date? (Status only in headers now.)
-5. Are the 3 Uzbek-text files in scope? Uzbek questions?
-6. GPU available for BGE-M3 / reranker?
+Each result carries its cosine similarity, used for the not-found decision.
+Wrapped as a LangChain `BaseRetriever`.
 
-## 9. Chunker rules (approved 2026-11-09)
+## Answering flow (`app/graph.py`)
 
-- Header fields from metadata block; status normalised to in_force / repealed / unknown.
-- New part at every ПРИЛОЖЕНИЕ / Положение (numbering restarts).
-- Decrees: пункт marker `3.`. Codes: статья heading, пункт marker `1)` inside. Подпункты `а)` stay inside the пункт chunk.
-- Статья intro text prepended to every пункт of that статья.
-- Chunk over 6,000 chars packed into pieces at line boundaries (`p-1#1`, `p-1#2`); first line and table header repeated; citation stays `p-1`. Over-long single lines cut at sentence ends.
-- Пункт numbers restarting inside a статья = lists inside части: whole статья is one chunk (`st-30`).
-- Статья suffixes normalised: "125 ^2" and "125 ²" both become `st-125²`.
-- Numbering restart outside статьи without a ПРИЛОЖЕНИЕ heading starts a new part (`part-N`).
-- Unnumbered leading text becomes `p-1` with `inferred=true`.
-- ID: `lex-<id>/<part>/st-18/p-1`; adjust if PM gives gold format.
-- Embedded text = path header + chunk text.
+```
+START -> rewrite --unclear--> clarify -> END
+                 --clear----> retrieve --similarity < 0.45--> not_found -> END
+                                       --otherwise---------> generate -> verify
+verify --ok--> respond -> END
+       --bad IDs, first attempt--> generate
+       --bad IDs again or no answer--> not_found -> END
+```
+
+- rewrite (LLM): standalone question in Russian, typos fixed, abbreviations expanded,
+  follow-ups resolved from the last 6 messages. Returns a clarification question only for vague requests.
+- retrieve: the hybrid retriever above.
+- evidence check: best similarity below 0.45 means not found, without calling the LLM.
+- generate (LLM): answer sentences, each with the citation IDs that support it, using only the retrieved пункты.
+- verify (code): every cited ID must be among the retrieved ones.
+- Memory: LangGraph `PostgresSaver`; `conversation_id` is the thread ID.
+- LLM: `gpt-4.1-mini`, temperature 0, structured output.
+
+`ask(graph, question, conversation_id)` returns status, text, answer sentences with citation IDs, and sources.
+The UI uses it now; the REST API will use it too.
+
+## UI (`ui/streamlit_app.py`)
+
+Streamlit chat for trying the system: example questions, numbered citations, sources with the provision text
+and a lex.uz link, a new-chat button. Not part of the deliverable.
+
+## Known limitations
+
+- No amendment history in the corpus: `as_of_date` can only use entry-into-force dates and status.
+- Repealed documents are not filtered or flagged yet.
+- Cross-references are not extracted.
+- In codes, an unnumbered часть after a numbered list is attached to the last пункт.
+- Keyword search with OR adds some noise; a reranker is planned.
+- Verification checks that cited IDs exist, not that they support the sentence.

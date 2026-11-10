@@ -1,77 +1,55 @@
-# customs-rag: Project Plan
+# Plan
 
-Question-answering API over 301 lex.uz regulations (Uzbekistan, Russian text).
-Answers only from the corpus, cites document + статья/пункт, refuses when evidence is missing.
+Goal: a REST API that answers customs questions in Russian using only the supplied regulations,
+with every factual sentence citing the exact document and provision. Deadline: 25 November 2026, 23:59 KST.
 
-How it is built: `SYSTEM_DESIGN.md`. Source brief and task card: `prd/`.
+## Deliverables
 
-## Deadline and deliverables
-
-Deadline: 25 Nov 2026, 23:59 KST. Demo for PM: 10 Nov 2026.
-
-PR containing:
-- Ingestion, retrieval, REST API (`POST /ask`)
+- PR with ingestion, retrieval and the API, plus instructions for testing and re-indexing
 - Annotation guide, golden dataset (300+ questions), scoring harness, evaluation reports
-- Instructions to run tests and re-index documents
+- Exact-match citation F1 on the held-out test split: 0.80 at Milestone 1, 0.90 at final delivery
+- Also reviewed: citation support, refusals, clarification, follow-ups, date handling
 
-## Targets
+## Done
 
-- Exact-match citation F1 >= 0.80 at Milestone 1, >= 0.90 at final delivery
-- Measured on a held-out test split of the golden dataset
-- Also checked: citation support, refusals ("not found in the documents"), clarification_needed, follow-ups (conversation_id), as_of_date
+- Corpus inventory and structure-aware chunking with citation IDs
+- PostgreSQL + pgvector storage, embeddings for the whole corpus
+- Hybrid retrieval (full-text + vector, RRF)
+- LangGraph flow: rewrite, clarification, not found, cited answers, ID verification, follow-ups
+- Streamlit chat for trying it, Docker setup, README
 
-F1 penalises extra citations as much as missing ones.
+## Remaining
 
-## Stack (decided)
-
-- PostgreSQL + pgvector (vectors, Russian full-text, metadata, chat memory)
-- OpenAI API (embeddings + LLM)
-- Ingestion: plain Python. Answering flow: LangGraph
-- FastAPI for the API, Streamlit for the demo only
-
-## Phases
-
-### Phase 1. Demo (10 Nov)
-- Setup: Postgres + pgvector, project skeleton, .env
-- Structure-aware chunker (rules in SYSTEM_DESIGN.md section 9), check script
-- Embed and load all 301 files
-- Hybrid search (full-text + vector, RRF)
-- LangGraph flow: rewrite, retrieve, decide, answer with citations, "not found"
-- Streamlit chat with follow-ups
-
-### Phase 2. API and evaluation
+API and metadata
 - FastAPI `POST /ask` (question, conversation_id, as_of_date)
-- Annotation guide, golden dataset, train/test split
-- F1 scoring script, first baseline report
+- Document number, adoption date and type in `documents`
+- Tests
 
-### Phase 3. Milestone 1 (F1 >= 0.80)
-- Reranker (bge-reranker-v2-m3 or similar)
-- clarification_needed, citation verification
-- Error analysis after every run
+Evaluation
+- Annotation guide
+- Golden dataset: realistic questions with typos, abbreviations, unanswerable and ambiguous cases;
+  reference answers and all paragraph-level citation IDs; expert validation; versioned; train/test split
+- Scoring script: citation precision, recall, F1; refusal and clarification accuracy
+- Baseline report, then a report after each improvement
 
-### Phase 4. Final (F1 >= 0.90)
-- as_of_date filter, cross-reference expansion
-- Compare embeddings / LLMs on the dev split
-- Test and re-index instructions, PR
+Quality
+- `as_of_date` filtering, flags for repealed and amended provisions
+- Cross-reference extraction and expansion
+- Reranker
+- Citation support check (does the cited text back the sentence)
+- Error analysis until F1 >= 0.80, then >= 0.90
+
+## Open questions
+
+- Is amendment history available, or only the current text of each document?
+- Citation depth and ID format in the golden dataset: статья, пункт or подпункт?
+- Who validates the golden dataset, and how much time do they have?
+- Markdown has no page numbers: is the provision path enough?
+- Are Uzbek questions in scope?
 
 ## Risks
 
-- Golden dataset needs expert time; main schedule risk
-- Gold citation format and depth unknown; IDs may need changing
-- No amendment history in corpus; as_of_date relies on status and entry date only
+- Expert time for the golden dataset
+- Gold citation format may differ from ours; IDs may need mapping
+- Without amendment history, date handling is limited to document-level dates
 - Over-citing lowers precision, under-citing lowers recall
-
-## Open questions for PM
-
-- Citation depth in gold: статья, пункт or подпункт? Exact ID format?
-- Amendment history available for as_of_date?
-- 3 Uzbek-text files and Uzbek questions in scope?
-- Who validates the golden dataset, how many hours?
-
-## Status
-
-- [x] Brief and task card received
-- [x] Corpus received (301 md files)
-- [x] Core stack decided
-- [ ] Setup
-- [ ] Demo
