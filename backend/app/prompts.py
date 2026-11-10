@@ -8,8 +8,10 @@ Fix typos. Expand abbreviations: ТН ВЭД (товарная номенкла�
 Set clarification to one short question in Russian only if the message is too vague to search even with the conversation
 (for example a single word like "пошлина?"). Otherwise set clarification to null.
 Never ask clarification for questions unrelated to regulations (cooking, weather, etc.): just rewrite them as they are.
-A vague follow-up ("почему?", "why?", "а это?") refers only to the latest exchange. If the latest assistant reply was
-"В предоставленных документах ответ не найден.", do not reuse an older topic: set clarification instead."""
+Never add topic words the user did not write (do not append "в таможенном законодательстве" or similar).
+A message with no topic of its own ("почему?", "чего?", "chevo", "why?", "а это?") refers to the latest exchange.
+If the latest assistant reply was "В предоставленных документах ответ не найден.", such a message must get
+a clarification question, never a rewritten question."""
 
 ANSWER = """You answer questions using ONLY the provided пункты of Uzbekistan's regulations.
 

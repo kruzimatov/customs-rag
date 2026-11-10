@@ -17,7 +17,7 @@ from app.state import Answer, Rewrite, State
 
 MIN_SIMILARITY = 0.45  # from tests: off-topic question 0.31, real questions 0.61-0.66
 MAX_ATTEMPTS = 2  # first answer + one retry
-HISTORY = 6  # messages the rewrite step sees
+HISTORY = 3  # rewrite sees the last exchange + the new message, so vague follow-ups cannot jump to older topics
 NOT_FOUND = "В предоставленных документах ответ не найден."
 
 llm = ChatOpenAI(model=config.CHAT_MODEL, temperature=0)
