@@ -40,6 +40,17 @@ Quality
 - Citation support check (does the cited text back the sentence)
 - Error analysis until F1 >= 0.80, then >= 0.90
 
+## Timeline
+
+| Dates | Work | Result |
+|---|---|---|
+| 10-13 Nov | Metadata (number, adoption date, type), cross-reference parser, annotation guide, scoring harness, first 50 questions | Baseline F1 on a pilot set |
+| 14-18 Nov | Dataset to 300+, expert validation starts, reranker, date and status filter, flags | Dataset v1, train/test split |
+| 19-22 Nov | Reference expansion, citation support check, error analysis | Milestone 1 report (F1 >= 0.80) |
+| 23-25 Nov | Tuning, tests, re-index and test instructions, PR | Final report (F1 >= 0.90), PR |
+
+Expert validation time is the main dependency; the dataset work starts first for that reason.
+
 ## Open questions
 
 - Is amendment history available, or only the current text of each document?
