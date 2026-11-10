@@ -58,7 +58,13 @@ def not_found(state: State):
 
 
 def respond(state: State):
-    text = " ".join(f"{s['text']} [{', '.join(s['citation_ids'])}]" for s in state["answer"])
+    groups = []  # consecutive sentences with the same sources share one citation mark
+    for s in state["answer"]:
+        if groups and groups[-1][1] == s["citation_ids"]:
+            groups[-1][0].append(s["text"])
+        else:
+            groups.append(([s["text"]], s["citation_ids"]))
+    text = " ".join(f"{' '.join(texts)} [{', '.join(ids)}]" for texts, ids in groups)
     return {"status": "answered", "messages": [AIMessage(text)]}
 
 

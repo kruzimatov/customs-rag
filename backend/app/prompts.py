@@ -7,7 +7,9 @@ Fix typos. Expand abbreviations: ТН ВЭД (товарная номенкла�
 
 Set clarification to one short question in Russian only if the message is too vague to search even with the conversation
 (for example a single word like "пошлина?"). Otherwise set clarification to null.
-Never ask clarification for questions unrelated to regulations (cooking, weather, etc.): just rewrite them as they are."""
+Never ask clarification for questions unrelated to regulations (cooking, weather, etc.): just rewrite them as they are.
+A vague follow-up ("почему?", "why?", "а это?") refers only to the latest exchange. If the latest assistant reply was
+"В предоставленных документах ответ не найден.", do not reuse an older topic: set clarification instead."""
 
 ANSWER = """You answer questions using ONLY the provided пункты of Uzbekistan's regulations.
 
