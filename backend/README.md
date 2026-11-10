@@ -34,6 +34,36 @@ docker compose up -d
 
 Open http://localhost:8501. Each question costs about 1 cent (gpt-4.1-mini).
 
+## REST API
+
+```bash
+.venv/bin/uvicorn app.main:app
+```
+
+Interactive docs: http://localhost:8000/docs
+
+```bash
+curl -X POST http://localhost:8000/ask -H 'Content-Type: application/json' \
+  -d '{"question": "Какие виды таможенных пошлин существуют?"}'
+```
+
+Request: `question`, optional `conversation_id` (send it back for a follow-up), optional `as_of_date` (accepted, not applied yet).
+
+Response:
+
+```json
+{
+  "conversation_id": "…",
+  "status": "answered | not_found | clarification_needed",
+  "answer": "text with citation IDs",
+  "sentences": [{"text": "…", "citation_ids": ["lex-2876352/main/st-290"]}],
+  "citations": [{"id": "lex-2876352/main/st-290", "path": "Таможенный кодекс > … > Статья 290 …", "source_url": "https://lex.uz/docs/2876352"}],
+  "notes": []
+}
+```
+
+`GET /health` checks the database connection.
+
 ## How it works
 
 ```
@@ -63,5 +93,5 @@ Only new or changed chunks are embedded; chunks removed from a file are deleted.
 
 ## Not done yet
 
-REST API, golden dataset and F1 evaluation, `as_of_date`, amendment / repeal flags, cross-references, reranker.
+Golden dataset and F1 evaluation, `as_of_date`, amendment / repeal flags, cross-references, reranker.
 See `PLAN.md`.

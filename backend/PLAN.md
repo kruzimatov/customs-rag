@@ -16,12 +16,13 @@ with every factual sentence citing the exact document and provision. Deadline: 2
 - PostgreSQL + pgvector storage, embeddings for the whole corpus
 - Hybrid retrieval (full-text + vector, RRF)
 - LangGraph flow: rewrite, clarification, not found, cited answers, ID verification, follow-ups
+- REST API: `POST /ask`, `GET /health` (FastAPI)
 - Streamlit chat for trying it, Docker setup, README
 
 ## Remaining
 
 API and metadata
-- FastAPI `POST /ask` (question, conversation_id, as_of_date)
+- Apply `as_of_date` in `POST /ask`
 - Document number, adoption date and type in `documents`
 - Tests
 

@@ -113,7 +113,7 @@ verify --ok--> respond -> END
 - LLM: `gpt-4.1-mini`, temperature 0, structured output.
 
 `ask(graph, question, conversation_id)` returns status, text, answer sentences with citation IDs, and sources.
-The UI uses it now; the REST API will use it too.
+Both the REST API (`app/main.py`, `POST /ask`) and the Streamlit UI call it.
 
 ## UI (`ui/streamlit_app.py`)
 
