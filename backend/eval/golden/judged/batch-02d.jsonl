@@ -1,0 +1,25 @@
+{"id": "s2-d01", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-7484114/pril-3/p-13"], "added": [], "removed": []}
+{"id": "s2-d02", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-5941961/pril-1/p-89"], "added": [], "removed": []}
+{"id": "s2-d03", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-3133239/pril-1/p-7"], "added": [], "removed": []}
+{"id": "s2-d04", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-7912456/pril-1/p-9"], "added": [], "removed": []}
+{"id": "s2-d05", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-7484114/main/p-3", "lex-7484114/pril-3/p-11"], "added": [], "removed": []}
+{"id": "s2-d06", "verdict": "pass", "failed": [], "reason": "Customs Code art. 201 states the same once-per-contract limit on post-release control; added.", "citations": ["lex-5941961/pril-1/p-95", "lex-5941961/pril-1/p-101", "lex-2876352/main/st-201"], "added": ["lex-2876352/main/st-201"], "removed": []}
+{"id": "s2-d07", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-3133239/pril-1/p-2", "lex-3133239/pril-1/p-5"], "added": [], "removed": []}
+{"id": "s2-d08", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-3133239/pril-1/p-3", "lex-2876352/main/st-318"], "added": [], "removed": []}
+{"id": "s2-d09", "verdict": "pass", "failed": [], "reason": "The fact that the schedule is submitted together with the TGD comes from p-1, not p-3; added p-1.", "citations": ["lex-7912456/pril-1/p-1", "lex-7912456/pril-1/p-3", "lex-2876352/main/st-66"], "added": ["lex-7912456/pril-1/p-1"], "removed": []}
+{"id": "s2-d10", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-3802366/pril-1", "lex-2876352/main/st-293"], "added": [], "removed": []}
+{"id": "s2-d11", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-7484114/main/p-1"], "added": [], "removed": []}
+{"id": "s2-d12", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-5343844/pril-1/p-2"], "added": [], "removed": []}
+{"id": "s2-d13", "verdict": "pass", "failed": [], "reason": "Customs Code art. 308 states the same 30-calendar-day term for proving related parties did not affect the price; added.", "citations": ["lex-5941961/pril-1/p-20", "lex-2876352/main/st-308"], "added": ["lex-2876352/main/st-308"], "removed": []}
+{"id": "s2-d14", "verdict": "pass", "failed": [], "reason": "The answer says the fee is charged by заказ-наряд, which only p-5 states; added p-5.", "citations": ["lex-5343844/pril-1/p-3", "lex-5343844/pril-1/p-4", "lex-5343844/pril-1/p-5", "lex-5343844/pril-1/p-7", "lex-5343844/pril-1/p-8"], "added": ["lex-5343844/pril-1/p-5"], "removed": []}
+{"id": "s2-d15", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-7912456/pril-1/p-12", "lex-7912456/pril-1/p-5", "lex-7912456/pril-1/p-6"], "added": [], "removed": []}
+{"id": "s2-d16", "verdict": "pass", "failed": [], "reason": "", "citations": [], "added": [], "removed": []}
+{"id": "s2-d17", "verdict": "fail", "failed": ["status"], "reason": "The corpus partly answers it: lex-7357270/pril-1 item 3 exempts declarations processed automatically from the off-hours fee, and lex-4966540/pril-1/p-19 and p-20 give AEOs automatic clearance of low-risk GTDs. So the answer is not simply 'nothing in the corpus'; drop the item or rewrite it as an answered question built on those пункты.", "citations": [], "added": [], "removed": []}
+{"id": "s2-d18", "verdict": "pass", "failed": [], "reason": "", "citations": [], "added": [], "removed": []}
+{"id": "s2-d19", "verdict": "fail", "failed": ["status"], "reason": "lex-7432084/pril-1 (Decree UP-47, export duties since 1 July 2025) sets export duty on raw hides (4101: 30% but not less than 300 USD/t; 4102 and 4103: 30%), so the question is answerable. Drop the item or rewrite it as an answered type D question citing that table.", "citations": [], "added": [], "removed": []}
+{"id": "s2-d20", "verdict": "pass", "failed": [], "reason": "", "citations": [], "added": [], "removed": []}
+{"id": "s2-d21", "verdict": "pass", "failed": [], "reason": "", "citations": [], "added": [], "removed": []}
+{"id": "s2-d22", "verdict": "pass", "failed": [], "reason": "", "citations": [], "added": [], "removed": []}
+{"id": "s2-d23", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-7484114/pril-1"], "added": [], "removed": []}
+{"id": "s2-d24", "verdict": "pass", "failed": [], "reason": "Customs Code art. 306 (method 1 not used for related parties unless the declarant proves no influence) and art. 307 (5% share makes parties related) state the same rules; added.", "citations": ["lex-5941961/pril-1/p-14", "lex-5941961/pril-1/p-20", "lex-2876352/main/st-306", "lex-2876352/main/st-307"], "added": ["lex-2876352/main/st-306", "lex-2876352/main/st-307"], "removed": []}
+{"id": "s2-d25", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-3802366/pril-1"], "added": [], "removed": []}
