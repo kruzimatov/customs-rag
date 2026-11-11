@@ -29,7 +29,7 @@ STATUS = {**dict.fromkeys("ABCDEH", "answered"), "F": "not_found", "G": "clarifi
 FIELDS = ("id", "type", "persona", "noise", "turns", "expected_status", "reference_answer", "citations", "seed")
 
 KEYWORD = """
-SELECT id, path, text FROM chunks, to_tsquery('russian', %s) q
+SELECT id, path, text FROM chunks, {fn}('russian', %s) q
 WHERE tsv @@ q ORDER BY ts_rank_cd(tsv, q, 1) DESC LIMIT %s
 """
 
@@ -69,10 +69,19 @@ def show(lex_id):
         print(f"## {cid}{' [inferred]' if inferred else ''}\n{path}\n{text}\n")
 
 
+def keyword(conn, text, k):
+    """All-words hits first, then any-word hits. Any-word ranking alone lets long tables bury short exact пункты."""
+    hits = {}
+    for fn, q in (("plainto_tsquery", text), ("to_tsquery", _or_query(text))):
+        for cid, path, t in conn.execute(KEYWORD.format(fn=fn), (q, k)):
+            hits.setdefault(_citation(cid), (path, t))
+    return list(hits.items())[:k]
+
+
 def search(*words):
     with pool.connection() as conn:
-        for cid, path, text in conn.execute(KEYWORD, (_or_query(" ".join(words)), 10)):
-            print(f"## {_citation(cid)}\n{path[-150:]}\n{text[:300]}\n")
+        for cid, (path, text) in keyword(conn, " ".join(words), 10):
+            print(f"## {cid}\n{path[-150:]}\n{text[:300]}\n")
 
 
 def _cut(text):
@@ -100,9 +109,9 @@ def candidates(raw):
         hits = {}
         with pool.connection() as conn:
             for text in (" ".join(it["turns"]), it["reference_answer"]):
-                for cid, path, t in conn.execute(KEYWORD, (_or_query(text), KEYWORD_TOP)):
-                    if _citation(cid) not in own:
-                        hits.setdefault(_citation(cid), (path, _cut(t)))
+                for cid, (path, t) in keyword(conn, text, KEYWORD_TOP):
+                    if cid not in own:
+                        hits.setdefault(cid, (path, _cut(t)))
         items.append(f"# {it['id']}\n\nSeed-document пункты (text at the top): {', '.join(own) or 'none'}\n\n"
                      + "".join(_block(cid, *v) for cid, v in hits.items()))
     dest = Path(raw).with_suffix(".candidates.md")
