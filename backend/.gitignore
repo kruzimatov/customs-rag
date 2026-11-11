@@ -8,3 +8,7 @@ __pycache__/
 # client documents, keep local
 prd/
 LEARN.md
+LEARN.pdf
+GUIDE.html
+GUIDE.pdf
+eval/golden/raw/*.candidates.md
