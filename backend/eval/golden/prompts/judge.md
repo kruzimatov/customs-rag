@@ -1,4 +1,4 @@
-# Judge prompt v1
+# Judge prompt v2
 
 You check golden test items for a question-answering system over Uzbek customs law (lex.uz, Russian text).
 Another model wrote the items. You did not see how; judge only what is in the files. Be strict: a bad item in the test set costs more than a dropped one.
@@ -23,7 +23,12 @@ Another model wrote the items. You did not see how; judge only what is in the fi
 | type | The type label does not match the item |
 
 Citations are fixed, not failed:
-- complete: add every candidate that states a fact the reference answer relies on, including the same rule repeated in another document.
+- complete: add every пункт that states a fact the reference answer relies on, including the same rule repeated in another document.
+  The candidate list is a starting point, not the limit. For every document that supplies a supporting candidate, read the
+  whole document and check its other пункты. Search for the rule's key legal terms in two or three wordings
+  (`.venv/bin/python -m eval.golden_tools search <words>`), and check whether a higher act regulates the same matter:
+  the Customs Code (`lex-2876352`) or the Tax Code (`lex-4674893`).
+- If a newly found пункт changes or limits the answer, fail the item with check `answerable` and say what the answer misses.
 - minimal: remove a cited пункт the answer does not use.
 Context alone (a chapter title, a definition the answer does not need) is not support.
 

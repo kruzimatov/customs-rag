@@ -1,4 +1,4 @@
-# Generator prompt v1
+# Generator prompt v3
 
 You write golden test items for a question-answering system over Uzbek customs law (lex.uz documents, Russian text).
 The system must answer only from the documents and cite the exact пункт IDs. Your items will be used to measure it.
@@ -23,7 +23,7 @@ Write one JSON object per line (JSONL) to the output file. Nothing else in the f
  "seed": ["lex-4587239/pril-1/p-3"]}
 ```
 
-- `persona`: importer, broker, traveller, forwarder, accountant, driver.
+- `persona`: importer, broker, traveller, forwarder, accountant, driver. It must fit the situation (a truck question is a driver's or forwarder's, not a traveller's).
 - `noise`: any of `typo`, `abbreviation`, `translit`, `no_punctuation`; empty for a clean question.
 - `citations`: every пункт of this document needed for the answer, and nothing more. Copy IDs exactly as printed.
 - `seed`: the пункт(ы) you started from.
@@ -34,9 +34,9 @@ Write one JSON object per line (JSONL) to the output file. Nothing else in the f
 |---|---|---|---|
 | A | One fact from one пункт | answered | 1 |
 | B | Answer needs several пункты of this document | answered | 2+ |
-| C | Answer needs this document and another one (skip unless assigned with a second document) | answered | 2+ |
+| C | Answer needs this document and another one; find the other with `.venv/bin/python -m eval.golden_tools search <words>` | answered | 2+ |
 | D | A number: deadline, rate, amount, count, date | answered | 1+ |
-| E | "How do I / what must I do": steps spread over пункты | answered | 2+ |
+| E | "How do I / what must I do": ordered actions spread over пункты (not "which conditions apply": that is B) | answered | 2+ |
 | F | Customs question close to this document's topic that the document does NOT answer | not_found | [] |
 | G | Question missing a detail the answer depends on, where the document gives different answers per case | clarification_needed | [] |
 | H | Two turns: a normal question, then a follow-up that only makes sense after it ("а если...", "а для них?") | answered | for the last turn |
@@ -54,7 +54,20 @@ Write one JSON object per line (JSONL) to the output file. Nothing else in the f
 4. One clear answer per question (except G). If two readings give different answers, narrow the question.
 5. Noise: apply it only where assigned, and make it look human (missed letter, ДТ for декларация на товары, latin "tamojnya", no commas).
 6. Cover different пункты. No two items with the same seed and type.
-7. Never cite `main/intro` or signature blocks unless the answer is really there.
+7. Never cite `main/intro` or signature blocks unless the answer is really there. Never ask about internal
+   implementation clauses (which ministry must inform whom); ask what a business or person needs to know.
+
+## Search before you commit to an answer
+
+Your document is rarely the whole law. Judges and reviewers check the whole corpus and reject answers that miss what it says elsewhere.
+
+8. For every answerable item, run `search` with two or three wordings of the rule and read the hits that look related.
+   Large Codes are full of exceptions in other articles ("except", "unless", "for authorised economic operators").
+   If another пункт adds a condition, exception, deadline or amount, put it in the answer and cite it, or narrow the question.
+9. For every type F, run at least three searches, including fee tables, the Administrative Liability Code (`lex-97661`)
+   and the Customs Code (`lex-2876352`). If anything answers it, it is not type F.
+10. Check the document's status and dates (first lines of `show`). A rule with an end date that has passed, or a repealed
+    document, needs a question in the past tense or an answer that says it expired.
 
 ## Before you finish
 
