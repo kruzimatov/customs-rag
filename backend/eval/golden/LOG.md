@@ -147,3 +147,27 @@ Seed plan (`golden_tools plan`, written to `plan-stage3.jsonl`)
 - Targets of 400 minus the 130 final items, minus about 40 reserved for real questions (A 15, D 10, E 10, F 5): A 61, B 41, C 24, D 11, E 17, F 32, G 20, H 24 = 230 generated items.
 - Documents: all not repealed, not already seeded (30), not in the ended table (10). Each gets seeds in proportion to the square root of its пункт count (largest remainder), seed пункт drawn at random (fixed seed 3). B and E only on documents with several пункты.
 - Result: 230 items over 194 documents (167 with one seed; the Tax Code gets 5, the Administrative Code 4), 10 batches of about 25.
+
+## First score: system v0 on the 130 final items (12 Nov 2026)
+
+- `eval/score.py` runs each item through the real graph (in-memory chat memory, nothing written to the app's tables) and reports status accuracy, citation precision, recall and F1, and retrieval recall@8. F1 counts 0 when the status is wrong; F and G score 1 when the status is right.
+- Cost measured: 1,123,102 input + 24,235 output tokens on gpt-4.1-mini = $0.488, $0.0038 per item; about 3.5 s per item. Results in `eval/score-v0-130.jsonl`.
+
+| type | n | status | prec | recall | F1 | retr@8 |
+|---|---|---|---|---|---|---|
+| A | 24 | 0.75 | 0.17 | 0.15 | 0.15 | 0.15 |
+| B | 19 | 0.68 | 0.18 | 0.07 | 0.09 | 0.08 |
+| C | 16 | 0.88 | 0.24 | 0.20 | 0.22 | 0.24 |
+| D | 19 | 0.68 | 0.21 | 0.20 | 0.21 | 0.23 |
+| E | 13 | 0.85 | 0.37 | 0.21 | 0.25 | 0.22 |
+| F | 11 | 0.64 | 0.64 | 0.64 | 0.64 | |
+| G | 12 | 0.00 | 0.00 | 0.00 | 0.00 | |
+| H | 16 | 0.69 | 0.44 | 0.36 | 0.38 | 0.36 |
+| all | 130 | 0.67 | 0.26 | 0.21 | 0.22 | 0.21 |
+
+Reading
+- Retrieval is the bottleneck: of 107 items with gold citations, the top 8 hold a gold пункт for 38 and a gold document for 74. The system often finds the right law but the wrong пункт.
+- 27 answerable items came back "not found", mostly because no gold пункт was retrieved.
+- Clarification never fires: 0 of 12 type G items; 11 got a direct answer.
+- Not-found questions: 7 of 11 right; 4 got an invented answer.
+- Not yet split into train and test, and the dataset is 130 of 400: a baseline, not the final number.
