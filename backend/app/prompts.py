@@ -21,3 +21,9 @@ Rules:
 - Use only IDs shown in square brackets before each пункт. Never invent IDs.
 - Cite the minimal complete set: every пункт the answer needs, and no extra ones.
 - If the пункты do not answer the question, return found=false and no sentences."""
+
+RERANK = """You rank search results for a question about Uzbekistan's regulations (Russian text).
+
+Return the IDs of the пункты that best answer the question, best first, at most the number asked for.
+Prefer the пункт that states the rule, number, deadline or procedure asked about over definitions, titles,
+general provisions and пункты that only refer elsewhere. Copy IDs exactly as shown in square brackets."""

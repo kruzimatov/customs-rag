@@ -1,4 +1,4 @@
-"""LangGraph answering flow: rewrite -> retrieve -> evidence check -> generate -> verify.
+"""LangGraph answering flow: rewrite -> retrieve and rerank -> evidence check -> generate -> verify.
 
 Run: python -m app.graph   (paid: a few LLM calls)
 """
@@ -13,15 +13,19 @@ from psycopg.rows import dict_row
 
 from app import config, prompts
 from app.retrieval import HybridRetriever
-from app.state import Answer, Rewrite, State
+from app.state import Answer, Ranking, Rewrite, State
 
 MIN_SIMILARITY = 0.45  # from tests: off-topic question 0.31, real questions 0.61-0.66
 MAX_ATTEMPTS = 2  # first answer + one retry
 HISTORY = 3  # rewrite sees the last exchange + the new message, so vague follow-ups cannot jump to older topics
+TOP_K = 8  # пункты the answer step sees
+RERANK_POOL = 30  # hybrid candidates the reranker chooses from
+RERANK_CHARS = 500  # text per candidate shown to the reranker
+PATH_TAIL = 150  # end of the heading path shown to the reranker
 NOT_FOUND = "В предоставленных документах ответ не найден."
 
 llm = ChatOpenAI(model=config.CHAT_MODEL, temperature=0)
-retriever = HybridRetriever(k=8)
+retriever = HybridRetriever(k=RERANK_POOL)
 
 
 def rewrite(state: State):
@@ -29,8 +33,19 @@ def rewrite(state: State):
     return {"question": r.question, "clarification": r.clarification, "answer": [], "feedback": "", "attempts": 0}
 
 
+def rerank(question, docs):
+    """The LLM picks the TOP_K candidates that answer the question; hybrid order fills any gap."""
+    listing = "\n\n".join(f"[{d.metadata['id']}] {d.metadata['path'][-PATH_TAIL:]}\n{d.page_content[:RERANK_CHARS]}" for d in docs)
+    task = f"Вопрос: {question}\n\nВерни не более {TOP_K} ID.\n\nПункты:\n{listing}"
+    ranking = llm.with_structured_output(Ranking).invoke([SystemMessage(prompts.RERANK), HumanMessage(task)])
+    by_id = {d.metadata["id"]: d for d in docs}
+    picked = [i for i in dict.fromkeys(ranking.ids) if i in by_id][:TOP_K]
+    rest = [i for i in by_id if i not in picked]
+    return [by_id[i] for i in picked + rest[:TOP_K - len(picked)]]
+
+
 def retrieve(state: State):
-    return {"docs": retriever.invoke(state["question"])}
+    return {"docs": rerank(state["question"], retriever.invoke(state["question"]))}
 
 
 def generate(state: State):

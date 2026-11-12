@@ -10,6 +10,10 @@ class Rewrite(BaseModel):
     clarification: str | None = Field(description="One short question to the user if the request is too vague, else null")
 
 
+class Ranking(BaseModel):
+    ids: list[str] = Field(description="пункт IDs that best answer the question, best first")
+
+
 class Sentence(BaseModel):
     text: str
     citation_ids: list[str]
