@@ -1,4 +1,4 @@
-# Generator prompt v3
+# Generator prompt v4
 
 You write golden test items for a question-answering system over Uzbek customs law (lex.uz documents, Russian text).
 The system must answer only from the documents and cite the exact пункт IDs. Your items will be used to measure it.
@@ -66,8 +66,9 @@ Your document is rarely the whole law. Judges and reviewers check the whole corp
    If another пункт adds a condition, exception, deadline or amount, put it in the answer and cite it, or narrow the question.
 9. For every type F, run at least three searches, including fee tables, the Administrative Liability Code (`lex-97661`)
    and the Customs Code (`lex-2876352`). If anything answers it, it is not type F.
-10. Check the document's status and dates (first lines of `show`). A rule with an end date that has passed, or a repealed
-    document, needs a question in the past tense or an answer that says it expired.
+10. Check the document's status and dates (first lines of `show`). The dataset is correct as of 12 November 2026.
+11. Read `prompts/known_issues.md` first and follow its policy: no item whose answer depends on a listed conflict,
+    replaced rules answered from the newer act, at most one deliberate "this ended on" item per batch.
 
 ## Before you finish
 

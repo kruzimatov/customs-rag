@@ -6,10 +6,13 @@
   python -m eval.golden_tools check RAW.jsonl        format, IDs, wording overlap, duplicates
   python -m eval.golden_tools review RAW JUDGED      writes review/<batch>.html for the human check
   python -m eval.golden_tools finalize RAW JUDGED REVIEWED   applies reviewer decisions, writes final/<batch>.jsonl
+  python -m eval.golden_tools plan OUT.jsonl A=61 B=41 ...   seed пункт and type per item, documents weighted by sqrt(size)
   python -m eval.golden_tools test                   self-check
 """
 import html
 import json
+import math
+import random
 import re
 import sys
 from pathlib import Path
@@ -288,6 +291,43 @@ def finalize(raw, judged, reviewed):
           f"judge agreement {agree}/{len(decisions)} = {agree / len(decisions):.0%}")
 
 
+def plan(out, *quotas, batch_size=25, rng_seed=3):
+    """Spread new seeds over unused documents in proportion to sqrt(пункт count); skip repealed and ended documents."""
+    golden = Path(out).parent
+    used = {s.split("/")[0] for f in golden.glob("raw/*.jsonl") for i in _load(f) for s in i["seed"]}
+    issues = (golden / "prompts" / "known_issues.md").read_text(encoding="utf-8")
+    table = issues.split("## Ended")[1].split("## Conflicts")[0]
+    ended = set(re.findall(r"lex-\d+", "".join(re.findall(r"^\| ([^|]*)\|", table, re.M))))  # first column only
+    with pool.connection() as conn:
+        ids = [f"lex-{r[0]}" for r in conn.execute("SELECT lex_id FROM documents WHERE status <> 'repealed' ORDER BY lex_id")]
+    docs = {d: [c for c, _, _, inferred in document(d) if not inferred] for d in sorted(set(ids) - used - ended)}
+    docs = {d: p for d, p in docs.items() if p}
+    types = [t for q in quotas for t in q.split("=")[0] * int(q.split("=")[1])]
+    rng = random.Random(rng_seed)
+    weight = {d: math.sqrt(len(p)) for d, p in docs.items()}
+    share = {d: len(types) * w / sum(weight.values()) for d, w in weight.items()}
+    count = {d: int(s) for d, s in share.items()}
+    for d in sorted(share, key=lambda d: share[d] - count[d], reverse=True)[:len(types) - sum(count.values())]:
+        count[d] += 1  # largest remainder
+    seeds = [(d, s) for d in docs for s in rng.sample(docs[d], min(count[d], len(docs[d])))]
+    rng.shuffle(types)
+    multi = [i for i, (d, _) in enumerate(seeds) if len(docs[d]) > 1]
+    for i, (d, _) in enumerate(seeds):  # B and E need a document with several пункты
+        if types[i] in "BE" and len(docs[d]) == 1:
+            j = next(j for j in multi if types[j] not in "BE")
+            types[i], types[j] = types[j], types[i]
+    rows, b, n = [], 1, 0
+    for d in docs:
+        mine = [(s, types[i]) for i, (dd, s) in enumerate(seeds) if dd == d]
+        if n and n + len(mine) > batch_size:
+            b, n = b + 1, 0
+        rows += [{"batch": b, "lex_id": d, "seed": s, "type": t} for s, t in mine]
+        n += len(mine)
+    Path(out).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+    print(f"{out}: {len(rows)} items, {len({r['lex_id'] for r in rows})} documents, {b} batches; "
+          f"skipped {len(used)} used, {len(ended)} ended")
+
+
 def selftest():
     assert overlap("груз из Казахстана", "Груз из Казахстана перевозится") == 1.0
     assert overlap("сколько стоит штраф", "транзитная перевозка") == 0.0
@@ -311,6 +351,8 @@ if __name__ == "__main__":
         review(*args)
     elif cmd == "finalize":
         finalize(*args)
+    elif cmd == "plan":
+        plan(*args)
     elif cmd == "test":
         selftest()
     else:

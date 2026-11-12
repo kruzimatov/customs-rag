@@ -123,3 +123,27 @@ Documents chosen by counting topic keywords in the document text (titles are oft
 Stage 2 review
 - batch-02a (attorney): kept 12, fixed 5, dropped 8; judge agreement 16/25. Dropped: five Узчармсаноат items (benefits ended 1 Jan 2023 and were rewritten by УП-6011 from Oct 2020), s2-a05 (founder-payout ban only in the 2016 Положение; Tax Code art. 472 silent), s2-a12 (3-year cap in ПП-3756 overtaken by УП-101 p-9г: since 1 Jul 2022 duty benefits only by law), s2-a18 (asks for a yield figure no document gives). Fixed: s2-a16 turned from F into D (overstay fee 1 БРВ per day, capped at import payments). Lesson: documents whose benefits have expired produce mostly unusable items; Stage 3 seeds avoid them.
 - Usage, second window: judge 02d about 234,000 and review 02a about 219,000 agent tokens.
+- Reviews 02b and 02c stopped on the plan's session limit (429, reset 02:00 Tashkent, 12 Nov). Cause: the new session's token tally started at 0 while the window was already part-used, so the 1.2 million stop line was never reached. Rule fixed: count from the reset time in the last limit message. Both reviewers resumed at 06:43; window tally starts at the 02:00 reset.
+- batch-02b (attorney): kept 15, fixed 7, dropped 3; judge agreement 19/25. Dropped: s2-b19 (question ambiguous), s2-b22 and s2-b25 (depend on conflicting marking dates). Fixes: s2-b18 F to A (service price set by contract), s2-b21 G to C (Customs Code art. 95 allows marking on a customs warehouse for any goods). Legal notes: drinks have three start dates in force (1 Oct 2022, 1 Mar 2024, 1 Aug 2024 for cans); appliances have group dates against one date for all codes; batteries have three treatments; fertiliser dates depend on a pilot with no final decision in the corpus.
+- batch-02c (attorney): kept 20, fixed 2, dropped 3; judge agreement 24/25. Dropped: s2-c05 (transit regulation `lex-6334883` p-10 against p-16, p-22 on re-presenting E-archive documents), s2-c10 and s2-c24 (deposit refund conflict: automatic in `lex-7180781` against on application in Customs Code art. 340, 341). Fixed: s2-c07 (Licensing Law art. 29, `lex-5511900`, adds a fifth refusal ground), s2-c15 (three missing deposit steps). Legal notes: narcotics transit permit fee still in minimum wages (`lex-2815342` pril-11/p-14); no fee for an inspection-complex scan anywhere in the corpus.
+- Usage, window from 02:00 reset: review 02b about 187,000 agent tokens (resumed part only), review 02c about 199,000.
+- batch-02d (attorney, about 164,000 agent tokens): kept 19, fixed 4, dropped 2; judge agreement 21/25. Dropped: s2-d12 (off-hours conflict: `lex-5343844` fixes 18:00 to 09:00, `lex-7357270` item 3 from 1 Jan 2026 ties it to approved schedules), s2-d17 (corpus answers only partly). Fixed: s2-d14 (Customs Code art. 247 free premises, per-officer hourly fee, 2x БРВ at weekends), s2-d19 F to D (raw hides export duty 30%, cattle and horse hides not less than 300 USD/t, `lex-7432084`), s2-d20 (clarifying question adds electric 0% and new hybrid 15%), s2-d25 (display modules under heading 8524, still 5%). Legal note: car rows in tariff `lex-3802366/pril-1` carry footnote marks that do not match the printed footnotes; no item should quote an exact car rate from it.
+
+Stage 2 result
+- Generated 100, final 84 (kept 66, fixed 18, dropped 16).
+- Judge agreement by batch: 02a 64%, 02b 76%, 02c 96%, 02d 84%; overall 80/100 = 80%. Low batches are the ones with expired or conflicting law (02a benefits, 02b marking dates); the judge passes items whose cited text is correct but no longer current or contradicted by another act. Planned: judge v3 adds a currency-and-conflict check for Stage 3.
+- Drops: 13 of 16 come from expired law or conflicting acts. Planned: generator v4 gets the known list of expired and conflicting documents so it avoids them.
+- Dataset total: 130 final items (Stage 0 15, Stage 1 31, Stage 2 84).
+- Usage, window from 02:00 reset: about 550,000 agent tokens counted for Stage 2 reviews.
+
+## Stage 3: whole corpus (12 Nov 2026)
+
+Decisions
+- The dataset is correct as of 12 November 2026, as the corpus states the law. No outside documents.
+- Known corpus issues collected in `prompts/known_issues.md` with a policy: conflicts are not written; a rule ended by its own date is allowed as a deliberate item, at most one per batch; a replaced rule is answered from the newer act.
+- Prompts: generator v4 (reads known_issues), judge v3 (new check `current`), reviewer v2 (reads known_issues).
+
+Seed plan (`golden_tools plan`, written to `plan-stage3.jsonl`)
+- Targets of 400 minus the 130 final items, minus about 40 reserved for real questions (A 15, D 10, E 10, F 5): A 61, B 41, C 24, D 11, E 17, F 32, G 20, H 24 = 230 generated items.
+- Documents: all not repealed, not already seeded (30), not in the ended table (10). Each gets seeds in proportion to the square root of its пункт count (largest remainder), seed пункт drawn at random (fixed seed 3). B and E only on documents with several пункты.
+- Result: 230 items over 194 documents (167 with one seed; the Tax Code gets 5, the Administrative Code 4), 10 batches of about 25.
