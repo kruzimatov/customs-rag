@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Review {batch}</title><style>
+:root { --bg:#0a0a0f; --bg2:#12121a; --bd:#2a2a3e; --t:#e8e8f0; --t2:#a0a0b8; --ok:#43e97b; --no:#ff6584; --ac:#6c63ff; }
+@media (prefers-color-scheme: light) { :root { --bg:#f6f6fa; --bg2:#fff; --bd:#dcdce6; --t:#1a1a2e; --t2:#555570; --ok:#1a9e50; --no:#d0345a; --ac:#5048e0; } }
+body { background:var(--bg); color:var(--t); font:15px/1.55 -apple-system,Inter,sans-serif; margin:0; padding:16px; }
+main { max-width:900px; margin:0 auto; } h1 { font-size:1.4rem; }
+.item { background:var(--bg2); border:1px solid var(--bd); border-radius:10px; padding:16px; margin:16px 0; }
+.meta { color:var(--t2); font-size:.85rem; } .q { border-left:3px solid var(--ac); padding:4px 12px; margin:10px 0; }
+.pass { color:var(--ok); font-weight:700; } .fail { color:var(--no); font-weight:700; }
+details { margin:6px 0; } summary { cursor:pointer; font-family:monospace; font-size:.85rem; }
+pre { white-space:pre-wrap; font-size:.8rem; color:var(--t2); }
+button { font:inherit; padding:8px 14px; border-radius:6px; border:1px solid var(--bd); background:var(--bg); color:var(--t); cursor:pointer; min-height:40px; }
+button:focus-visible, input:focus-visible { outline:2px solid var(--ac); }
+button.on[data-m=agree] { background:var(--ok); color:#000; } button.on[data-m=disagree] { background:var(--no); color:#fff; }
+input { font:inherit; width:100%; box-sizing:border-box; padding:8px; margin-top:8px; border-radius:6px; border:1px solid var(--bd); background:var(--bg); color:var(--t); }
+#bar { position:sticky; bottom:0; background:var(--bg2); border:1px solid var(--bd); border-radius:10px; padding:10px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+textarea { width:100%; height:120px; display:none; }
+</style></head><body><main><h1>Review {batch}</h1>
+<p class="meta">Mark each item, then press Copy marks and paste the result into the chat. Marks are kept in this browser if you reload.</p>
+{items}
+<div id="bar"><button id="copy">Copy marks</button><span id="count" class="meta"></span><textarea id="out" aria-label="Marks"></textarea></div>
+</main><script>
+const key = "review-{batch}"; let marks = {};
+try { marks = JSON.parse(localStorage.getItem(key)) || {}; } catch (e) {}
+const save = () => { try { localStorage.setItem(key, JSON.stringify(marks)); } catch (e) {} draw(); };
+function draw() {
+  document.querySelectorAll(".item").forEach(el => {
+    const m = marks[el.id] || {};
+    el.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.m === m.mark));
+    el.querySelector("input").value = m.note || "";
+  });
+  document.getElementById("count").textContent = Object.values(marks).filter(m => m.mark).length + " of {n} marked";
+}
+document.querySelectorAll(".item").forEach(el => {
+  el.querySelectorAll("button").forEach(b => b.onclick = () => { marks[el.id] = {...marks[el.id], mark: b.dataset.m}; save(); });
+  el.querySelector("input").oninput = e => { marks[el.id] = {...marks[el.id], note: e.target.value}; save(); };
+});
+document.getElementById("copy").onclick = async () => {
+  const text = [...document.querySelectorAll(".item")].map(el => {
+    const m = marks[el.id] || {}; return el.id + " " + (m.mark || "unmarked") + (m.note ? ": " + m.note : "");
+  }).join("\n");
+  const out = document.getElementById("out"); out.value = text;
+  try { await navigator.clipboard.writeText(text); document.getElementById("count").textContent = "Copied"; }
+  catch (e) { out.style.display = "block"; out.select(); }
+};
+draw();
+</script></body></html>

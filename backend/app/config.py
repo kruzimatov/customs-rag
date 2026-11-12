@@ -7,3 +7,6 @@ load_dotenv()
 DATABASE_URL = os.environ["DATABASE_URL"]
 EMBED_MODEL = os.environ.get("EMBED_MODEL", "text-embedding-3-small")
 CHAT_MODEL = os.environ.get("CHAT_MODEL", "gpt-4.1-mini")
+# USD per 1M tokens for CHAT_MODEL; used to report the cost of eval runs
+CHAT_PRICE_INPUT = float(os.environ.get("CHAT_PRICE_INPUT", "0.40"))
+CHAT_PRICE_OUTPUT = float(os.environ.get("CHAT_PRICE_OUTPUT", "1.60"))

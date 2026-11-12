@@ -21,7 +21,7 @@ Another model wrote the items. You did not see how; judge only what is in the fi
 | realistic | No broker, importer, traveller or driver would ask it this way, or it copies the law's wording |
 | status | `expected_status` is wrong: a type F question is answered by some candidate; a type G question has one clear answer |
 | type | The type label does not match the item |
-| current | As of 12 November 2026 the answer is not the law the corpus states: the rule ended by its own date, a newer act replaced it, or another document gives a different answer. Check `prompts/known_issues.md` and the dates and status in `show`. An answer that says the rule ended, with the date cited, passes |
+| current | As of the date at the top of `prompts/known_issues.md` the answer is not the law the corpus states: the rule ended by its own date, a newer act replaced it, or another document gives a different answer. Check `prompts/known_issues.md` and the dates and status in `show`. An answer that says the rule ended, with the date cited, passes |
 
 Citations are fixed, not failed:
 - complete: add every пункт that states a fact the reference answer relies on, including the same rule repeated in another document.
