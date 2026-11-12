@@ -1,5 +1,8 @@
 """Hybrid search: Postgres full-text (russian) + pgvector, merged with Reciprocal Rank Fusion.
 
+Keyword hits that contain every word rank above hits that contain some; rank is length-normalised (ts_rank_cd flag 1),
+so long table pieces no longer bury short exact пункты.
+
 Run: python -m app.retrieval "вопрос"   (one paid embedding call)
 """
 import re
@@ -19,11 +22,11 @@ RRF_K = 60
 
 SEARCH = """
 WITH kw AS (
-    SELECT id, row_number() OVER (ORDER BY rank DESC) AS r
-    FROM (SELECT id, ts_rank_cd(tsv, q) AS rank
-          FROM chunks, to_tsquery('russian', %(words)s) q
+    SELECT id, row_number() OVER (ORDER BY all_words DESC, rank DESC) AS r
+    FROM (SELECT id, tsv @@ a AS all_words, ts_rank_cd(tsv, q, 1) AS rank
+          FROM chunks, to_tsquery('russian', %(words)s) q, plainto_tsquery('russian', %(text)s) a
           WHERE tsv @@ q
-          ORDER BY rank DESC LIMIT %(n)s) s
+          ORDER BY all_words DESC, rank DESC LIMIT %(n)s) s
 ),
 vec AS (
     SELECT id, dist, row_number() OVER (ORDER BY dist) AS r
@@ -54,19 +57,22 @@ class HybridRetriever(BaseRetriever):
     def _get_relevant_documents(self, query: str, *, run_manager: CallbackManagerForRetrieverRun) -> list[Document]:
         params = {
             "words": _or_query(query),
+            "text": query,
             "v": np.array(_embeddings.embed_query(query)),
             "n": CANDIDATES,
             "rrf": RRF_K,
         }
         with pool.connection() as conn:
             rows = conn.execute(SEARCH, params).fetchall()
+        best = max((r[5] or 0 for r in rows), default=0)  # over all candidates: keyword-only hits carry no similarity
         docs, seen = [], set()
         for cid, lex_id, path, text, score, similarity in rows:
             citation = cid.split("#")[0]  # pieces of one long пункт share one citation
             if citation in seen:
                 continue
             seen.add(citation)
-            meta = {"id": citation, "lex_id": lex_id, "path": path, "score": float(score), "similarity": similarity}
+            meta = {"id": citation, "lex_id": lex_id, "path": path, "score": float(score), "similarity": similarity,
+                    "best_similarity": best}
             docs.append(Document(page_content=text, metadata=meta))
             if len(docs) == self.k:
                 break

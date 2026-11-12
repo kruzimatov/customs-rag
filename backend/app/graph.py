@@ -78,7 +78,7 @@ def after_rewrite(state: State):
 
 
 def after_retrieve(state: State):
-    best = max((d.metadata["similarity"] or 0 for d in state["docs"]), default=0)
+    best = max((d.metadata["best_similarity"] for d in state["docs"]), default=0)
     return "generate" if best >= MIN_SIMILARITY else "not_found"
 
 
