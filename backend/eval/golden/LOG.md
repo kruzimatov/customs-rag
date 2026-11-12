@@ -171,3 +171,51 @@ Reading
 - Clarification never fires: 0 of 12 type G items; 11 got a direct answer.
 - Not-found questions: 7 of 11 right; 4 got an invented answer.
 - Not yet split into train and test, and the dataset is 130 of 400: a baseline, not the final number.
+
+Stage 3 generation, batch-03b (generator v4, about 126,000 agent tokens)
+- 24 items, 1 plan line skipped (s3-b20: `lex-3403514` has no usable pair of пункты left; replaced or conflicting). 17 of 24 re-seeded within the same document, mostly away from implementation clauses, references and repealed lists. Check: 0 problems after one rewording (s3-b16 at 80% overlap).
+- The generator applied known_issues and found four new conflicts, added to `prompts/known_issues.md`: dangerous-goods transit permit (`lex-31497` vs `lex-249633`), quarantine permit suspension (`lex-3540097` p-29 vs p-39), phytosanitary certificate deadline (1 vs 5 working days), export invoice prepayment (`lex-3403514` vs `lex-4213594`).
+- Candidates: 496 seed-document пункты + 282 hits. Judge v3 started.
+
+Stage 3 generation, batch-03a (generator v4, about 244,000 agent tokens)
+- 25 items, none skipped, 8 re-seeded within the same document. Check: 0 problems on the first run.
+- Three more conflicts added to `known_issues.md`: dangerous-goods transit permit term (90 vs 30 days), e-commerce export threshold (3,000 vs 5,000 USD), body that issues cultural-property export certificates.
+- `lex--7853169` (negative ID) is a real lex.uz document, in force.
+- Usage since the 02:00 reset: about 920,000 agent tokens counted, plus judge 03b running. Judge 03a waits for the next window.
+
+Stage 3 judging, batch-03b (judge v3)
+- 14 pass, 10 fail; citations added on 5 items (two restate the rule in a newer act: `lex-7080176/part-26/p-82`, Licensing Law art. 30).
+- Fails: missing conditions or steps found elsewhere (s3-b10, b14, b17, b19, b23), ambiguous (b06, b21), wrong type (b04: conditions, not procedure), replaced law (b09 repealed annex, b11 SEZ Law 2020). The new `current` check fired on 2 items.
+- Fail rate 42%, up from 20% in Stage 2: whole-corpus seeds are small, older documents whose rules were restated or limited elsewhere; the generator reads one of about 22 documents at a time.
+- Judge 03b: about 282,000 agent tokens. Window since the 02:00 reset: about 1.2 million counted; paused at the stop line.
+- Decision (owner): about 12 documents per generator instead of 22, so each document is read more carefully. Plan lines of batches 3 to 10 re-numbered into batches 3 to 15 of 12 documents (10 to 17 items each); seeds and types unchanged. Batches 1 and 2 (03a, 03b) stay as they are.
+
+Stage 3 review, batch-03b (attorney v2)
+- Kept 12, fixed 9, dropped 3; judge agreement 17/24. Dropped: s3-b09 (exception exists only in a 2016 drafting plan; `lex-3470834` main/p-2 missing), s3-b14 (deferral covers only listed enterprises, long ended), s3-b19 (instruction to the Ministry of Finance, not a cap). Fixed: s3-b11 rewritten from the SEZ Law art. 24 as type A; s3-b04 to type B; s3-b06 answer covers import and export declarations; missing steps and conditions added to b10, b13, b17, b23, b24.
+- New entries in `known_issues.md`: border-crossing paid services (who may provide them), the УП-5215 gap and current ЕЭИСВО registration, the ozone-substance footnote.
+
+Stage 3 judging, batch-03a (judge v3, about 329,000 agent tokens)
+- 19 pass, 6 fail; citations added on 7 items (5 restate the rule in another act: Law on protective measures, permit passports, 2014 marking rules, Tax Code art. 19, ЕЭИСВО monitoring).
+- Fails: wrong "not found" (s3-a07 six-month import ban in `lex-7080176`; s3-a22 CITES review times and fees), missing exemption (s3-a23 no permit payment for CITES imports), ambiguous or incomplete (s3-a05), replaced rule (s3-a08: 2011 experimental regulation, certificates now via «Единое окно»).
+- Fail rate 24%, against 42% for 03b.
+- Usage, window from about 12:16: review 03b about 219,000; judge 03a about 329,000.
+
+Stage 3 review, batch-03a (attorney v2)
+- Kept 19, fixed 1, dropped 5; judge agreement 24/25. All five drops are the judge's fails (s3-a05, a07, a08, a22, a23). Fixed: s3-a17 adds the current rule that the business enters contract data into ЕЭИСВО itself (`lex-4812424/main/p-1`). s3-a21 kept as type G (storage differs for narcotics, psychotropics, precursors).
+- New entries in `known_issues.md`: wild-animal permit review term (15 vs 10 working days), CITES permit fees, `lex-1899503` replaced.
+- Review 03a: about 202,000 agent tokens. Window tally about 750,000 plus generator 03c running.
+
+Stage 3 generation, batch-03c (generator v4, 12 documents)
+- 11 items from 14 plan lines; 3 skipped (`lex-3604605` only an ended exemption, `lex-3676962` every near miss answered elsewhere, `lex-3836280` courier flow replaced in 2025); 7 re-seeded. Check: 0 problems.
+- New entries in `known_issues.md`: courier flow replaced, prior-information rules restated, `lex-3604605` ended, craft export certificate conflict.
+- Generator 03c: about 345,000 agent tokens for 11 items (31,000 per item, against 10,000 for 03a and 5,000 for 03b): reading 12 documents in full costs more, not less. Window tally about 1.1 million; paused.
+
+Stage 3 judging, batch-03c (judge v3)
+- 11 pass, 0 fail; citations added on 5 items (four add the newer act that restates the rule: `lex-5592820`, `lex-5429990`, `lex-4673989`, `lex-4213594`). First batch with no fails: the generator read each of its 12 documents in full and checked the Codes.
+- Cost test running in parallel: generator 03d (12 documents) without the full-reading instruction.
+- Judge 03c: about 220,000 agent tokens. Window tally from the last continue: about 220,000 plus 03d generator and 03c review running.
+
+Stage 3 review, batch-03c (attorney v2)
+- Kept 8, fixed 3, dropped 0; judge agreement 9/11. Fixed: s3-c04 (extremist materials are recognised by a legal procedure; adds st-3, type A to B), s3-c07 (adds the air documents due on arrival, Customs Code st-18/p-3), s3-c11 (the customs committee keeps the register; how an exporter leaves it).
+- Batches 03a to 03c: 60 items generated, 52 final (03a 20, 03b 21, 03c 11). Dataset total 182.
+- Review 03c: about 175,000 agent tokens.

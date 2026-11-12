@@ -21,6 +21,10 @@ The dataset is correct as of **12 November 2026** and only as the corpus states 
 | `lex-1504698` | 2009 fee rates, repealed |
 | `lex-3802366/pril-1` | Tariff footnote * expired 1 Jan 2026; car rows (8703) carry footnote marks that match no printed footnote: never quote an exact car rate |
 | `lex-2815342` | Fees in minimum wages, a unit since replaced by БРВ: give no amount |
+| `lex-1899503` | 2011 temporary one-window export regulation, an experiment at selected posts; export certificates now via «Единое окно» (`lex-3540097/pril-10`) |
+| `lex-3836280` | Courier parcel flow (2018) superseded by `lex-7816457/pril-16` (2025, in force 8 Feb 2026), also the courier parts of `lex-3916470` (`pril-1/p-3`, `pril-33`) |
+| `lex-3916470` | Prior electronic information: restated by `lex-4673989/main/p-2` (2019) and `lex-5429990/pril-16`, `part-17` (2021); short-haul deadline now "во время вылета" |
+| `lex-3604605` | Customs exemption in p-6 ended 1 Jan 2021 |
 | `lex-4587239` p-6 | Names as its basis an annex repealed by resolution No. 277 (2023, `lex-6524632`) |
 
 ## Conflicts
@@ -38,6 +42,16 @@ The dataset is correct as of **12 November 2026** and only as the corpus states 
 | Processing of goods | `lex-5980252` vs Customs Code art. 70, 71, 75; current regulation `lex-7711036` (2025) |
 | Founders' payout from benefit savings | 2016 Положение only; Tax Code art. 472 p-5 silent |
 | Transit exit | `lex-451458` (status unknown) 5-day rule vs Code art. 120 limit |
+| Dangerous-goods transit permit deadline and term | `lex-31497` art. 11 (up to 90 days) vs `lex-249633/pril-3/p-17` (30 days) |
+| Paid services at border crossings: who may provide them | `lex-2920911` (businesses and state institutions; status unknown) vs `lex-5170828/pril-1/p-2` (businesses only) |
+| Wild-animal import/export permit review term | `lex-2485767/pril-10/p-36`, `p-44` (15, up to 30 working days) vs `lex-5871129/pril-70` item 8 (10, up to 20) |
+| CITES permit fees | `lex-2485767/pril-15/p-24`, `p-32` (fee for review and for issue) vs `lex-5871129/pril-71` items 6-7, note 3 and `lex-2485767/pril-13` (application fee only; none for the permit on import or re-export) |
+| Art-expertise certificate for craft exports | `lex-3718773/pril-1/p-3` (required) vs `lex-279301/pril-10` (folk-craft items of the last 50 years need no export certificate) |
+| E-commerce export value threshold | `lex-196032/pril-1/p-4` (up to 3,000 USD) vs `lex-2431706/main/p-3` (up to 5,000 USD) |
+| Body that issues cultural-property export certificates | `lex-13906` st-5 (Ministry of Culture) vs `lex-279301`, `lex-5871129/pril-65` (Agency for Cultural Heritage) |
+| Quarantine permit suspension on the holder's request | `lex-3540097/pril-5/p-29` (up to one month) vs `p-39` (up to six months) |
+| Phytosanitary certificate deadline for exports | `lex-3403514/main/p-7` (1 working day) vs `lex-3540097/pril-9/p-13` (5 working days) |
+| Export invoice prepayment and value adjustment | `lex-3403514/main/p-1` (100%, adjusted) vs `lex-4213594` (50%; p-8 not adjusted) |
 
 ## Gaps and defects
 
@@ -45,3 +59,7 @@ The dataset is correct as of **12 November 2026** and only as the corpus states 
 - `lex-7357270` (fees 2025) has status unknown; its text is merged into `lex-6334883/main/p-3`.
 - `lex-4966540` p-29 refers to a paragraph that does not match p-26.
 - No fee for an inspection-complex scan anywhere in the corpus.
+- `lex-4812424/pril-1/p-24¹` is referred to but missing from the corpus.
+- `lex-3470834` (УП-5215) has no `main/p-2` or `main/p-5` in the corpus, so export-contract registration cannot be fully answered; contracts are now entered into ЕЭИСВО by the business (`lex-4812424/main/p-1`, amended by `lex-7387486`).
+- `lex-3500042/pril-1` footnote read literally allows list C ozone-depleting substances only used or recycled, while the quota table (`pril-3`) and permit form (`lex-5871129/pril-51`) show new HCFC-22 imported under quota.
+- SEZ directorates: 2017 charters (state unitary enterprise) replaced by the SEZ Law `lex-4737514/main/st-24` (2020, state institution, other functions).
