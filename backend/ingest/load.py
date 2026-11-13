@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import psycopg
+from psycopg import sql
 import tiktoken
 from langchain_openai import OpenAIEmbeddings
 from pgvector.psycopg import register_vector
@@ -34,6 +35,7 @@ ON CONFLICT (id) DO UPDATE SET
     embedding = CASE WHEN chunks.path = EXCLUDED.path AND chunks.text = EXCLUDED.text
                      THEN chunks.embedding END
 """
+# ponytail: only `embedding` is reset when a chunk's text changes; re-embed any other EMBED_COLUMN after a corpus change
 
 
 def sync(conn, files):
@@ -54,21 +56,24 @@ def sync(conn, files):
 
 
 def embed_missing(conn, lex_ids, yes):
+    col = sql.Identifier(config.EMBED_COLUMN)
     rows = conn.execute(
-        "SELECT id, path, text FROM chunks WHERE embedding IS NULL AND lex_id = ANY(%s) ORDER BY id", (lex_ids,)
+        sql.SQL("SELECT id, path, text FROM chunks WHERE {} IS NULL AND lex_id = ANY(%s) ORDER BY id").format(col),
+        (lex_ids,),
     ).fetchall()
     texts = [embed_text({"path": path, "text": text}) for _, path, text in rows]
     enc = tiktoken.encoding_for_model(config.EMBED_MODEL)
-    print(f"{len(rows)} chunks to embed, {sum(len(enc.encode(t)) for t in texts)} tokens ({config.EMBED_MODEL})")
+    print(f"{len(rows)} chunks to embed, {sum(len(enc.encode(t)) for t in texts)} tokens "
+          f"({config.EMBED_MODEL} into {config.EMBED_COLUMN})")
     if not rows or (not yes and input("Embed now? This is a paid API call. [y/N] ").strip().lower() != "y"):
         return
-    model = OpenAIEmbeddings(model=config.EMBED_MODEL)
+    model = OpenAIEmbeddings(model=config.EMBED_MODEL, dimensions=config.EMBED_DIMENSIONS)
     for i in range(0, len(rows), BATCH):
         vectors = model.embed_documents(texts[i : i + BATCH])
         with conn.cursor() as cur:
             cur.executemany(
-                "UPDATE chunks SET embedding = %s WHERE id = %s",
-                [(np.array(v), r[0]) for v, r in zip(vectors, rows[i : i + BATCH])],
+                sql.SQL("UPDATE chunks SET {} = %s WHERE id = %s").format(col),
+                [(np.array(v), r[0]) for v, r in zip(vectors, rows[i : i + BATCH], strict=True)],
             )
         conn.commit()  # each batch is saved, so a crash loses at most one batch
         print(f"embedded {min(i + BATCH, len(rows))}/{len(rows)}")

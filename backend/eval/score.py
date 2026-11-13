@@ -2,6 +2,7 @@
 
   python -m eval.score run OUT.jsonl FINAL.jsonl... [--limit N]   paid: OpenAI calls, prints measured cost
   python -m eval.score report RUN.jsonl                           offline: status accuracy, citation F1, retrieval recall
+  python -m eval.score retrieval FINAL.jsonl...                   retrieval only, no chat model: gold in top 8 / top 30
   python -m eval.score test                                       offline self-check
 """
 import sys
@@ -70,6 +71,26 @@ def run(out, *files, limit=None):
           " (embeddings not counted, under $0.0001 per question)")
 
 
+RETRIEVAL_TOP = (8, 30)  # answer step sees 8, reranker chooses from 30
+
+
+def retrieval(*files):
+    """Hybrid retrieval on the raw question (turns joined), no rewrite, rerank or chat model; query embeddings only."""
+    from app.retrieval import HybridRetriever
+
+    retriever = HybridRetriever(k=max(RETRIEVAL_TOP))
+    items = [i for f in files for i in load(f, FinalItem) if i.citations]
+    hits = {k: [0, 0] for k in RETRIEVAL_TOP}  # k: [items with a gold пункт, items with a gold document]
+    for item in items:
+        ids = [d.metadata["id"] for d in retriever.invoke(" ".join(item.turns))]
+        for k in RETRIEVAL_TOP:
+            hits[k][0] += bool(set(item.citations) & set(ids[:k]))
+            hits[k][1] += bool({c.split("/")[0] for c in item.citations} & {i.split("/")[0] for i in ids[:k]})
+    print(f"{config.EMBED_MODEL} ({config.EMBED_COLUMN}), {len(items)} items with gold citations")
+    for k, (point, doc) in hits.items():
+        print(f"  top {k}: gold пункт {point} ({point / len(items):.0%}), gold document {doc} ({doc / len(items):.0%})")
+
+
 def f1(gold, cited):
     gold, cited = set(gold), set(cited)
     if not gold and not cited:
@@ -119,5 +140,5 @@ if __name__ == "__main__":
     if "--limit" in args:
         at = args.index("--limit")
         limit, args = args[at + 1], args[:at] + args[at + 2:]
-    commands = {"run": lambda *a: run(*a, limit=limit), "report": report, "test": selftest}
+    commands = {"run": lambda *a: run(*a, limit=limit), "report": report, "retrieval": retrieval, "test": selftest}
     commands[cmd](*args) if cmd in commands else print(__doc__)

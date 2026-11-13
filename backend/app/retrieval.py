@@ -9,6 +9,7 @@ import re
 import sys
 
 import numpy as np
+from psycopg import sql
 from langchain_core.callbacks import CallbackManagerForRetrieverRun
 from langchain_core.documents import Document
 from langchain_core.retrievers import BaseRetriever
@@ -20,7 +21,7 @@ from app.db import pool
 CANDIDATES = 50
 RRF_K = 60
 
-SEARCH = """
+SEARCH = sql.SQL("""
 WITH kw AS (
     SELECT id, row_number() OVER (ORDER BY all_words DESC, rank DESC) AS r
     FROM (SELECT id, tsv @@ a AS all_words, ts_rank_cd(tsv, q, 1) AS rank
@@ -30,9 +31,9 @@ WITH kw AS (
 ),
 vec AS (
     SELECT id, dist, row_number() OVER (ORDER BY dist) AS r
-    FROM (SELECT id, embedding <=> %(v)s AS dist
+    FROM (SELECT id, {col} <=> %(v)s AS dist
           FROM chunks
-          ORDER BY embedding <=> %(v)s LIMIT %(n)s) s
+          ORDER BY {col} <=> %(v)s LIMIT %(n)s) s
 )
 SELECT c.id, c.lex_id, c.path, c.text,
        coalesce(1.0 / (%(rrf)s + kw.r), 0) + coalesce(1.0 / (%(rrf)s + vec.r), 0) AS score,
@@ -41,9 +42,9 @@ FROM kw FULL JOIN vec USING (id)
 JOIN chunks c USING (id)
 ORDER BY score DESC
 LIMIT %(n)s
-"""
+""").format(col=sql.Identifier(config.EMBED_COLUMN))
 
-_embeddings = OpenAIEmbeddings(model=config.EMBED_MODEL)
+_embeddings = OpenAIEmbeddings(model=config.EMBED_MODEL, dimensions=config.EMBED_DIMENSIONS)
 
 
 def _or_query(question):
