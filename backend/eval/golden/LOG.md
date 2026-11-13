@@ -543,3 +543,42 @@ Stage 4 generation, batch-04e (generator v5, reserve outside the v1.0 split)
 - Generator 04e: about 209,000 agent tokens.
 - Left unjudged as a reserve by the user: judge, review and finalize only when a v1.0 item needs replacing.
 - split is now frozen: test.sha256 holds the test hash; later runs add new final items to dev only and refuse if test.jsonl changed. Re-splitting needs split --reshuffle.
+
+Dev baseline on the v1.0 dev split (eval/score-dev-baseline.jsonl, commit 303235c)
+- 217 items, text-embedding-3-large + LLM reranker (pool 30, top 8). Cost $1.2250, $0.0056 per item.
+- all: status 0.82, P 0.51, R 0.47, F1 0.46, retrieval recall@8 0.61.
+- per type F1: A 0.61, B 0.55, C 0.40, D 0.63, E 0.43, F 0.25 (status 0.25), G 0.00 (status 0.00), H 0.53.
+- G analysis: all 18 answered, none clarified. The clarify decision lives only in rewrite, before retrieval, and only for messages too vague to search. G questions are clear to search; they are ambiguous only against the law (the пункт branches on a fact the user did not give). The deciding пункт was retrieved in 13 of 18 and cited in 11. Of the 18 answers, about 6 list every branch (s2-d21, s2-a21, s3-c09, s2-b20, s1-a14, s3-a14), about 8 pick one branch or assume one, 4 come from wrong пункты after a retrieval miss (s0-12, s0-13, s2-a20, s3-b08).
+
+Experiment exp/clarify-after-retrieve on dev (eval/score-dev-clarify.jsonl, branch commit b721119)
+- Change: Answer schema gets clarification; the answer prompt asks one question when the пункты branch on a fact the user did not state; after_generate routes to clarify.
+- Run interrupted at 135 items (laptop away) and resumed; resume printed $0.4742 for the last 82 items, the first part's cost was not captured (about $0.78 at the same rate).
+- all: status 0.78 (baseline 0.82), F1 0.47 (0.46), recall@8 0.60 (0.61).
+- G: 2 of 18 clarified (baseline 0). F: status 0.25 to 0.50, 6 items moved from answered to not_found, as expected.
+- 12 false clarifications on A-D and F items. Most only restate the question back ("Нужно ли ...?") instead of naming cases from the пункты.
+- Verdict: not merged. Net loss on status and the clarifying questions are poor. Next try needs a stricter test: clarify only when the shown пункты state different rules for named cases and the question names none of them.
+
+Experiment exp/clarify-v2, screen on 60 dev items (eval/score-screen-clarify-v2.jsonl, branch commit 22eb322)
+- Screen set: all 18 G, the 12 items v1 wrongly clarified, 30 random others (seed 7). Cost $0.3370.
+- Change from v1: prompt only. Clarify only when the пункты state different rules for named cases the question leaves open; never ask the user to confirm their own question.
+- Result (status / F1, baseline vs v1 vs v2): G 18: 0.00/0.00, 0.11/0.11, 0.00/0.00. v1-false 12: 0.92/0.42, 0.00/0.00, 0.92/0.37. random 30: 0.90/0.53, 0.90/0.58, 0.93/0.58. all 60: 0.63/0.35, 0.48/0.32, 0.65/0.36.
+- v2 never clarified once. The strict rule removed the false clarifications and also every true one.
+- Verdict: not merged, no full dev run. A prompt rule inside the answer step swings between over- and under-asking; clarify work paused. G is 18 of 217 dev items, so even a perfect G adds about 0.08 F1.
+
+Retrieval analysis for B, C, E (baseline dev run; pool check cost under $0.01, embeddings only)
+- Gold never reaching the final 8: B 38 of 92, C 51 of 81, E 82 of 127. Gold that reaches the 8 is almost always cited (B 9, C 4, E 6 retrieved but not cited).
+- Hybrid pool of 30 on the raw question: of the missed gold, not in the pool at all: B 26, C 42, E 67. In pool rank 9-12: B 4, C 3, E 2. Reranker dropped from hybrid top 8: B 4, C 4, E 5.
+- So a bigger TOP_K or a better reranker recovers little; the gold never becomes a candidate.
+- E misses sit next to retrieved пункты (24 within 2 numbers in the same container); C misses are in other documents (3 within 2). About 55 misses across types are статьи or annexes without a пункт number.
+
+Experiment exp/neighbours, dev sample of 106 items (eval/score-screen-neighbours.jsonl, branch commit ce5c856)
+- Change: after reranking, add the пункты within 2 numbers of the top 3 results (same document and container) to the answer context, about 7 extra per question. Cost $0.6242.
+- Sample: all 76 B, C, E dev items plus 30 random others (seed 7).
+- B+C+E (status, P, R, F1, recall@context), baseline vs neighbours: 0.97 0.59 0.43 0.47 0.51 vs 0.99 0.58 0.44 0.47 0.58. Others 30: F1 0.36 vs 0.38. All 106: F1 0.44 vs 0.45.
+- Gold reaching the model rose (0.51 to 0.58), F1 did not: 28 gold newly in context, 13 of them cited; 31 neighbour пункты cited, 21 of them not gold. E precision fell 0.57 to 0.49.
+- Verdict: not merged. Retrieval gain is real, but appending neighbours adds noise the answer step cites. Next idea: add neighbours to the reranker pool instead, so the reranker keeps only the useful ones in the 8.
+
+Experiment exp/neighbours-rerank, same 106-item dev sample (eval/score-screen-neighbours-rerank.jsonl, branch commit 101925a)
+- Change: neighbours (±2) of the top 3 hybrid candidates join the reranker pool (about 42 instead of 30); the reranker still keeps 8. Cost $0.5833.
+- B+C+E F1 0.47 (baseline 0.47), others 0.39 (0.36), all 106 F1 0.45 (0.44). Gold in the 8: 0.51, same as baseline: the reranker drops the neighbours it was given.
+- Verdict: not merged. Neighbour work stops here: appended neighbours add noise, pooled neighbours get dropped.
