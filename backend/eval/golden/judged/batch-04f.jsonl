@@ -1,0 +1,14 @@
+{"id": "s4-f01", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-6330257/main/p-2", "lex-6330257/main/p-5", "lex-6337000/pril-1", "lex-7558317/pril-1"], "added": [], "removed": []}
+{"id": "s4-f02", "verdict": "pass", "failed": [], "reason": "", "citations": [], "added": [], "removed": []}
+{"id": "s4-f03", "verdict": "pass", "failed": [], "reason": "", "citations": [], "added": [], "removed": []}
+{"id": "s4-f04", "verdict": "pass", "failed": [], "reason": "", "citations": [], "added": [], "removed": []}
+{"id": "s4-f05", "verdict": "pass", "failed": [], "reason": "Added the 2025 processing regulation, which restates the export exemption (p-56, customs fees excepted, so the answer to 'duty or taxes' stays no) and the shortfall rule (p-60).", "citations": ["lex-7387486/main/p-1", "lex-2876352/main/st-81", "lex-7711036/pril-1/p-56", "lex-7711036/pril-1/p-60"], "added": ["lex-7711036/pril-1/p-56", "lex-7711036/pril-1/p-60"], "removed": []}
+{"id": "s4-f06", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-7387486/part-2/p-2", "lex-4966540/pril-1/p-13"], "added": [], "removed": []}
+{"id": "s4-f07", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-7533469/main/p-5"], "added": [], "removed": []}
+{"id": "s4-f08", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-7558317/pril-1", "lex-7558317/main/p-1", "lex-7533469/main/p-2"], "added": [], "removed": []}
+{"id": "s4-f10", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-6832899/pril-1/p-31", "lex-6832899/pril-1/p-4", "lex-7607688/pril-2/p-2"], "added": [], "removed": []}
+{"id": "s4-f11", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-6832899/pril-1/p-10", "lex-6832899/pril-1/p-4", "lex-6832899/pril-1/p-6", "lex-7607688/pril-2/p-2"], "added": [], "removed": []}
+{"id": "s4-f14", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-7680389/pril-1"], "added": [], "removed": []}
+{"id": "s4-f15", "verdict": "pass", "failed": [], "reason": "", "citations": [], "added": [], "removed": []}
+{"id": "s4-f16", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-818472/pril-1/p-9", "lex-2876352/main/st-39"], "added": [], "removed": []}
+{"id": "s4-f17", "verdict": "fail", "failed": ["current"], "reason": "The 1998 rule conflicts with the current system: the sanitary-conclusion list (lex-5249376/pril-1) leaves out alcoholic drinks 2203-2208, the 2025 regulation lex-7840540/pril-1/p-2 issues conclusions only for that list, and alcohol needs a conformity certificate (lex-7080176/pril-31/p-3).", "citations": [], "added": [], "removed": []}

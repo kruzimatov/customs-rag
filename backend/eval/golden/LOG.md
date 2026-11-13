@@ -219,3 +219,327 @@ Stage 3 review, batch-03c (attorney v2)
 - Kept 8, fixed 3, dropped 0; judge agreement 9/11. Fixed: s3-c04 (extremist materials are recognised by a legal procedure; adds st-3, type A to B), s3-c07 (adds the air documents due on arrival, Customs Code st-18/p-3), s3-c11 (the customs committee keeps the register; how an exporter leaves it).
 - Batches 03a to 03c: 60 items generated, 52 final (03a 20, 03b 21, 03c 11). Dataset total 182.
 - Review 03c: about 175,000 agent tokens.
+
+Stage 3 generation, batch-03d (generator v4, 12 documents, without the full-reading instruction; cost test)
+- 12 items from 12 plan lines, none skipped, 11 re-seeded. Check: 0 problems. About 280,000 agent tokens, 23,000 per item (03c with full reading: 31,000).
+- New entries in `known_issues.md`: inspection act storage conflict; `lex-4294054` restated by `lex-7816457`; `lex-4396721` VAT rule and `lex-4117764` SEZ approval overtaken.
+- Judge 03d stopped on the session limit (429, reset 17:10). Cause: the tally was restarted at a later "continue" inside the same window (opened 12:10); real use in that window was about 1.6 million. Rule fixed: a window lasts 5 hours from first use after a reset. Judge resumed 17:12; new window tally starts 17:10.
+
+Stage 3 judging, batch-03d (judge v3)
+- 7 pass, 5 fail; citations added on 4 items. Fails: replaced by 2025 acts (s3-d01 SEZ land via `lex-7420301`, s3-d04 hides export fee replaced by УП-47 duty), internal clause or renamed ministry (s3-d02), answer restates an overtaken rule (s3-d08), not a customs question (s3-d09).
+- Cost test result: full reading 31,000 generator tokens per item, 0% fails (03c); normal reading 23,000, 42% fails (03d). Full reading is cheaper per approved item. Generator prompt v5 makes it a rule.
+
+Stage 3 review, batch-03d (attorney v2)
+- Kept 4, fixed 2, dropped 6; judge agreement 10/12. Dropped: s3-d01, d04 (replaced in 2025), d02 (internal clause, renamed ministry), d06 (border vet post treats vehicles and the owner pays, but no amount: no single status), d09 and d11 (not customs questions). Fixed: s3-d05 (2025 risk-management wording), s3-d08 (answer rewritten from Tax Code art. 237).
+- 03d confirms the cost test: without full reading, 6 of 12 items final.
+- Review 03d: about 124,000 agent tokens. Window from 17:10: about 225,000 plus generator 03e running.
+
+Stage 3 generation, batch-03e (generator v5)
+- 16 items from 17 plan lines; 1 skipped (`lex-4634625`, alcohol retail permits replaced); 10 re-seeded, mostly Tax Code seeds moved to import VAT and excise articles. Check: 0 problems.
+- Two new conflicts added: interest on deferred import VAT, fee for fruit and textile export certificates.
+- Generator 03e: about 125,000 agent tokens (7,800 per item with full reading). Window from 17:10: about 350,000 plus generator 03f and judge 03e running.
+
+Stage 3 generation, batch-03f (generator v5)
+- 13 items from 13 plan lines, none skipped, 8 re-seeded. Check: 0 problems after one rewording (s3-f07 at 62%).
+- New entries in `known_issues.md`: research-equipment and road-construction benefits in `lex-4861560`, SEZ «Термез» area and term, its 2020 charter, the dangling p-24¹ reference.
+- Generator 03f: about 319,000 agent tokens (24,500 per item). Window from 17:10: about 670,000 plus judges 03e and 03f running.
+
+Stage 3 judging, batch-03e (judge v3)
+- 9 pass, 7 fail; citations added on 4 items. Fails: not customs (s3-e10 domestic profit tax, e15 court appeal, e16 VAT on IT services), incomplete (e04 certificate handed over in person; e08 exemption only for contracts with the foreign investor; e09 Customs Code art. 329-330 deferral rules), naming conflict (e01 assay body).
+- Three of seven fails come from general-law seeds (Tax Code, court fees). Generator prompt rule 1 now requires an import, export, transit or border angle.
+- Judge 03e: about 220,000 agent tokens. Window from 17:10: about 890,000 plus judge 03f running.
+
+Stage 3 judging, batch-03f (judge v3)
+- 7 pass, 6 fail; citations added on 3 items (two add the Customs Code article that repeats the rule: art. 338, 177). Fails: not customs (s3-f01 domestic precursor transport, f02 SEZ farmland), listed conflicts the generator itself had reported (f04 «Термез» area, f05 certificate fee), ambiguous (f08 three time limits in one пункт), possibly ended benefit (f10: duty benefits only by law since 1 Jul 2022; left to the reviewer).
+- The judge reports the `search` command often returns generic hits and did most cross-checks by reading full documents.
+- Judge 03f: about 160,000 agent tokens. Window from 17:10: about 1.05 million; paused.
+
+Stage 3 review, batch-03e (attorney v2)
+- Kept 9, fixed 2, dropped 5; judge agreement 15/16. Dropped: s3-e01 (new conflict: body notified of jewellery trade), e08 (exemption covers foreign-investor staff, not a joint venture), e10, e15, e16 (not customs). Fixed: s3-e04 (quarantine inspection and certificate handed over in person, pril-10 cited), s3-e09 (rewritten on Customs Code art. 329-330 and the VAT deferral Положение; Tax Code st-100 removed).
+- Review 03e: about 154,000 agent tokens.
+
+Stage 3 review, batch-03f (attorney v2)
+- Kept 7, fixed 2, dropped 4; judge agreement 11/13. Dropped: s3-f01, f02 (not customs), f04, f05 (listed conflicts). Fixed: s3-f07 (storage on annulment covers released goods, Customs Code art. 177 governs), s3-f08 (all time limits of the пункт). Kept against the judge: s3-f10 (УП-101 limits new benefits only; ПП-916 benefit not cancelled).
+- Review 03f: about 115,000 agent tokens. Window: about 270,000.
+
+Embedding and chunking check (branch embed-large, PR #1)
+- Golden items do not depend on the embedding model: generators, judges and reviewers read whole documents. Chunking matters, because citation IDs come from the chunker.
+- Row-level IDs for long table annexes tried and reverted: retrieval-only gold пункт in top 8 fell from 54 to 43 of 154. 43 annexes stay one citation each; 27 golden items cite a whole annex. 19 row remaps parked in `remap.jsonl`, unused.
+- text-embedding-3-large: gold пункт in top 8 54 to 98 of 154 (retrieval only); full run on 130 items status 0.68 to 0.84, F1 0.29 to 0.47.
+- All 188 items final before 03e are now used in experiments and go to train in the split.
+
+Stage 3 generation, batch-03g (generator v5)
+- 13 items from 14 plan lines; 1 skipped (`lex-4966445`, licensing decree with no customs angle, annexes Uzbek-only); 7 re-seeded (headings, implementation clauses, form tables). Check: 0 problems.
+- known_issues: conformity-assessment list replaced (`lex-5249376/pril-2`), УП-6044 restated; gaps on fumigation, lab expertise and marking fees.
+- Generator 03g: about 353,000 agent tokens.
+
+Stage 3 generation, batch-03h (generator v5)
+- 13 items from 14 plan lines; 1 skipped (`lex-5313465`, customs audit regulation repealed by `lex-7816457` from 8 Feb 2026, still marked in force); 9 re-seeded. Check: 0 problems.
+- known_issues: 4 ended or replaced (`lex-5313465`, «Термез» visa-free stay, `lex-5500359` contract types, `lex-5429990` pilots), 2 conflicts («Термез» duty-free goods, prior information with a preliminary declaration), 2 gaps.
+- Generator 03h: about 303,000 agent tokens. Window: about 1.03 million; paused before judges 03g and 03h.
+
+Stage 3 judging, batch-03h (judge v3)
+- 13 pass, 0 fail; citations changed on 7 items (old and new wording cited where they agree, e.g. prior information 2018 and 2021; s3-h14 moved to the 2025 rewrite `lex-7387486/pril-1/p-1`).
+- Flag for review: s3-h13 reimport from «Термез», `lex-6921780/main/p-2` read as covering goods bought in the centre only.
+- Judge 03h: about 198,000 agent tokens.
+
+Stage 3 judging, batch-03g (judge v3)
+- 13 pass, 0 fail; citations added on 4 items (same rule restated in the Положение, the border-post regulation, Customs Code art. 348, the 2025 sanitary regulation).
+- Flag for review: s3-g08 import-permit list (`lex-5179158/pril-9`) excludes handheld radios at 26965-27860 kHz, 5 W or less.
+- Judge 03g: about 196,000 agent tokens.
+
+Stage 3 review, batch-03g (attorney v2)
+- Kept 12, fixed 1, dropped 0; judge agreement 12/13. Fixed: s3-g08 (import permit only for equipment on the `pril-9` list; low-power handheld radios exempt; the permit gives no right to use frequencies).
+- Review 03g: about 137,000 agent tokens.
+
+Stage 3 review, batch-03h (attorney v2)
+- Kept 10, fixed 3, dropped 0; judge agreement 11/13. Fixed: s3-h04 (schema `lex-5336511/pril-2` cited), s3-h08 (answer names the limits that exist: 60-day term, declared quantity), s3-h13 (Customs Code recapture of export benefits on reimport, art. 58, 105, 111).
+- Review 03h: about 165,000 agent tokens. Window: about 1.73 million plus generator 03i running.
+
+Stage 3 generation, batch-03i (generator v5)
+- 14 items from 14 plan lines, none skipped; 3 re-seeded (repeal clauses, preamble). Check: 0 problems.
+- Stopped once on the session limit (reset 11:20) and resumed from its saved work.
+- known_issues: `lex-5788310` repealed in 2026; conflicts on lost seal certificates, conditional customs value deadlines, tariff quota allocation; Air Code body name gap.
+
+Stage 3 judging, batch-03i (judge v3)
+- 10 pass, 4 fail. Fails: s3-i02 (tint rule amended, rear side windows need no permit), s3-i06 (new conflict: transit delivery confirmation 30 minutes vs 3 hours), s3-i08 (type A, not C), s3-i11 (listed conflict, tariff quota allocation). Citations added on 2 items.
+- known_issues: 2 conflicts (tinting, transit confirmation), gap (Customs Code art. 278-280 missing).
+- Judge 03i: about 188,000 agent tokens. Window from 11:20: about 250,000 (03i generator resume plus judge).
+
+Stage 3 review, batch-03i (attorney v2)
+- Kept 10, fixed 1, dropped 3; judge agreement 14/14. Dropped: s3-i02, i06, i11 (listed conflicts: tinting, transit confirmation, tariff quota). Fixed: s3-i08 (type C to A, Code art. 55 removed). Note: s3-i10 (G) follow-up for the general case touches the conditional customs value conflict.
+- Review 03i: about 111,000 agent tokens.
+
+Stage 3 generation, batch-03j (generator v5)
+- 16 items from 16 plan lines, none skipped; 10 re-seeded (repeal lists, internal clauses, no customs angle). Check: 0 problems.
+- Unverified generator note for the judge: after-hours applications counted on receipt (`lex-5871129/pril-1/p-4`) vs next working day (`lex-5870217`).
+- Generator 03j: about 129,000 agent tokens. Window from 11:20: about 490,000 plus judge 03j and generator 03k running.
+
+Stage 3 judging, batch-03j (judge v3)
+- 13 pass, 3 fail. Fails: s3-j01 (decision itself costs 75% of БРВ), s3-j13 (new conflict: Customs Code art. 296 vs УП-101 on the basis for duty benefits), s3-j16 (warehouse representative liable for parcels held for customs, `lex-7816457/pril-16/p-63`). Citations added on 2 items.
+- known_issues: preliminary-decision fee gap corrected; 2 conflicts added.
+- Judge 03j: about 230,000 agent tokens. Window from 11:20: about 720,000 plus generator 03k running.
+
+Stage 3 generation, batch-03k (generator v5)
+- 14 items from 14 plan lines, none skipped; 8 re-seeded (internal clauses, blank forms, intro). Check: 0 problems.
+- known_issues: conflicts on tax-free refund deadline and veterinary permit timing; notes on `lex-6201435` benefit basis and IFI import VAT deferral.
+- Generator 03k: about 291,000 agent tokens. Window from 11:20: about 1.01 million plus review 03j running; judge 03k waits for the next window.
+
+Stage 3 review, batch-03j (attorney v2)
+- Kept 12, fixed 4, dropped 0; judge agreement 14/16. Fixed: s3-j01 (decision fee added), s3-j09 (staff qualification certificates since 1 Oct 2025), s3-j13 (narrowed to Cabinet resolutions: no under every act, ПП-3756 p-2 cited), s3-j16 (warehouse representative liability added).
+- Review 03j: about 123,000 agent tokens. Window from 11:20: about 1.13 million; paused until 16:20.
+
+Stage 3 generation, batch-03l (generator v5)
+- 14 items from 15 plan lines; 1 skipped (`lex-67268`, 1997 Customs Service Law, no G case, st-7 overtaken by Customs Code art. 351); 5 re-seeded. Check: 0 problems.
+- Stopped once on the session limit, resumed. known_issues: SEZ land auction overtaken (`lex-6598337`), `lex-67268` st-7, excise stamp size gap.
+
+Stage 3 judging, batch-03k (judge v3)
+- 11 pass, 3 fail. Fails: s3-k01 (missing lab and decision steps), s3-k04 (new conflict: storage price at Божхона-сервис warehouses), s3-k12 (missing veterinary conclusion, storage check, post-import inspection). Citations added on 7 items.
+- Stopped once on the session limit, resumed.
+- Judge 03k: about 245,000 agent tokens. Generator 03l: about 326,000.
+
+Stage 3 review, batch-03k (attorney v2)
+- Kept 11, fixed 2, dropped 1; judge agreement 13/14. Dropped: s3-k04 (listed conflict, Божхона-сервис storage price). Fixed: s3-k01 (full certification steps, p-23 to p-47), s3-k12 (veterinary conclusion, storage check, post-import inspection; permit term left out).
+- Review 03k: about 112,000 agent tokens.
+
+Stage 3 judging, batch-03l (judge v3)
+- 12 pass, 2 fail. Fails: s3-l03 (G not ambiguous: first submission, 10 working days), s3-l13 (certificate regime not named; coverage rule only under technical regulations). Citations added on 5 items (2025 amendments, resolution № 318 as `lex-337775`).
+- Judge 03l: about 189,000 agent tokens.
+
+Stage 3 review, batch-03l (attorney v2)
+- Kept 12, fixed 2, dropped 0; judge agreement 14/14. Fixed: s3-l03 (G to A, first submission 10 working days), s3-l13 (answer covers both certificate regimes).
+- Review 03l: about 107,000 agent tokens.
+
+Stage 3 generation, batch-03m (generator v5)
+- 12 items from 13 plan lines; 1 skipped (`lex-7182993`, procedure Uzbek-only); 8 re-seeded. Check: 0 problems. Noise on 4 items instead of 3; kept.
+- known_issues: weighing-error conflict, 2024 restatement of the 5-day transit exit rule, `lex-7180916` defects.
+- Generator 03m: about 302,000 agent tokens.
+
+Stage 3 generation, batch-03n (generator v5)
+- 13 items from 14 plan lines; 1 skipped (`lex-7656521`, WTO notification procedure not yet effective); 4 re-seeded. Check: 0 problems.
+- known_issues: 2 ended or not yet effective, 2 conflicts (audit challenge deadline, processing permit term), 2 notes.
+- Generator 03n: about 295,000 agent tokens.
+
+Stage 3 judging, batch-03m (judge v3)
+- 12 pass, 0 fail. Citation added on s3-m10 (`lex-4737514/main/st-39`, SEZ Law restates the benefit).
+- known_issues: SEZ Law st-39 benefit limited to the processing regime since 1 Jun 2025 (`lex-7420301/main/p-12`, `lex-7452010/pril-1/p-3`).
+- Flags for review: m10 (decree narrowing a Law benefit), m12 (art. 94 part 4 limited shelf life reading), m09 (`lex-7357270` status unknown); known_issues line on `lex-5871129/pril-25` may be wrong (foreign-carrier rates present in `lex-7180916/part-10/p-15`).
+- Judge 03m: about 237,000 agent tokens.
+
+Stage 3 judging, batch-03n (judge v3)
+- 11 pass, 2 fail. Fails: s3-n05 (Appeals Council conclusion is advisory, `lex-7653000/pril-1/p-23`; binding route Customs Code art. 409⁵-409⁶), s3-n08 (follow-up has more consequences: `lex-7711036/pril-1/p-6` payment security, КоАО st-227⁴ and 227¹⁸ fines). Citations added on 4 items.
+- known_issues: Appeals Council gives recommendations only.
+- Flags for review: n03 (sulphur export duty start date), n09 (identical vs similar goods), n10 (Tax Code st-246 p-6 equipment list missing), n13 (type B vs E), n07 (2027 GMP and ISO 13485 dates).
+- Judge 03n: about 240,000 agent tokens.
+
+Stage 3 review, batch-03m (attorney v2)
+- Kept 11, fixed 1, dropped 0; judge agreement 12/12. Fixed: s3-m12 (answer adds the art. 94 part 4 shelf-life exception and art. 98 removal term).
+- Notes: m10 decrees set procedure, not a new bar on the SEZ Law; m09 `lex-7357270` treated as current; known_issues line on `lex-5871129/pril-25` corrected (foreign-carrier rates are in `lex-7180916/part-10/p-15`).
+- Review 03m: about 147,000 agent tokens.
+
+Stage 3 review, batch-03n (attorney v2)
+- Kept 7, fixed 5, dropped 1; judge agreement 8/13. Dropped: s3-n10 (not type F: servers VAT-exempt via `lex-5445287/pril-1` item 450). Fixed: s3-n05 (Council advisory, art. 409⁵-409⁶ route), s3-n07 (ISO 13485 inspection at registration since 26 Feb 2026, `lex-7853907/pril-6/p-8`), s3-n08 (payment security, КоАО fines), s3-n09 (identical goods added), s3-n13 (type B to E).
+- Notes: n03 УП-67 p-17 start date 20 Apr 2025 confirmed; known_issues kiosk VAT line corrected.
+- Review 03n: about 188,000 agent tokens.
+- Finalized 03m (12) and 03n (12); final total 312 items.
+
+Stage 3 generation, batch-03o (generator v5)
+- 9 items from 10 plan lines; 1 skipped (`lex-828392`, 1997 ГТК regulation replaced, new one Uzbek-only); 8 re-seeded (4 Administrative Code seeds without a customs angle, repeal and amending clauses). Check: 0 problems. Noise on 3.
+- known_issues: `lex-828392` added to the ended table.
+- Generator 03o: about 204,000 agent tokens.
+- Candidates: 181 seed-document пункты + 119 hits.
+
+Stage 4 plan (`plan-stage4.jsonl`, 13 Nov 2026)
+- Target raised to 400, all generated: no real users, so the 40-item real-question reserve is dropped. Per-type targets: Stages 0-2 + Stage 3 plan + the old reserve (A 100, B 60, C 40, D 40, E 40, F 48, G 32, H 40).
+- Gap after 03o (expected 322): 78. Plan lines = gap / 0.85 yield: A 23, B 11, C 6, D 14, E 14, F 13, G 7, H 4 = 92.
+- Result: 92 items over 75 open documents; the tool made 7 batches, the last with 3 lines, merged into batch 6 by hand: 6 batches (04a-04f) of 12 to 19.
+
+Stage 4 generation, batch-04a (generator v5)
+- 5 items from 13 plan lines; 8 skipped (Uzbek-only texts, ended pharma VAT list, no customs angle, no procedure); 3 re-seeded. Check: 0 problems. Noise on 4 of 5.
+- known_issues: ended pharma raw-material VAT list (`lex-1478438`, `lex-1583936`), spare-parts exemption ended 1 Jan 2016 (`lex-1856015/main/p-10`), 2011 export fee rates replaced (`lex-1861873/pril-2`).
+- Yield 38%: the open documents are leftovers (Uzbek-only, ended, no customs angle). Stage 4 plan needs rework before 04b.
+- Generator 04a: about 152,000 agent tokens.
+
+Stage 3 judging, batch-03o (judge v3)
+- 6 pass, 3 fail. Fails: s3-o04 (art. 297 p-8 exemption not shown to be a treaty-based measure; pril-3 item 12 lists customs benefits as monitored), s3-o06 (missing storage conclusion `lex-5871129/pril-42` and КМ № 330 import certificate and licence), s3-o08 (not F: УП-5177 `lex-3326423/main/p-3`, obligatory payments only in national currency). Citations added on 3 items.
+- known_issues: УП-5177 national-currency rule read as covering fines; `lex-7904841/pril-1/p-3` treaty exclusion unclear for IFI projects.
+- Flags for review: o08 (fine as obligatory payment), o03 (tax audit trigger scope), o09, o10 (st-227²⁰ vs 227²⁵), o07 (СВХ as a regime).
+- Judge 03o: about 162,000 agent tokens.
+
+Stage 3 review, batch-03o (attorney v2)
+- Kept 5, fixed 3, dropped 1; judge agreement 6/9. Dropped: s3-o04 (treaty exclusion unclear). Fixed: s3-o06 (full ordered steps, КМ № 330 and storage conclusion), s3-o07 (fines do not simply add up, Admin Code st-34 part 2), s3-o08 (F to C: fines only in sums, `lex-3326423/main/p-3`, st-332).
+- known_issues: st-227²⁰ vs st-227²⁵ exclusion, st-34 part 2.
+- Review 03o: about 132,000 agent tokens.
+- Finalized 03o (8). Stage 3 done: final total 320 items.
+
+Stage 4 generation, batch-04b (generator v5, type changes allowed)
+- 12 items from 15 plan lines; 3 skipped (`lex-2226589` ended vet-drug VAT list, `lex-245313` timber exemption conflicts with Code art. 296, `lex-2647221` nothing left after line 14); 7 re-seeded; 5 type changes (F to A, B to A, C to D, D to A, A to C). Check: 0 problems. Noise on 4.
+- known_issues: `lex-2226589` ended; conflicts on online software export (`lex-2315578` vs `lex-4812424`) and timber duty exemption.
+- Yield 80% with type changes allowed (04a: 38% without).
+- Generator 04b: about 217,000 agent tokens.
+
+Stage 4 judging, batch-04a (judge v3)
+- 3 pass, 2 fail. Fails: s4-a04 (not realistic: one-off 2009 aircraft lease), s4-a10 (КМ № 213 `lex-759479/main/p-1` bans ethyl alcohol imports; "no permit" misleading). Citations added on s4-a11 (УП-6011 restatement, current regulation definitions).
+- known_issues: `lex-1517809` ended; `lex-210545` treated as current; food-alcohol permit vs import ban.
+- Judge 04a: about 138,000 agent tokens.
+
+Stage 4 review, batch-04a (attorney v2)
+- Kept 3, fixed 0, dropped 2; judge agreement 5/5. Dropped: s4-a04 (not realistic), s4-a10 (ethyl alcohol import unresolved: КМ № 213 ban vs permit under КМ № 275, not in the corpus).
+- Review 04a: about 101,000 agent tokens. Finalized 04a (3); final total 323.
+
+Stage 4 judging, batch-04b (judge v3)
+- 8 pass, 4 fail. Fails: s4-b03 (not realistic, no usable consequence), s4-b05 (1997 УП-1831 benefits not current), s4-b07 (rests on the conflicted online-store regime), s4-b09 (grant project ended 2016). Citations added on 2 items.
+- known_issues: `lex-2449067`, `lex-228518` ended; `lex-2135967`, `lex-2619560` treated as current; `lex-2315578` registry, `lex-2222067` footnote gaps.
+- Judge 04b: about 206,000 agent tokens.
+
+Stage 4 review, batch-04b (attorney v2)
+- Kept 6, fixed 2, dropped 4; judge agreement 11/12. Dropped: s4-b03, b05, b07, b09 (as the judge). Fixed: s4-b06 (general invoice rule in the answer), s4-b13 (A to C, КМ № 127 `lex-2166788/main/p-5`).
+- Review 04b: about 134,000 agent tokens. Finalized 04b (8); final total 331.
+
+Stage 4 top-up plan (`plan-stage4-reuse.jsonl`)
+- Yield on leftover documents: 04a 3/13, 04b 8/15 plan lines kept after review. Remaining 61 lines (04c-04f) expected to give about 34; total about 365.
+- `golden_tools plan --reuse`: already seeded documents with at least 40 пункты that no item seeds or cites (raw and final), same sqrt weighting and 12 documents per batch.
+- Quotas from the per-type gap after 04c-04f at 55% yield, divided by 0.85: A 10, B 5, C 1, D 8, E 6, F 6, G 3, H 1 = 40 lines over 39 documents; the tool made 4 batches, the last (3 lines) merged into batch 3: 04g-04i of 12, 13 and 15.
+
+Stage 4 generation, batch-04c (generator v5, type changes allowed)
+- 13 items from 18 plan lines; 5 skipped (replaced fee act, rollout schedules, corporate act, institutional act with an ended exemption); 11 re-seeded; 6 type changes. Check: 0 problems. Noise on 5.
+- known_issues: 4 ended or replaced (`lex-3506753/main/p-9`, `lex-3603204/main/p-6`, `lex-3103832`, `lex-3090662`), wine and cognac export permit issuer gap.
+- Generator 04c: about 239,000 agent tokens.
+
+Stage 4 generation, batch-04g (generator v5, reuse plan batch 1)
+- 12 items from 12 plan lines, none skipped; 8 re-seeded; 1 type change (g08 F to A). Check: 0 problems. Noise on 4.
+- known_issues: 3 gaps (certification appeals review term, SEZ equipment commissioning deadline, wild-animal permit body renamed `lex-2485767/pril-10` vs `lex-5871129/pril-70`).
+- Yield 100% on reused large documents (leftover documents: 38 to 80%).
+- Generator 04g: about 224,000 agent tokens.
+
+Stage 4 judging, batch-04c (judge v3)
+- 11 pass, 2 fail. Fails: s4-c10 (permit and 3 hours only on signs of violation, `lex-3403514/main/p-2`), s4-c13 (exemption ended, but rice duty is 0% in `lex-3802366/pril-1`). Citations added on 3 items.
+- known_issues: 2014 paper-blank wildlife permits overtaken by electronic issue; wine permit only on signs of violation.
+- Judge 04c: about 203,000 agent tokens.
+
+Stage 4 judging, batch-04g (judge v3)
+- 11 pass, 1 fail. Fail: s4-g05 (missing hunting act basis `lex-5871129/pril-70` item 12 note 5, and written declaration through the red corridor, Customs Code st-162). No citation changes; no near-duplicates of existing items.
+- known_issues: no minimum insurance amount for special-goods transit.
+- Judge 04g: about 186,000 agent tokens.
+
+Stage 4 review, batch-04c (attorney v2)
+- Kept 7, fixed 5, dropped 1; judge agreement 12/13. Dropped: s4-c10 (permit and 3 hours only on signs of violation; ordinary term is Code art. 248). Fixed: s4-c03 (attachments), s4-c06 (electronic permit, `lex-5871129/pril-69`), s4-c09 (condition), s4-c12 (Tax Code art. 75), s4-c13 (rice duty 0%).
+- known_issues: conflict on the explosives use permit issuer.
+- Review 04c: about 148,000 agent tokens. Finalized 04c (12); final total 343.
+
+Stage 4 review, batch-04g (attorney v2)
+- Kept 11, fixed 1, dropped 0; judge agreement 12/12. Fixed: s4-g05 (hunting act basis, red corridor declaration st-162, electronic permit wording).
+- Review 04g: about 141,000 agent tokens. Finalized 04g (12); final total 355.
+
+Stage 4 generation, batch-04d (generator v5)
+- 12 items from 15 plan lines; 3 skipped (`lex-3789823` replaced by `lex-7853907`, `lex-4634625` no customs angle beyond d12); 9 re-seeded; 7 type changes. Check: 0 problems. Noise on 4.
+- known_issues: 2 ended or replaced, 2 gaps (IMEI registration, КМ 463 per-item norms).
+- Generator 04d: about 215,000 agent tokens.
+
+Stage 4 generation, batch-04h (generator v5, reuse plan batch 2)
+- 13 items from 13 plan lines, none skipped; 8 re-seeded; no type changes. Check: 0 problems. Noise on 5.
+- known_issues: duty-free shop liquidation term gap.
+- Generator 04h: about 229,000 agent tokens.
+
+Stage 4 judging, batch-04d (judge v3)
+- 9 pass, 3 fail. Fails: s4-d04 (tobacco transit permit and deposit back since 1 Sep 2024, УП-84 `lex-7180781`), s4-d07 (no customs angle), s4-d10 (domestic pharmacy trade; st-165¹ fine falls on the pharmacy). Citation additions: d03, d08, d09, d15.
+- known_issues: tobacco transit regime restored (`lex-3905767/main/p-1`); gap on personal-import allowance for potent medicines.
+- Judge 04d: about 164,000 agent tokens.
+
+Stage 4 judging, batch-04h (judge v3)
+- 10 pass, 3 fail. Fails: s4-h03 (state fee due in proportion if the claim is rejected, `st-10/p-20`), s4-h08 (no customs angle), s4-h10 (ambiguity not real: civil aircraft, Air Code st-74). Citation changes on h01, h05, h06, h07, h09, h11, h12, h13. No near-duplicates of final items.
+- known_issues: none added.
+- Judge 04h: about 184,000 agent tokens.
+
+Stage 4 review, batch-04d (attorney v2)
+- Kept 7, fixed 2, dropped 3; judge agreement 10/12. Dropped: s4-d04, d07, d10 (as judge). Fixed: s4-d02 (3-day and 3-trips rule, commercial-quantity presumption), s4-d11 (Administrative Code st-56³ applies below the 10 g criminal threshold).
+- Legal notes: no personal-import allowance for potent medicines in the corpus.
+- Review 04d: about 136,000 agent tokens. Finalized 04d (9); final total 364.
+
+Stage 4 review, batch-04h (attorney v2)
+- Kept 6, fixed 5, dropped 2; judge agreement 11/13. Dropped: s4-h08, h10 (as judge). Fixed: s4-h01 (customs marks only for Uzbek carriers, st-263 p-4; documents filed with the tax return), s4-h03 (proportional fee if the claim is rejected, st-10 p-20), s4-h04 (p-89 exception replaces the diplomatic-mission one; A to B), s4-h11 (3-month video and movement records; A to B), s4-h12 (Customs Code st-227; both readings of the 10-day term).
+- Legal notes: `lex-4733026`, `lex-5592820`, `lex-5179158` have status unknown and are treated as current.
+- Review 04h: about 174,000 agent tokens. Finalized 04h (11); final total 375.
+
+Stage 4 generation, batch-04f (generator v5)
+- 14 items from 19 plan lines; 5 skipped (f09 ethyl alcohol unresolved; f12, f13 no customs angle; f18 2005 act with empty p-1; f19 Uzbek-only instruction). 10 re-seeded; 2 type changes (B to C). Check: 0 problems.
+- known_issues: excise stamp price and issue deadline gap; ecology conclusion term for destruction gap; `lex-818472` leasing note; `lex-837838` treated as current.
+- Generator 04f: about 246,000 agent tokens.
+
+Stage 4 generation, batch-04i (generator v5, reuse plan batch 3)
+- 15 items from 15 plan lines, none skipped; 9 re-seeded; 2 type changes (i01 B to C, i11 E to A). Check: 0 problems.
+- known_issues: licence-check conflict, `lex-5870217` narrower than Law `lex-5511900/main/st-51`.
+- Generator 04i: about 321,000 agent tokens.
+
+Stage 4 judging, batch-04f (judge v3)
+- 13 pass, 1 fail. Fail: s4-f17 (alcohol needs a conformity certificate, not a sanitary conclusion; `lex-5249376/pril-1`, `lex-7840540/pril-1/p-2`, `lex-7080176/pril-31/p-3`). Citation additions: f05 (`lex-7711036/pril-1/p-56`, `p-60`).
+- known_issues: `lex-837838` line changed to unresolved, write no item.
+- Judge 04f: about 231,000 agent tokens.
+
+Stage 4 judging, batch-04i (judge v3)
+- 12 pass, 3 fail. Fails: s4-i01 (КМ № 80 does not cover the international road-freight licence; КМ № 636 not in corpus), s4-i09 (resumption route p-51, p-52 left out; p-47 unclear), s4-i12 (G not needed: p-24 and p-25 give one conditional answer). Citation additions: i11, i14. No near-duplicates.
+- known_issues: КМ № 80 scope; `lex-7080176/pril-20/p-47` ambiguity.
+- Judge 04i: about 240,000 agent tokens.
+
+Stage 4 review, batch-04f (attorney v2)
+- Kept 8, fixed 3, dropped 3; judge agreement 11/14. Dropped: s4-f02 (0302 99 is fish offal in HS 2022; corpus table hides it), s4-f10 (same as s3-l08 turn 1), s4-f17 (as judge). Fixed: s4-f05 (customs fees still charged), s4-f08 (500 9 = 1 Jan to 19 Mar), s4-f11 (emergency plan p-26, hazardous-site registration p-32 а).
+- Finalized 04f (11); final total 386.
+- Review 04f: about 141,000 agent tokens.
+
+Stage 4 review, batch-04i (attorney v2)
+- Kept 10, fixed 4, dropped 1 (finalize count; the attorney's own report said 9 / 5); judge agreement 13/15. Dropped: s4-i01 (КМ № 80 does not cover the licence; only its p-59 answers the refusal part). Fixed: s4-i09 (resumption route p-51, p-52), s4-i12 (G to B, p-24 and p-25), s4-i07 (p-54: both Uzbek and importing-country rules; A to B), s4-i13 (p-131 forced access; no notice during оперативно-розыскные мероприятия).
+- Finalized 04i (14); final total 400.
+- Review 04i: about 175,000 agent tokens.
+
+Split v1.0 (golden_tools split, seed 7)
+- 400 final items: dev 217, val 69, test 114. Rule: the 188 experiment-used items (eval/golden/experiment-used.txt plus eval/score-*.jsonl) and every item sharing their exact group go to dev; other groups fill test and val whole, larger first, by type share. Checked: 0 used items in val/test, 0 groups across sides.
+- test: A 31, B 17, C 14, D 12, E 10, F 15, G 7, H 8 (answered 92, not_found 15, clarification_needed 7). val: A 20, B 10, C 9, D 7, E 6, F 10, G 3, H 4.
+- Known limit: val/test items may cite documents that dev items also cite (Customs Code is in 33 later items); per-document isolation would leave only 113 eligible items. Chosen by the user.
+- test.jsonl sha256 05b2ea56f8091b4c4ae217b86bc30117515ca45f0baacc9de7436e3e83003fb1. Run test once, at the milestone; tune on dev, choose between finished candidates on val.
+
+Stage 4 generation, batch-04e (generator v5, reserve outside the v1.0 split)
+- 9 items from 12 plan lines; 3 skipped (e02 SEZ Termez rests on УП-4853, not in corpus; e08, e10 no customs angle). 7 re-seeded; 1 type change (e04 A to C). Check: 0 problems.
+- known_issues: conflict on interest for 120-day deferrals (textile exporters, SEZ) vs Tax Code st-100; gap on the УП-228 5% export-shortfall rule.
+- Generator 04e: about 209,000 agent tokens.
+- Left unjudged as a reserve by the user: judge, review and finalize only when a v1.0 item needs replacing.
+- split is now frozen: test.sha256 holds the test hash; later runs add new final items to dev only and refuse if test.jsonl changed. Re-splitting needs split --reshuffle.

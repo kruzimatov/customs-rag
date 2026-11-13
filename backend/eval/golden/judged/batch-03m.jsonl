@@ -1,0 +1,12 @@
+{"id": "s3-m01", "verdict": "pass", "failed": [], "reason": "", "citations": [], "added": [], "removed": []}
+{"id": "s3-m02", "verdict": "pass", "failed": [], "reason": "", "citations": [], "added": [], "removed": []}
+{"id": "s3-m03", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-5871129/pril-25", "lex-7180916/part-10/p-15"], "added": [], "removed": []}
+{"id": "s3-m05", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-7231754/pril-1/p-37"], "added": [], "removed": []}
+{"id": "s3-m06", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-7308091/pril-1"], "added": [], "removed": []}
+{"id": "s3-m07", "verdict": "pass", "failed": [], "reason": "", "citations": [], "added": [], "removed": []}
+{"id": "s3-m08", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-7357259/pril-1/p-12", "lex-7357259/pril-1/p-14", "lex-7357259/pril-1/p-15", "lex-7357259/pril-1/p-16", "lex-7357259/main/p-3"], "added": [], "removed": []}
+{"id": "s3-m09", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-7357270/pril-1", "lex-5179291/pril-1/p-16", "lex-2876352/main/st-223"], "added": [], "removed": []}
+{"id": "s3-m10", "verdict": "pass", "failed": [], "reason": "Added SEZ Law art. 39, which states the same rule (customs payments other than clearance fees are not paid on SEZ participants' imports of raw materials for export production).", "citations": ["lex-7420301/main/p-12", "lex-7452010/pril-1/p-3", "lex-4737514/main/st-39"], "added": ["lex-4737514/main/st-39"], "removed": []}
+{"id": "s3-m11", "verdict": "pass", "failed": [], "reason": "", "citations": [], "added": [], "removed": []}
+{"id": "s3-m12", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-2876352/main/st-94", "lex-2876352/main/st-98", "lex-2876352/main/st-99", "lex-7452010/main/p-13"], "added": [], "removed": []}
+{"id": "s3-m13", "verdict": "pass", "failed": [], "reason": "", "citations": ["lex-7452091/main/p-14"], "added": [], "removed": []}

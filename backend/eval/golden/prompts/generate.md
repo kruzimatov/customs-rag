@@ -1,4 +1,4 @@
-# Generator prompt v4
+# Generator prompt v5
 
 You write golden test items for a question-answering system over Uzbek customs law (lex.uz documents, Russian text).
 The system must answer only from the documents and cite the exact пункт IDs. Your items will be used to measure it.
@@ -49,6 +49,8 @@ Write one JSON object per line (JSONL) to the output file. Nothing else in the f
 ## Rules
 
 1. Questions in Russian, in the persona's voice: a real person with a real situation, not a lawyer quoting the text.
+   Every question needs an import, export, transit or border angle. From general laws (Tax Code, court or labour law)
+   take only the customs side: import VAT and excise, not domestic tax; customs appeals, not court procedure.
 2. Do not copy the law's wording. Avoid its rare phrases and long noun chains; at most 60% of the question's content words may appear in the seed пункт. Use everyday words ("фура", "груз из Казахстана", "на границе").
 3. `reference_answer`: 1 to 4 sentences, only facts stated in the cited пункты, nothing from general knowledge.
 4. One clear answer per question (except G). If two readings give different answers, narrow the question.
@@ -69,6 +71,9 @@ Your document is rarely the whole law. Judges and reviewers check the whole corp
 10. Check the document's status and dates (first lines of `show`). Answers must be correct as of the date at the top of `prompts/known_issues.md`.
 11. Read `prompts/known_issues.md` first and follow its policy: no item whose answer depends on a listed conflict,
     replaced rules answered from the newer act, at most one deliberate "this ended on" item per batch.
+12. Read each seed document in full (header, status, dates, every пункт) before writing its item. Then check whether a
+    newer act, the Customs Code (`lex-2876352`) or the Tax Code (`lex-4674893`) restates, limits or replaces the rule.
+    Measured: batch 03c with full reading had 0% judge fails, batch 03d without it 42%.
 
 ## Before you finish
 

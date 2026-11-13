@@ -7,21 +7,25 @@
   python -m eval.golden_tools review RAW JUDGED      writes review/<batch>.html for the human check
   python -m eval.golden_tools finalize RAW JUDGED REVIEWED   applies reviewer decisions, writes final/<batch>.jsonl
   python -m eval.golden_tools plan OUT.jsonl A=61 B=41 ...   seed пункт and type per item, documents weighted by sqrt(size)
+  python -m eval.golden_tools split [--reshuffle]    final/ into dev / val / test; once test exists, new items go to dev only
   python -m eval.golden_tools test                   self-check
 """
+import hashlib
 import html
 import math
 import random
 import re
 import sys
+from collections import Counter
 from pathlib import Path
+from types import SimpleNamespace
 
 from pydantic import ValidationError
 
 from app.db import pool
 from app.retrieval import _or_query
-from eval.models import (TYPE_NAMES, FinalItem, Item, PlanLine, Provenance, Punkt, Review, Verdict, dump, golden_dir,
-                         load)
+from eval.models import (TYPE_NAMES, FinalItem, Item, PlanLine, Provenance, Punkt, Review, RunRow, Verdict, dump,
+                         golden_dir, load)
 from ingest.chunker import chunk_file
 
 CORPUS = Path("md_files")
@@ -36,7 +40,12 @@ PATH_TAIL = 150
 OVERLAP_MAX = 0.6
 SIMILAR_MIN = 0.8
 DOCS_PER_BATCH = 12
+REUSE_MIN = 40  # free пункты a seeded document needs to be planned again
 PLAN_SEED = 3
+GOLDEN = Path(__file__).with_name("golden")
+USED = GOLDEN / "experiment-used.txt"  # item IDs used to choose or tune the system
+SPLIT_SIZES = {"test": 114, "val": 69}  # the rest is dev
+SPLIT_SEED = 7
 
 KEYWORD = """
 SELECT id, path, text FROM chunks, {fn}('russian', %s) q
@@ -270,13 +279,18 @@ def _ended(golden):
     return set(re.findall(r"lex-\d+", "".join(re.findall(r"^\| ([^|]*)\|", table, re.M))))
 
 
-def _open_documents(golden):
-    """Not repealed, not ended, not seeded yet: {lex_id: citable пункт IDs}."""
-    used = {_lex(s) for f in golden.glob("raw/*.jsonl") for i in load(f, Item) for s in i.seed}
+def _open_documents(golden, reuse=False):
+    """Not repealed, not ended: {lex_id: citable пункт IDs}.
+    Default: documents not seeded yet. reuse: seeded documents, only пункты no item seeds or cites, REUSE_MIN or more."""
+    items = [i for f in golden.glob("raw/*.jsonl") for i in load(f, Item)]
+    used = {_lex(s) for i in items for s in i.seed}
+    taken = {c for i in items for c in i.seed + i.citations}
+    taken |= {c for f in golden.glob("final/*.jsonl") for i in load(f, FinalItem) for c in i.citations}
     with pool.connection() as conn:
         ids = {f"lex-{r[0]}" for r in conn.execute("SELECT lex_id FROM documents WHERE status <> 'repealed'")}
-    docs = {d: [p.id for p in document(d) if not p.inferred] for d in sorted(ids - used - _ended(golden))}
-    return {d: points for d, points in docs.items() if points}
+    pick = (ids & used) if reuse else (ids - used)
+    docs = {d: [p.id for p in document(d) if not p.inferred and p.id not in taken] for d in sorted(pick - _ended(golden))}
+    return {d: points for d, points in docs.items() if len(points) >= (REUSE_MIN if reuse else 1)}
 
 
 def _seed_counts(docs, total):
@@ -300,8 +314,11 @@ def _assign_types(seeds, types, docs):
 
 
 def plan(out, *quotas):
-    """Spread new seeds over open documents; one plan line per item, DOCS_PER_BATCH documents per batch."""
-    docs = _open_documents(golden_dir(out))
+    """Spread new seeds over open documents; one plan line per item, DOCS_PER_BATCH documents per batch.
+    --reuse: unused пункты of seeded large documents."""
+    reuse = "--reuse" in quotas
+    quotas = [q for q in quotas if q != "--reuse"]
+    docs = _open_documents(golden_dir(out), reuse)
     types = [t for q in quotas for t in q.split("=")[0] * int(q.split("=")[1])]
     rng = random.Random(PLAN_SEED)
     count = _seed_counts(docs, len(types))
@@ -315,6 +332,53 @@ def plan(out, *quotas):
     print(f"{out}: {len(rows)} items, {len(seeded)} documents, {rows[-1].batch if rows else 0} batches")
 
 
+def _split(items, used, sizes, seed=SPLIT_SEED):
+    """{split: items}. Whole groups go to one side; a group with a used item goes to dev.
+    Other groups, larger first, go to the side with room whose type shares they help most; the rest to dev."""
+    groups = {}
+    for i in items:
+        groups.setdefault(i.group, []).append(i)
+    dirty = {i.group for i in items if i.id in used}
+    share = Counter(i.type for i in items)
+    want = {s: {t: n * c / len(items) for t, c in share.items()} for s, n in sizes.items()}
+    out = {s: [] for s in [*sizes, "dev"]}
+    free = sorted(set(groups) - dirty)
+    random.Random(seed).shuffle(free)
+    for g in sorted(dirty) + sorted(free, key=lambda g: -len(groups[g])):
+        room = [s for s in sizes if len(out[s]) + len(groups[g]) <= sizes[s]] if g not in dirty else []
+        gain = lambda s: sum(want[s][i.type] - sum(x.type == i.type for x in out[s]) for i in groups[g])
+        out[max(room, key=gain) if room else "dev"] += groups[g]
+    return out
+
+
+def _add_new(parts, items):
+    """Frozen split: final items not yet in any split go to dev; val and test never change."""
+    known = {i.id for rows in parts.values() for i in rows}
+    return {**parts, "dev": parts["dev"] + [i for i in items if i.id not in known]}
+
+
+def split(*flags):
+    """Writes golden/{dev,val,test}.jsonl from final/, prints counts per type and the test file hash.
+    Once test.jsonl exists only dev is extended; --reshuffle re-splits everything."""
+    items = [i for f in sorted(GOLDEN.glob("final/*.jsonl")) for i in load(f, FinalItem)]
+    test, sha = GOLDEN / "test.jsonl", GOLDEN / "test.sha256"
+    if test.exists() and "--reshuffle" not in flags:
+        if hashlib.sha256(test.read_bytes()).hexdigest() != (sha.read_text().strip() if sha.exists() else None):
+            sys.exit(f"{test} does not match {sha}: restore it, or run split --reshuffle on purpose")
+        parts = _add_new({s: load(GOLDEN / f"{s}.jsonl", FinalItem) for s in [*SPLIT_SIZES, "dev"]}, items)
+        dump(GOLDEN / "dev.jsonl", parts["dev"])
+    else:
+        used = {line.strip() for line in open(USED, encoding="utf-8") if line.strip() and not line.startswith("#")}
+        used |= {r.id for f in Path("eval").glob("score-*.jsonl") for r in load(f, RunRow)}
+        parts = _split(items, used, SPLIT_SIZES)
+        for name, rows in parts.items():
+            dump(GOLDEN / f"{name}.jsonl", rows)
+        sha.write_text(hashlib.sha256(test.read_bytes()).hexdigest() + "\n")
+    for name, rows in parts.items():
+        print(f"{name:5} {len(rows):4}  " + "  ".join(f"{t} {n}" for t, n in sorted(Counter(i.type for i in rows).items())))
+    print("test sha256", sha.read_text().strip())
+
+
 def selftest():
     assert overlap("груз из Казахстана", "Груз из Казахстана перевозится") == 1.0
     assert overlap("сколько стоит штраф", "транзитная перевозка") == 0.0
@@ -322,11 +386,17 @@ def selftest():
     assert not similar("Как оформить транзит фуры?", "Какой штраф за просрочку декларации?")
     assert document("4587239")[1].id == "lex-4587239/main/p-1"
     assert _seed_counts({"a": [1] * 100, "b": [1] * 25, "c": [1]}, 16) == {"a": 10, "b": 5, "c": 1}
+    toy = [SimpleNamespace(id=f"x{n}", group=g, type=t) for n, (g, t) in enumerate("aA aB bA cA cA dB eA fB".split())]
+    parts = {s: {i.id for i in rows} for s, rows in _split(toy, {"x0"}, {"test": 3, "val": 2}).items()}
+    assert {"x0", "x1"} <= parts["dev"] and len(parts["test"]) <= 3 and len(parts["val"]) <= 2
+    assert any({"x3", "x4"} <= ids for ids in parts.values())  # group c stays whole
+    frozen = _add_new({"test": toy[:1], "val": [], "dev": toy[1:2]}, toy[:3])
+    assert [i.id for i in frozen["dev"]] == ["x1", "x2"] and frozen["test"] == toy[:1]
     print("ok")
 
 
 COMMANDS = {"show": show, "search": search, "candidates": candidates, "check": lambda raw: sys.exit(1 if check(raw) else 0),
-            "review": review, "finalize": finalize, "plan": plan, "test": selftest}
+            "review": review, "finalize": finalize, "plan": plan, "split": split, "test": selftest}
 
 if __name__ == "__main__":
     cmd, *args = sys.argv[1:] or ["help"]
