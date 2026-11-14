@@ -1,20 +1,29 @@
 """Run the RAG system on golden items and score it.
 
   python -m eval.score run OUT.jsonl FINAL.jsonl... [--limit N]   paid: OpenAI calls, prints measured cost
+                                                                  LLM answers are cached in eval/.llm-cache.sqlite, so
+                                                                  steps whose prompt did not change cost nothing on a rerun
   python -m eval.score report RUN.jsonl                           offline: status accuracy, citation F1, retrieval recall
   python -m eval.score retrieval FINAL.jsonl...                   retrieval only, no chat model: gold in top 8 / top 30
   python -m eval.score test                                       offline self-check
 """
+import sqlite3
 import sys
 import time
 import uuid
 from collections import defaultdict
 from pathlib import Path
 
+from langchain_core.caches import BaseCache
 from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.load import dumps, loads
+from langchain_core.messages import AIMessage
+from langchain_core.outputs import ChatGeneration
 
 from app import config
 from eval.models import FinalItem, RunRow, dump, load
+
+CACHE = Path(__file__).parent / ".llm-cache.sqlite"
 
 
 def _citation(chunk_id):
@@ -38,6 +47,36 @@ class TokenUsage(BaseCallbackHandler):
         return (self.input * config.CHAT_PRICE_INPUT + self.output * config.CHAT_PRICE_OUTPUT) / 1e6
 
 
+class SqliteCache(BaseCache):
+    """LLM answers keyed by exact prompt and model settings. Temperature 0, so a repeated prompt needs no new call."""
+
+    def __init__(self, path):
+        self.db = sqlite3.connect(path)
+        self.db.execute("CREATE TABLE IF NOT EXISTS llm (prompt TEXT, model TEXT, answer TEXT, PRIMARY KEY (prompt, model))")
+
+    def lookup(self, prompt, llm_string):
+        row = self.db.execute("SELECT answer FROM llm WHERE prompt = ? AND model = ?", (prompt, llm_string)).fetchone()
+        if row is None:
+            return None
+        generations = loads(row[0], allowed_objects=[ChatGeneration, AIMessage])
+        for g in generations:
+            g.message.usage_metadata = None  # a cache hit is free, so TokenUsage counts only real calls
+        return generations
+
+    def update(self, prompt, llm_string, return_val):
+        stored = [g.model_copy(deep=True) for g in return_val]
+        for g in stored:
+            parsed = g.message.additional_kwargs.get("parsed")
+            if hasattr(parsed, "model_dump"):  # structured output: the parser also accepts a plain dict
+                g.message.additional_kwargs["parsed"] = parsed.model_dump()
+        self.db.execute("INSERT OR REPLACE INTO llm VALUES (?, ?, ?)", (prompt, llm_string, dumps(stored)))
+        self.db.commit()
+
+    def clear(self, **kwargs):
+        self.db.execute("DELETE FROM llm")
+        self.db.commit()
+
+
 def _ask(graph, item, usage) -> RunRow:
     from langchain_core.messages import HumanMessage
 
@@ -55,9 +94,12 @@ def _ask(graph, item, usage) -> RunRow:
 
 def run(out, *files, limit=None):
     """Items already in OUT are skipped, so an interrupted run resumes."""
+    from langchain_core.globals import set_llm_cache
     from langgraph.checkpoint.memory import MemorySaver
 
     from app.graph import build
+
+    set_llm_cache(SqliteCache(CACHE))
 
     graph = build(MemorySaver())  # nothing written to the app's chat tables
     done = {r.id for r in load(out, RunRow)} if Path(out).exists() else set()
@@ -131,6 +173,18 @@ def selftest():
     assert f1([], []) == (1.0, 1.0, 1.0)
     assert f1(["a"], []) == (0.0, 0.0, 0.0)
     assert _citation("lex-1/main/p-2#3") == "lex-1/main/p-2"
+    import tempfile
+
+    cache = SqliteCache(Path(tempfile.mkdtemp()) / "c.sqlite")
+    usage = {"input_tokens": 10, "output_tokens": 2, "total_tokens": 12}
+    from app.state import Ranking
+
+    parsed = Ranking(ids=["lex-1/main/p-2"])
+    cache.update("p", "m", [ChatGeneration(message=AIMessage("hi", usage_metadata=usage, additional_kwargs={"parsed": parsed}))])
+    hit = cache.lookup("p", "m")
+    assert hit[0].message.content == "hi" and hit[0].message.usage_metadata is None
+    assert Ranking(**hit[0].message.additional_kwargs["parsed"]) == parsed
+    assert cache.lookup("p", "other model") is None and cache.lookup("q", "m") is None
     print("ok")
 
 

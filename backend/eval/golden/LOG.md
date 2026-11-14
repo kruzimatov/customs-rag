@@ -582,3 +582,11 @@ Experiment exp/neighbours-rerank, same 106-item dev sample (eval/score-screen-ne
 - Change: neighbours (±2) of the top 3 hybrid candidates join the reranker pool (about 42 instead of 30); the reranker still keeps 8. Cost $0.5833.
 - B+C+E F1 0.47 (baseline 0.47), others 0.39 (0.36), all 106 F1 0.45 (0.44). Gold in the 8: 0.51, same as baseline: the reranker drops the neighbours it was given.
 - Verdict: not merged. Neighbour work stops here: appended neighbours add noise, pooled neighbours get dropped.
+
+Free retrieval tuning (eval/tune_retrieval.py; one-time $0.003 for 175 dev question embeddings, then plain SQL)
+- 175 dev items with gold, raw question (no rewrite, no reranker). Macro recall of gold пункты in top 30 / top 8.
+- today (50 per side, RRF k 60, keyword:vector 1:1): 0.636 / 0.425. Keyword only: 0.199 / 0.072. Vector only: 0.655 / 0.543.
+- vector weighted up: 1:3 with 100 per side: 0.666 / 0.548; C 0.486 / 0.382 (today 0.447 / 0.288).
+- per-document cap and documents-first: no gain (cap 3: 0.542 @30; top 8 docs: 0.645 @30).
+- deeper pool, 1:3 n=100: @50 0.705, @100 0.761, @150 0.819. About a fifth of gold is not even in the top 150.
+- The keyword side mostly adds junk at equal weight. Pool recall gain is modest (+0.03 at 30); order inside the pool improves a lot (+0.12 at 8).

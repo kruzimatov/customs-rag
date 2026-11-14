@@ -12,3 +12,5 @@ LEARN.pdf
 GUIDE.html
 GUIDE.pdf
 eval/golden/raw/*.candidates.md
+eval/.llm-cache.sqlite
+eval/.query-vectors.json
