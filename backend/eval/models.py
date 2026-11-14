@@ -106,6 +106,11 @@ class RunRow(Strict):
     retrieved: list[str]
     answer: str
     seconds: float
+    # trace of the last turn, for finding where an item fails (rows before 15 Nov have none)
+    question: str | None = None  # rewritten standalone question
+    route: list[str] = []  # graph nodes in order, e.g. rewrite, retrieve, generate, verify, respond
+    candidates: list[str] = []  # hybrid pool the reranker chose from, in hybrid order
+    best_similarity: float | None = None  # gate value checked after retrieve
 
 
 def load[M: BaseModel](path, model: type[M]) -> list[M]:

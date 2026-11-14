@@ -45,7 +45,8 @@ def rerank(question, docs):
 
 
 def retrieve(state: State):
-    return {"docs": rerank(state["question"], retriever.invoke(state["question"]))}
+    pool = retriever.invoke(state["question"])
+    return {"docs": rerank(state["question"], pool), "candidates": [d.metadata["id"] for d in pool]}
 
 
 def generate(state: State):

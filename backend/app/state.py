@@ -29,6 +29,7 @@ class State(TypedDict, total=False):
     question: str
     clarification: str | None
     docs: list[Document]
+    candidates: list[str]  # hybrid pool before the reranker, kept for eval traces
     answer: list[dict]
     status: str  # answered | not_found | clarification_needed
     feedback: str

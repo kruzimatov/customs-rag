@@ -83,13 +83,27 @@ def _ask(graph, item, usage) -> RunRow:
     run_config = {"configurable": {"thread_id": str(uuid.uuid4())}, "callbacks": [usage]}
     start = time.time()
     for turn in item.turns:
-        state = graph.invoke({"messages": [HumanMessage(turn)]}, run_config)
+        route, state = _trace(graph.stream({"messages": [HumanMessage(turn)]}, run_config, stream_mode=["updates", "values"]))
+    docs = state.get("docs", [])
     return RunRow(
         id=item.id, type=item.type, expected_status=item.expected_status, gold=item.citations,
         status=state["status"],
         cited=sorted({_citation(c) for s in state.get("answer", []) for c in s["citation_ids"]}),
         retrieved=[_citation(d.metadata["id"]) for d in state.get("docs", [])],
-        answer=state["messages"][-1].content, seconds=round(time.time() - start, 1))
+        answer=state["messages"][-1].content, seconds=round(time.time() - start, 1),
+        question=state.get("question"), route=route, candidates=state.get("candidates", []) if "retrieve" in route else [],
+        best_similarity=max((d.metadata["best_similarity"] for d in docs), default=None) if "retrieve" in route else None)
+
+
+def _trace(chunks):
+    """Node names in run order and the final state, from graph.stream(stream_mode=["updates", "values"])."""
+    route, state = [], {}
+    for mode, chunk in chunks:
+        if mode == "updates":
+            route += list(chunk)
+        else:
+            state = chunk
+    return route, state
 
 
 def run(out, *files, limit=None):
@@ -169,6 +183,8 @@ def report(path):
 
 
 def selftest():
+    assert _trace([("values", {"a": 1}), ("updates", {"rewrite": {}}), ("values", {"a": 2}),
+                   ("updates", {"retrieve": {}}), ("values", {"a": 3})]) == (["rewrite", "retrieve"], {"a": 3})
     assert f1(["a", "b"], ["a"]) == (1.0, 0.5, 2 / 3)
     assert f1([], []) == (1.0, 1.0, 1.0)
     assert f1(["a"], []) == (0.0, 0.0, 0.0)
