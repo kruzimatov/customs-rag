@@ -2,11 +2,14 @@
 
   python -m eval.tune_retrieval FINAL.jsonl...   question vectors are embedded once and kept in eval/.query-vectors.json
                                                  (about $0.003 for dev); every later run is free, plain SQL on local Postgres
+  python -m eval.tune_retrieval split FINAL.jsonl...    print the question parts and their embedding size, no API call
+  python -m eval.tune_retrieval --parts FINAL.jsonl...  also search with each question part (embeds parts not yet cached)
 
 Each question fetches long keyword and vector lists once; every setting is then fused in Python, the same way
 app/retrieval.py does it (RRF over chunk rows, pieces of one пункт share one citation).
 """
 import json
+import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -20,10 +23,32 @@ from app.retrieval import _or_query
 from eval.models import FinalItem, load
 
 VECTORS = Path(__file__).parent / ".query-vectors.json"
+SYNONYMS = json.loads((Path(__file__).parent / "synonyms.json").read_text())  # start of a user word -> legal terms
 DEPTH = 200  # rows fetched per side; the widest setting tried
 KW = """SELECT id FROM chunks, to_tsquery('russian', %(words)s) q, plainto_tsquery('russian', %(text)s) a
         WHERE tsv @@ q ORDER BY tsv @@ a DESC, ts_rank_cd(tsv, q, 1) DESC LIMIT %(n)s"""
 VEC = f"SELECT id FROM chunks ORDER BY {config.EMBED_COLUMN} <=> %(v)s LIMIT %(n)s"
+
+
+ASK = r"(?:кто|чем|как\w*|сколько|где|когда|куда|можно|нужно|надо|должн\w*|в какой|до какого)\b"
+
+
+def parts(q):
+    """Clauses of a multi-part question, each with the question's statements in front. [] for a one-part question."""
+    sents = re.split(r"(?<=[.!?])\s+", q.strip())
+    ctx = " ".join(s for s in sents if not s.endswith("?"))
+    clauses = [c.strip(" ,") for s in sents if s.endswith("?")
+               for c in ([s] if re.search(r"\bесли\b", s, re.I)  # "А если X, что будет?" is one question
+                         else re.split(rf",\s*и\s+|,\s*(?:а\s+)?(?={ASK})|\s+и\s+(?={ASK})", s, flags=re.I))]
+    clauses = [c for c in clauses if len(c.split()) >= 2]
+    return [f"{ctx} {c}".strip() for c in clauses] if len(clauses) > 1 else []
+
+
+def expand(question):
+    """The OR keyword query plus the legal terms for the user's own words (фура -> транспортное средство)."""
+    words = {w.lower() for w in re.findall(r"\w+", question)}
+    extra = dict.fromkeys(t for start, t in SYNONYMS.items() if any(w.startswith(start) for w in words))
+    return " | ".join([_or_query(question), *(f"({t})" for t in extra)])
 
 
 def _vectors(questions):
@@ -40,10 +65,11 @@ def _vectors(questions):
     return {q: np.array(cache[f"{key}|{q}"]) for q in questions}
 
 
-def fuse(kw, vec, n=50, k=60, wk=1.0, wv=1.0, cap=None, docs=None, top=30):
-    """Citation IDs in final order. cap: most пункты per document. docs: keep only the best few documents."""
+def fuse(kw, vec, n=50, k=60, wk=1.0, wv=1.0, cap=None, docs=None, top=30, part_lists=(), wp=0.0):
+    """Citation IDs in final order. cap: most пункты per document. docs: keep only the best few documents.
+    part_lists: one vector list per question part, each with weight wp."""
     score = defaultdict(float)
-    for w, rows in ((wk, kw[:n]), (wv, vec[:n])):
+    for w, rows in ((wk, kw[:n]), (wv, vec[:n]), *((wp, p[:n]) for p in part_lists)):
         for r, cid in enumerate(rows, 1):
             score[cid] += w / (k + r)
     ranked = list(dict.fromkeys(c.split("#")[0] for c in sorted(score, key=score.get, reverse=True)))
@@ -73,15 +99,40 @@ SETTINGS |= {f"weights 1:{b}": {"wv": b} for b in (3, 4, 6)}
 SETTINGS |= {f"1:{b} k=10": {"wv": b, "k": 10} for b in (2, 3)}
 SETTINGS |= {f"1:{b} n=100": {"wv": b, "n": 100} for b in (2, 3)}
 SETTINGS |= {"1:3 top 8 docs": {"wv": 3, "docs": 8}}
+SETTINGS |= {"keyword only + synonyms": {"wv": 0, "syn": 1}, "1:1 + synonyms": {"syn": 1},
+             "1:3 n=100 + synonyms": {"wv": 3, "n": 100, "syn": 1}, "1:2 n=100 + synonyms": {"wv": 2, "n": 100, "syn": 1}}
+SETTINGS |= {f"1:3 n=100 + parts w{w}": {"wv": 3, "n": 100, "wp": w} for w in (1, 2, 3)}
+
+
+def _fuse(lists, s):
+    kw, vec, part_lists, kw_syn = lists
+    s = dict(s)
+    return fuse(kw_syn if s.pop("syn", 0) else kw, vec, part_lists=part_lists, **s)
 
 
 def _recall(gold, ids):
     return len(set(gold) & set(ids)) / len(gold)
 
 
+def split(*files):
+    import tiktoken
+
+    qs = [" ".join(i.turns) for f in files for i in load(f, FinalItem) if i.citations]
+    ps = [p for q in qs for p in parts(q)]
+    for q in qs[:15]:
+        print(q, *(f"   -> {p}" for p in parts(q)), sep="\n")
+    tokens = sum(len(tiktoken.get_encoding("cl100k_base").encode(p)) for p in ps)
+    print(f"\n{sum(bool(parts(q)) for q in qs)} of {len(qs)} questions split, {len(ps)} parts, {tokens} tokens"
+          f" = ${tokens * 0.13 / 1e6:.4f} at $0.13 per 1M (text-embedding-3-large list price)")
+
+
 def main(*files):
+    with_parts = "--parts" in files
+    files = [f for f in files if f != "--parts"]
     items = [i for f in files for i in load(f, FinalItem) if i.citations]
     vectors = _vectors([" ".join(i.turns) for i in items])
+    if with_parts:
+        vectors |= _vectors([p for i in items for p in parts(" ".join(i.turns))])
     lists = {}
     with psycopg.connect(config.DATABASE_URL) as conn:
         register_vector(conn)
@@ -89,14 +140,18 @@ def main(*files):
         for i in items:
             q = " ".join(i.turns)
             p = {"words": _or_query(q), "text": q, "v": vectors[q], "n": DEPTH}
-            lists[i.id] = ([r[0] for r in conn.execute(KW, p)], [r[0] for r in conn.execute(VEC, p)])
+            pl = [[r[0] for r in conn.execute(VEC, {"v": vectors[x], "n": DEPTH})] for x in parts(q)] if with_parts else []
+            lists[i.id] = ([r[0] for r in conn.execute(KW, p)], [r[0] for r in conn.execute(VEC, p)], pl,
+                           [r[0] for r in conn.execute(KW, p | {"words": expand(q)})])
     groups = {"all": items, "B+C+E": [i for i in items if i.type in "BCE"], "C": [i for i in items if i.type == "C"]}
     print(f"{len(items)} dev items with gold; macro recall of gold пункты")
     print(f"{'setting':<24}" + "".join(f"{g + ' @30':>11}{g + ' @8':>10}" for g in groups))
     for name, s in SETTINGS.items():
+        if "wp" in s and not with_parts:
+            continue
         line = f"{name:<24}"
         for g in groups.values():
-            pools = [(i.citations, fuse(*lists[i.id], **s)) for i in g]
+            pools = [(i.citations, _fuse(lists[i.id], s)) for i in g]
             line += f"{np.mean([_recall(c, p) for c, p in pools]):>11.3f}{np.mean([_recall(c, p[:8]) for c, p in pools]):>10.3f}"
         print(line)
 
@@ -107,8 +162,20 @@ def selftest():
     assert fuse(kw, vec, wk=0) == ["b/p-1", "c/p-2", "a/p-1"]
     assert fuse(["a/p-1", "a/p-2", "a/p-3", "b/p-1"], [], cap=2) == ["a/p-1", "a/p-2", "b/p-1"]
     assert fuse(["a/p-1", "b/p-1", "c/p-1"], [], docs=2) == ["a/p-1", "b/p-1"]
+    assert fuse([], ["a/p-1"], part_lists=[["b/p-1"], ["b/p-1"]], wp=1) == ["b/p-1", "a/p-1"]
+    assert expand("Фура и ГТД") == "Фура | ГТД | (автотранспортное | транспортное <-> средство) | (таможенная <-> декларация)"
+    assert parts("Где оформить груз?") == [] and parts("Нет в списке тех, что разрешено?") == []
+    assert parts("Можно везти газ? А если повезу, что будет с газом?") == [
+        "Можно везти газ?", "А если повезу, что будет с газом?"]
+    assert parts("Везём ртуть. Нужно ли разрешение, кто его даёт, и поедем мы сами?") == [
+        "Везём ртуть. Нужно ли разрешение", "Везём ртуть. кто его даёт", "Везём ртуть. поедем мы сами?"]
     print("ok")
 
 
 if __name__ == "__main__":
-    selftest() if sys.argv[1:] == ["test"] else main(*sys.argv[1:])
+    if sys.argv[1:] == ["test"]:
+        selftest()
+    elif sys.argv[1:2] == ["split"]:
+        split(*sys.argv[2:])
+    else:
+        main(*sys.argv[1:])

@@ -644,3 +644,18 @@ Dev, 461 gold пункты, fused pool at depth 150: 120 are outside it (26%). A
 In-document search (reserve slots for the best пункты by meaning inside the top documents), pool 30 with weights 1:3: 0.666 at best 0.678 (+3 inside top 3 docs, +5 inside top 3). Pool 50: 0.705 to 0.713. Too small to use.
 Reason: inside its own document the missed пункт ranks 17th by meaning (median, 88 cases, documents of about 60 пункты); only 11 of 88 rank in the top 5. The question vector does not describe the пункт: a multi-part question is one vector, and the sub-part a пункт answers is diluted.
 Next: search with each part of the question (split clauses, or sub-questions), then fuse. Splitting is free; embedding the parts costs about $0.002 for dev.
+
+## 14 Nov: synonyms and rare words for keyword search (offline, $0)
+
+eval/synonyms.json: 26 user words mapped to legal terms (фура -> транспортное средство, растаможка -> таможенное оформление, ГТД -> таможенная декларация, ...), picked from the dev question words that never occur in the gold пункты. Added to the OR keyword query.
+
+| setting (dev, recall of gold) | @30 | @8 |
+|---|---|---|
+| keyword only | 0.199 | 0.072 |
+| keyword only + synonyms | 0.211 | 0.061 |
+| 1:3 n=100 | 0.666 | 0.548 |
+| 1:3 n=100 + synonyms | 0.660 | 0.546 |
+| 1:2 n=100 + synonyms | 0.665 | 0.531 |
+
+Also tried dropping common words from the keyword query (Postgres ts_rank has no rarity weighting): best was keeping only words in at most 0.5% of chunks, keyword only 0.158 to 0.264, but in the 1:3 mix 0.664 to 0.670.
+Result: no gain in the mix. Meaning search carries retrieval; better keyword search does not change the top 30. Not moved into app/. The parts experiment (question splitting) stays the open lead.
