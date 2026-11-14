@@ -3,7 +3,8 @@
   python -m eval.tune_retrieval FINAL.jsonl...   question vectors are embedded once and kept in eval/.query-vectors.json
                                                  (about $0.003 for dev); every later run is free, plain SQL on local Postgres
   python -m eval.tune_retrieval split FINAL.jsonl...    print the question parts and their embedding size, no API call
-  python -m eval.tune_retrieval --parts FINAL.jsonl...  also search with each question part (embeds parts not yet cached)
+  python -m eval.tune_retrieval --parts FINAL.jsonl...  also search with each question part
+  --embed                                         allow paid embedding of questions or parts not yet cached
 
 Each question fetches long keyword and vector lists once; every setting is then fused in Python, the same way
 app/retrieval.py does it (RRF over chunk rows, pieces of one пункт share one citation).
@@ -55,6 +56,8 @@ def _vectors(questions):
     cache = json.loads(VECTORS.read_text()) if VECTORS.exists() else {}
     key = f"{config.EMBED_MODEL}:{config.EMBED_DIMENSIONS}"
     todo = [q for q in questions if f"{key}|{q}" not in cache]
+    if todo and "--embed" not in sys.argv:  # never a paid call by accident
+        sys.exit(f"{len(todo)} questions have no cached vector; rerun with --embed to embed them (paid)")
     if todo:
         from langchain_openai import OpenAIEmbeddings
 
@@ -128,7 +131,7 @@ def split(*files):
 
 def main(*files):
     with_parts = "--parts" in files
-    files = [f for f in files if f != "--parts"]
+    files = [f for f in files if f not in ("--parts", "--embed")]
     items = [i for f in files for i in load(f, FinalItem) if i.citations]
     vectors = _vectors([" ".join(i.turns) for i in items])
     if with_parts:
