@@ -659,3 +659,24 @@ eval/synonyms.json: 26 user words mapped to legal terms (фура -> транс�
 
 Also tried dropping common words from the keyword query (Postgres ts_rank has no rarity weighting): best was keeping only words in at most 0.5% of chunks, keyword only 0.158 to 0.264, but in the 1:3 mix 0.664 to 0.670.
 Result: no gain in the mix. Meaning search carries retrieval; better keyword search does not change the top 30. Not moved into app/. The parts experiment (question splitting) stays the open lead.
+
+## 14 Nov: equivalent пункт review of the dev baseline (offline, $0, judged by Claude)
+
+Every пункт the dev baseline cited outside the gold, on answers with the right status: 94 items, 204 citations, all read against the question and the missed gold. Labels in eval/golden/equivalents-dev.jsonl, one line each with the reason:
+- same (6): states the same rule as a missed gold пункт (often the same text in a parallel act)
+- duplicate (2): the asked rule from a parallel act, gold already cited
+- extra-valid (41): a correct, needed rule the gold does not list
+- no (155): related or wrong; every doubtful case went here
+
+| scoring (dev baseline, 217 items) | F1 |
+|---|---|
+| official | 0.462 |
+| "same" counted as its gold | 0.473 |
+| + duplicates ignored | 0.476 |
+| + extra-valid added to the gold | 0.515 |
+
+The gold is not changed and score.py is not changed. "same" is close to mechanical (identical or near-identical text); "extra-valid" is a judgment call and needs a human check before it enters the gold. Most of the F1 loss is real: 155 of 204 extra citations are not valid.
+
+Correction (same day): checking act titles showed 2 of the 6 "same" pairs cite the right text from the wrong act (ДТС instruction for imports on an export question; rules for rulings on benefits on an origin-ruling question). Downgraded to no, together with 2 duplicates from the same wrong act; 1 pair (TIR carnet rule) is now partial. Labels: same 3, partial 1, extra-valid 41, no 159.
+Corrected F1: official 0.462, with same 0.469, with same and partial 0.470. The extra-valid labels were judged by text only, without the act-scope check, so they are less reliable than first stated.
+Decision for reporting: the official score stays the reported number. The labels are judged by Claude on Claude-built output and only dev was reviewed, so a corrected dev score is not comparable with the test score.
