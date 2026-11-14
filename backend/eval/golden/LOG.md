@@ -590,3 +590,57 @@ Free retrieval tuning (eval/tune_retrieval.py; one-time $0.003 for 175 dev quest
 - per-document cap and documents-first: no gain (cap 3: 0.542 @30; top 8 docs: 0.645 @30).
 - deeper pool, 1:3 n=100: @50 0.705, @100 0.761, @150 0.819. About a fifth of gold is not even in the top 150.
 - The keyword side mostly adds junk at equal weight. Pool recall gain is modest (+0.03 at 30); order inside the pool improves a lot (+0.12 at 8).
+
+Experiment exp/f-notfound, dev sample of 54 items (eval/score-screen-f.jsonl, branch commit 3ca0d08)
+- Change: one answer-prompt rule: answer only when a пункт states exactly what was asked for the same subject; a different fee or permit, a general rule or a related fact means found=false. Cost $0.3056.
+- Sample: all 24 F plus 30 random others (seed 7). Bar set before the run: F status at least 0.50, others lose at most 2.
+- F status 0.25 to 0.38 (3 more items right). Others 30: status 0.83, F1 0.60, unchanged, no item lost or gained.
+- Verdict: below the bar, not merged. Paid runs are stopped until an idea is shown to work offline and the user approves it.
+
+F error analysis (free): the 15 F items the F-fix run still answered
+- 9 answer around the question (related facts, not the item asked), 4 apply a rule from a different situation, 1 states a fact no пункт contains (s3-g11 "оператор не взимает плату"), 1 has disputable gold (s2-a17, added to known_issues for attorney review).
+- Cause: one call both decides found and writes the answer; with a related пункт in hand it writes something. Prompt rules move 3 of 18.
+
+Proposal, not run (paid runs frozen): answer check after generate
+- One short call with only the question and the written sentences: "Do these sentences state the specific item asked (amount, term, fee, permission, yes/no)? Answer yes or no." No: route to not_found. No пункты in the prompt, so it judges directness, not truth.
+- Size: about 800 input tokens against about 12,900 per question today, so about +6% per question in production.
+- Test cost: build it on exp/f-notfound and rerun the same 54-item sample. Rewrite, reranker and generate are already in the LLM cache from that run, so only the new check calls are paid: about 54 x 800 tokens, about $0.02.
+- Pass bar, set before any run: F status at least 0.50 (12 of 24), the 30 others lose at most 1 correct status. Otherwise drop it.
+
+Experiment exp/answer-check (on top of exp/f-notfound), same 54-item sample (eval/score-screen-answer-check.jsonl, branch commit 483cf05)
+- Change: after verify, one short call sees only the question and the sentences and says whether they state the asked item; if not, not_found.
+- Cost $0.0061: rewrite, reranker and generate all came from the LLM cache, only the 54 checks were paid. Production adds about 1,000 tokens per answered question.
+- F status 0.25 (baseline) / 0.38 (F rule) / 0.71 (check): 17 of 24. Others 30: status 0.83 / 0.83 / 0.73, F1 0.60 / 0.60 / 0.58. All 54 F1 0.44 / 0.50 / 0.63.
+- Bar: F at least 0.50 passed; others lose at most 1 failed (3 lost: s2-d03, s3-c03, s3-a02). The 3 answers imply the asked item without stating it outright (no corrections allowed, so rewrite; who pays the courier). Not merged on this bar.
+- v2 (branch commit 6dc1a13): the check also accepts answers that imply the asked item or give the rule that settles it. Cost $0.0087. F status 0.75 (18 of 24); others 30 status 0.77, F1 0.60 (baseline 0.83, 0.60); all 54 F1 0.67 (baseline 0.44). Lost 2 others, both two-turn follow-ups (s3-c03, s3-a02). Bar (lose at most 1) missed by one item; not merged.
+- v3 (branch commit 0e184a5): the check also sees the user's own message, so a follow-up answered by a rule passes. Cost $0.0080. F status 0.67 (16 of 24); others 30 status 0.80, F1 0.60; all 54 F1 0.63. Lost 1 other (s3-c03). Bar met: F at least 0.50, others lose at most 1. Next before merge: full dev run.
+
+Answer check v3, full dev run (eval/score-dev-answer-check.jsonl, branch commit 0e184a5): stopped at 112 of 217
+- OpenAI returned 429 "You have no credits remaining" at item 113. Cost of the 112 items not printed (the run died before the summary).
+- On the 112 done (baseline vs check), status / F1: A 1.00/0.74 vs 1.00/0.74; B 0.93/0.48 vs 1.00/0.53; C 1.00/0.39 vs 0.89/0.40; D 1.00/0.52 vs 0.73/0.36; E 1.00/0.39 vs 0.91/0.42; F 0.20/0.20 vs 0.70/0.70; G 0/0 vs 0/0; H 1.00/0.47 vs 0.73/0.42; all 0.82/0.43 vs 0.79/0.47.
+- Bar (F1 above baseline, status above baseline, no type but F drops more than 0.05 in status) already fails on these 112: status 0.79, D -0.27, H -0.27, C -0.11, E -0.09. The check rejects good D (numbers) and H (follow-up) answers far more often than the 54-item sample showed. Not merged.
+
+## 14 Nov: answer check v4, follow-up turns skip the check (offline, $0)
+
+Built on exp/answer-check. Simulated on the 112 saved dev rows: a rejected answer is restored from the baseline run when the rule skips the check (approximation: the baseline answer stands in for the pre-check answer).
+
+| rule | status | F1 | D | F | H |
+|---|---|---|---|---|---|
+| baseline | 0.821 | 0.432 | 0.52 | 0.20 | 0.47 |
+| v3 as run | 0.786 | 0.467 | 0.36 | 0.70 | 0.42 |
+| v4: skip on follow-up turns | 0.821 | 0.476 | 0.36 | 0.70 | 0.49 |
+| skip when a number is asked and given | 0.795 | 0.460 | 0.47 | 0.50 | 0.42 |
+
+Kept the follow-up rule only. The number rule also lets 2 F answers through (s2-b17, s4-g09), so it is net worse. D stays hurt: s4-g10 (10 days, correct) and s2-a16 are rejected by the check; the rest of the D drop comes from the F prompt rule in generate.
+Not proven: needs a paid run of the remaining 105 dev items plus the restored H items (blocked: no OpenAI credits, paid runs frozen).
+
+## 14 Nov: why gold пункты are never retrieved (offline, $0)
+
+Dev, 461 gold пункты, fused pool at depth 150: 120 are outside it (26%). All 120 exist in the database; only 7 are split into pieces, 3 are short.
+- 79 of the 120 sit in a document already in the top 30; 67 have a sibling gold пункт from the same document that was found.
+- By type: E 44, C 28, B 21, A 11, H 9, D 7. Multi-part questions dominate.
+- Vector rank of a missed пункт: median 323 of 17,207.
+
+In-document search (reserve slots for the best пункты by meaning inside the top documents), pool 30 with weights 1:3: 0.666 at best 0.678 (+3 inside top 3 docs, +5 inside top 3). Pool 50: 0.705 to 0.713. Too small to use.
+Reason: inside its own document the missed пункт ranks 17th by meaning (median, 88 cases, documents of about 60 пункты); only 11 of 88 rank in the top 5. The question vector does not describe the пункт: a multi-part question is one vector, and the sub-part a пункт answers is diluted.
+Next: search with each part of the question (split clauses, or sub-questions), then fuse. Splitting is free; embedding the parts costs about $0.002 for dev.
