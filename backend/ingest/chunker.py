@@ -24,6 +24,8 @@ STATYA = re.compile(r"^статья\s+(\d+)(?:\s*(?:\^(\d+)|([¹²³⁴⁵⁶⁷
 SUPERSCRIPT = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
 PRIL = re.compile(r"^(\d+-)?приложение", re.I)
 PUNKT = re.compile(r"^(\d+)([.)])\s")
+STRUCTURE = re.compile(r"^(раздел|глава|часть|параграф|подраздел|[IVXLC]+\.|\d+[-.])", re.I)
+CAPS = re.compile(r"[А-ЯЁ]{4,}\b")  # an annex name is written in capitals: ПОЛОЖЕНИЕ о порядке ...
 
 
 def _text(lines):
@@ -96,6 +98,8 @@ class _Walker:
         self.doc, self.chunks = doc, []
         self.part, self.n_parts, self.part_label, self.section = "main", 0, "", ""
         self.last_num = 0
+        # Russian title (headings before the body; most file titles are Uzbek) and the current annex's name
+        self.ru, self.annex, self._annex_next, self._in_body = [], "", False, False
         self._open(None, "")
 
     def _open(self, st, st_label):
@@ -109,11 +113,27 @@ class _Walker:
         self.n_parts += 1
         self.part = f"pril-{self.n_parts}" if label else f"part-{self.n_parts}"
         self.part_label, self.section, self.last_num = (label or "")[:120], "", 0
+        self.annex, self._annex_next = "", bool(label)
         self._open(None, "")
+
+    def _labels(self, s, h):
+        """Collect the Russian title and the annex name from the line before it is parsed."""
+        if h:
+            t = h.group(1).strip()
+            if PRIL.match(t) or STATYA.match(t) or STRUCTURE.match(t):
+                self._in_body = True
+            elif not self._in_body and len(self.ru) < 2:
+                self.ru.append(t[:200])
+        elif s:
+            if self._annex_next and not PUNKT.match(s) and len(s) < 300 and CAPS.match(s):
+                self.annex = s[:200]
+            self._annex_next = False
+            self._in_body |= not s.startswith("[")
 
     def line(self, raw):
         s = raw.strip()
         h = HEADING.match(s)
+        self._labels(s, h)
         if h:
             self.heading(h.group(1).strip())
             return
@@ -168,7 +188,10 @@ class _Walker:
     def emit(self, cid, section, num, lines, inferred=False):
         if not _text(lines):
             return
-        labels = [self.doc["title"], self.part_label, section, self.st_label, f"п. {num}" if num else ""]
+        title, ru = self.doc["title"], " ".join(self.ru)
+        if ru.lower() in title.lower() or title.lower() in ru.lower():
+            ru = ""
+        labels = [title, ru, self.part_label, self.annex, section, self.st_label, f"п. {num}" if num else ""]
         path = " > ".join(label for label in labels if label)
         for sub_id, text in _split_long(cid, lines):
             self.chunks.append(

@@ -1,0 +1,1094 @@
+# RAG research notes (15 Nov 2026)
+
+Local notes, not committed. Round 1: 17 web searches, one paper read in full (Uzbek legal RAG). Round 2 is appended at the end.
+
+## 1. What happens to our OpenAI embeddings?
+
+Nothing is lost.
+- The OpenAI vectors stay in their own database column, `embedding_large`. A local model gets a new column next to it.
+- Switching between them is one config value, the same way we switched from small to large.
+- Rule: the question and the пункты must be embedded by the same model. An OpenAI question vector cannot be compared with a local-model пункт vector. A local experiment means: embed all 17,207 chunks locally (free), embed questions locally (free), compare against today's numbers.
+
+## 2. What the research says, mapped to our weaknesses
+
+Most relevant: a 2026 paper on an Uzbek legal RAG on the same lex.uz corpus, chunked by provision with heading paths (https://huggingface.co/papers/2608.29284.md).
+- The retriever is where the gains are; fine-tuning the answering model failed and was abandoned.
+- Their 178-question test (correct пункт in top 5):
+
+| model | top-5 hit rate | cost |
+|---|---|---|
+| gemini-embedding-001 | 0.961 | paid API |
+| Qwen3-Embedding-4B | 0.893 | local, free |
+| arctic-embed-l-v2.0 | 0.876 | local, free |
+| arctic fine-tuned on about 7k real question–chunk pairs | 0.916 | local, free |
+
+- They use hybrid search, because legal questions use exact terms (article numbers, law names).
+
+### Weakness 1: long пункты, one vector each (our main loss)
+- Small-to-big / parent-document retrieval: search small pieces, give the model the whole пункт. Fits our case: windows embedded, citation stays the пункт. https://zeroentropy.dev/concepts/parent-document-retrieval/
+- Late chunking (Jina): embed the whole document, split afterwards. Mixed on legal text. https://arxiv.org/html/2409.04701v3 , https://real.mtak.hu/231265/1/BDCC-09-00315.pdf
+- Multi-vector / ColBERT: per-token vectors; single vectors miss detail in long legal documents. https://www.mdpi.com/2079-9292/15/3/541 . bge-m3 can produce these locally.
+- Contextual retrieval (Anthropic): 50–100 tokens of context per chunk; failed retrievals -49%, -67% with a reranker. https://anthropic.com/research/contextual-retrieval . Our heading path covers part of this; the rest needs an LLM (paid).
+
+### Weakness 2: everyday multi-part questions
+- Question decomposition: sub-questions, search each, merge, rerank. MRR@10 +36.7% on multi-hop tests, costs an LLM call. https://arxiv.org/html/2507.00355v1 . Our rule-based splitting is a cheap version.
+- HyDE: LLM writes a fake legal-style answer, search with it. Helps short queries vs formal documents. https://arxiv.org/abs/2212.10496v1 , https://www.elastic.co/search-labs/blog/hyde-semantic-search-elasticsearch
+
+### Weakness 3: the reranker cannot be measured for free
+- Community: hybrid candidates plus a cross-encoder reranker gave the biggest jump.
+- Russian benchmark: best pairing bge-m3 + bge-reranker-v2-m3. https://arxiv.org/pdf/2504.12879
+- Both local and free, so top 8 becomes measurable for free.
+
+### Weakness 4: "not found" (F) and clarification (G)
+- Sufficient context (Google, ICLR 2025): a judge asks "do these пункты answer the question?"; with model confidence, about +10 points on the right-vs-wrong balance. https://arxiv.org/pdf/2411.06037v2 . Our answer check is a version.
+- Clarification: plain prompting detects ambiguity only slightly better than chance (CLAM, https://arxiv.org/pdf/2212.07769), matching our two failures. Newer: clarifying questions from the retrieved пункты (RAC, https://arxiv.org/pdf/2601.11722).
+
+### Embedding models for Russian
+- bge-m3 best at retrieval in the ruMTEB paper. https://arxiv.org/html/2408.12503v1
+- USER-bge-m3: Russian-tuned bge-m3. https://huggingface.co/deepvk/USER-bge-m3
+- FRIDA: Russian, but 512-token limit (bad for long пункты). https://huggingface.co/ai-forever/FRIDA
+- Qwen3-Embedding led multilingual MTEB in June 2025. https://qwenlm.github.io/blog/qwen3-embedding
+- Our 1536-of-3072 cut costs about 1–2% (one third-party test), not worth changing.
+
+## 3. Plan, free first
+1. Local embedding model vs today's 0.685 (top 30): USER-bge-m3 or bge-m3, Qwen3-Embedding-0.6B, arctic-embed-l-v2.0.
+2. Small-to-big: paragraph windows for long пункты, cite the whole пункт.
+3. Local cross-encoder reranker (bge-reranker-v2-m3): top 8 measurable for free.
+4. Later: fine-tune (we have about 460 question–пункт pairs vs their 7k).
+
+## 4. What to learn
+
+| concept | why it matters here | search for |
+|---|---|---|
+| Embeddings, cosine similarity | how meaning search works | text embeddings explained cosine similarity |
+| Bi-encoder vs cross-encoder | why a reranker beats a vector but is slower | bi-encoder vs cross-encoder sentence-transformers |
+| Chunking strategies | our main loss is long chunks | RAG chunking strategies small-to-big parent document |
+| BM25, hybrid search, RRF | our keyword plus vector merge | hybrid search BM25 reciprocal rank fusion |
+| Recall@k, MRR, nDCG | how retrieval is graded | recall@k MRR nDCG explained |
+| MTEB leaderboard | picking an embedding model | MTEB leaderboard Russian retrieval |
+| Query rewriting, HyDE, decomposition | fixing the question side | HyDE query decomposition RAG |
+| Overfitting, held-out splits | why dev, val and test exist | train validation test split overfitting |
+
+Read first, in order:
+1. Seven Failure Points of RAG: https://arxiv.org/html/2401.05856v1
+2. Anthropic Contextual Retrieval: https://anthropic.com/research/contextual-retrieval
+3. Uzbek legal RAG paper: https://huggingface.co/papers/2608.29284.md
+4. Parent-document retrieval: https://zeroentropy.dev/concepts/parent-document-retrieval/
+5. Google Sufficient Context: https://arxiv.org/pdf/2411.06037v2
+
+## Round 1 sources
+- https://anthropic.com/research/contextual-retrieval
+- https://arxiv.org/html/2408.12503v1
+- https://huggingface.co/deepvk/USER-bge-m3/blob/main/README.md
+- https://huggingface.co/ai-forever/FRIDA
+- https://arxiv.org/pdf/2510.06999
+- https://real.mtak.hu/231265/1/BDCC-09-00315.pdf
+- https://www.mdpi.com/2079-9292/15/3/541
+- https://lr.us.psf.lt/r/LocalLLaMA/comments/16cbimi/yet_another_rag_system_implementation_details_and
+- https://builder.aws.com/content/3JFkwmkvAwnqyAC4SpWLY7xOhlc/the-document-was-right-there-why-your-rag-answers-wrong
+- https://arxiv.org/abs/2212.10496v1
+- https://www.elastic.co/search-labs/blog/hyde-semantic-search-elasticsearch
+- https://arxiv.org/pdf/2504.12879
+- https://huggingface.co/BAAI/bge-reranker-v2-m3
+- https://arxiv.org/pdf/2411.06037v2
+- https://arxiv.org/pdf/2212.07769
+- https://arxiv.org/pdf/2601.11722
+- https://qwenlm.github.io/blog/qwen3-embedding
+- https://arxiv.org/html/2409.04701v3
+- https://arxiv.org/html/2507.00355v1
+- https://arxiv.org/html/2401.05856v1
+- https://zeroentropy.dev/concepts/parent-document-retrieval/
+- https://huggingface.co/papers/2608.29284.md
+- https://webscraft.org/blog/1536-vs-3072-embeddings-porivnyannya-dlya-poshuku-po-dokumentah-ta-rag?lang=en
+
+---
+
+# Round 2 (15 Nov): primary sources read
+
+Read through WebFetch: Anthropic Contextual Retrieval (engineering post), BGE-M3 paper (results tables), RusBEIR, Summary-Augmented Chunking (legal), Seven Failure Points, Question Decomposition, German Civil Code chunking, Sufficient Context. Plus 7 more searches (Postgres FTS vs BM25, embedding fine-tuning, practitioner posts, chunking benchmarks, LegalBench-RAG). WebFetch returns a model-made extract of each page, not every line; numbers below came from those extracts. Verification against the raw text (downloaded and read myself) is marked "Verified"; unmarked numbers are still from extracts.
+
+## Finding 1: on long Russian documents, keyword-style search beats dense vectors
+
+BGE-M3 paper, MLDR (long-document retrieval), nDCG@10, Russian column:
+
+| method | ru |
+|---|---|
+| OpenAI ada-002 (dense) | 34.8 |
+| mE5-large (512 tokens) | 42.4 |
+| M3 dense | 59.5 |
+| BM25 | 61.3 |
+| M3 multi-vector | 64.2 |
+| M3 sparse | 72.9 |
+| M3 dense + sparse | 75.6 |
+
+The paper: sparse "turns out to be a more effective method for long document retrieval", about 10 points over dense. https://arxiv.org/html/2402.03216v5
+Verified by reading the paper text myself (not a summary): Table 3 values above are correct (13 languages, ru is the 11th column). Correction from the appendix, Table 11: the BM25 in Table 3 uses the XLM-R tokenizer (MLDR average 53.6). BM25 with a proper Lucene analyzer (tokenizing, stemming, stop words) reaches 64.1 on MLDR, above M3 sparse 62.2 and close to M3 All 65.0. The authors: "In long document retrieval (MLDR), M3's sparse doesn't surpass BM25 ... BM25 remains a highly competitive baseline model." Postgres tsvector already gives stemmed Russian lexemes, i.e. the analyzer kind of BM25.
+
+RusBEIR (Russian IR benchmark), long-document sets, nDCG@10: BM25 84.28 / 61.31 beat every neural model (BGE-M3 74.50 / 54.55, USER-BGE-M3 79.41 / 57.53). Best overall: BGE-M3 + bge-reranker 65.85 average vs BGE-M3 alone 61.13. The reranker added +9.41 on long articles for BGE-M3. https://arxiv.org/html/2504.12879
+
+Our case: 41% of gold пункты are over 1,000 characters and those are found far less (0.38-0.48 vs 0.65 in the top 30). Our keyword search alone finds only 0.19 of gold in the top 30.
+
+Why ours is weak: Postgres ts_rank / ts_rank_cd is not BM25. It has no corpus-wide IDF (rare words are not weighted up), no term-frequency saturation. https://www.paradedb.com/learn/search-in-postgresql/bm25 , https://emschwartz.me/comparing-full-text-search-algorithms-bm25-tf-idf-and-postgres/
+
+=> Lead A (free, no new dependency): real BM25 over our chunks, using the Russian lexemes Postgres already produces (tsvector). Measure with the tuning script. Our earlier "rare words" test (dropping words in >0.5% of chunks) lifted keyword-only 0.158 to 0.264, a crude version of IDF; real BM25 should do better.
+=> Lead B (free, new dependency): BGE-M3 dense + sparse (+ multi-vector) locally.
+
+## Finding 2: wrong-document retrieval is a known legal problem
+Summary-Augmented Chunking paper: on near-identical NDAs, over 95% of retrieved chunks came from the wrong document ("Document-Level Retrieval Mismatch"). Prepending a 150-character document summary to each 500-character chunk roughly halved it. Generic summaries beat expert-designed ones. Hybrid BM25 did not help there (but those are short contract chunks, English). https://arxiv.org/html/2510.06999
+Our case: wrong-act citations (ДТС for imports on an export question; benefit rulings vs origin rulings). Our chunks carry the heading path with the act title, but many titles are Uzbek (the export ДТС act title is Uzbek). The title-language probe showed no recall gap, but it did not measure wrong-act confusion. A short Russian document description per act (301 acts, not 17,207 chunks) would be cheap.
+
+## Finding 3: our пункт-level chunking is the right unit
+German Civil Code study: structure-aligned units (subsection 0.47, section 0.46 Recall@10) beat fixed windows, semantic clustering, LLM chunking and RAPTOR; they retrieve top 100 units and aggregate to parent sections. https://arxiv.org/html/2605.19806
+LegalBench-RAG and a 36-strategy study: structure-aware chunking beats fixed-size. So: keep пункт citations; only add smaller search units inside long пункты (small-to-big), aggregated back to the пункт.
+
+## Finding 4: Anthropic contextual retrieval details
+Failure rate (1 - recall@20): 5.7% baseline, 3.7% contextual embeddings, 2.9% + contextual BM25, 1.9% + reranker (Cohere; top 150 reranked to 20). Best embeddings: Gemini and Voyage. They recommend passing 20 chunks, not 5 or 10; "Embeddings+BM25 is better than embeddings on their own". Document summaries alone gave "very limited gains". https://www.anthropic.com/engineering/contextual-retrieval
+Our case: we pass 8 пункты. More пункты raise recall but can distract the model; worth measuring later.
+
+## Finding 5: question decomposition needs a reranker to pay off
+MultiHop-RAG MRR@10: baseline 0.464, + rerank 0.574, + decomposition 0.498, + both 0.635. Decomposition alone helps little; with a cross-encoder reranker it helps most. The LLM always made 5 sub-queries regardless of need; adds about 16.7 s per query. https://arxiv.org/html/2507.00355v1
+
+## Finding 6: "not found" needs two signals
+Sufficient Context (Google): with insufficient context, models still answered 7.7-23.1% correctly and hallucinated 15.4-40.4% (GPT-4o: 23.1 correct / 61.5 abstain / 15.4 hallucinate). An autorater (Gemini 1.5 Pro, 1-shot) labels sufficiency with 93% accuracy. Combining the sufficiency label with the model's own confidence gave 2-10% better accuracy at the same coverage than confidence alone. Fine-tuning to say "I don't know" did not fix it. https://arxiv.org/html/2411.06037v2
+Our case: our answer check is a sufficiency judge alone; it hurt D and H. The paper says sufficiency alone is not enough; add a confidence signal (paid to measure).
+
+## Finding 7: Seven Failure Points, mapped
+FP1 missing content (our F), FP2 missed top-ranked documents (our main loss), FP4 not extracted (small for us: 0.61 in the 8 vs 0.55 cited), FP6 incorrect specificity (our G), FP7 incomplete (multi-part). Lessons: metadata in chunks helps; changing the embedding model means re-indexing; RAG can only be fully validated at runtime. https://arxiv.org/html/2401.05856v1
+
+## Finding 8: embedding fine-tuning on small data
+Practitioner reports: +5 to +15 points recall from a few hundred examples (LlamaIndex bge-small 78% to 84% hit rate). Recipe: 3-5 LLM-generated questions per chunk, MultipleNegativesRankingLoss in sentence-transformers. Warnings: synthetic questions may not match real wording; evaluate on held-out real questions. https://www.llamaindex.ai/blog/fine-tuning-embeddings-for-rag-with-synthetic-data-e534409a3971 , https://www.philschmid.de/fine-tune-embedding-model-for-rag
+
+## Revised plan (free first)
+1. Real BM25 on Postgres lexemes, in the tuning script: keyword-only and mixed recall. Free, no new dependency, about an hour.
+2. Small-to-big inside long пункты for BM25 (paragraph-level scoring, max per пункт). Free.
+3. Local BGE-M3 (or USER-bge-m3): dense + sparse, into a new column. Free, about 2-3 GB download.
+4. Local reranker bge-reranker-v2-m3: makes top 8 measurable for free.
+5. Short Russian description per act prepended to its chunks (wrong-act problem). Needs re-embedding; free with a local model.
+
+## Round 2 sources
+- https://www.anthropic.com/engineering/contextual-retrieval
+- https://arxiv.org/html/2402.03216v5
+- https://arxiv.org/html/2504.12879
+- https://arxiv.org/html/2510.06999
+- https://arxiv.org/html/2401.05856v1
+- https://arxiv.org/html/2507.00355v1
+- https://arxiv.org/html/2605.19806
+- https://arxiv.org/html/2411.06037v2
+- https://www.paradedb.com/learn/search-in-postgresql/bm25
+- https://emschwartz.me/comparing-full-text-search-algorithms-bm25-tf-idf-and-postgres/
+- https://tigerdata.com/blog/pg-textsearch-bm25-full-text-search-postgres
+- https://www.llamaindex.ai/blog/fine-tuning-embeddings-for-rag-with-synthetic-data-e534409a3971
+- https://www.philschmid.de/fine-tune-embedding-model-for-rag
+- https://langwatch.ai/docs/cookbooks/finetuning-embedding-models
+- https://arxiv.org/html/2603.06976v1
+- https://www.emergentmind.com/papers/2408.10343
+- https://dev.to/ai_builder/rag-in-production-in-2026-beyond-naive-chunk-and-embed-3803
+
+# Round 3: global legal RAG (read in full from the paper text, 15 Nov)
+
+All numbers below were read by me in the paper text itself, not from summaries.
+Correction to earlier notes: "Vietnamese Zalo, fine-tuned e5 NDCG 0.876 vs BM25 0.762" and "Chinese KG+LLM 0.549 to 0.694 / SaRAF" came from search snippets. I did not find them in the papers I read; treat as unverified. Tax chatbots (BR-TaxQA-R) and Russian legal RAG were not read this round.
+
+## R3-1. Legal RAG Bench (Australia, criminal law, Mar 2026)
+4,876 passages, 100 expert questions written to be lexically unlike the passage. Same plain LangChain pipeline, only models swapped.
+- Retrieval accuracy: Kanon 2 Embedder 86%, text-embedding-3-large 52%, Gemini Embedding 001 53%.
+- Correctness (avg over 2 LLMs): Kanon 94.0, TE3-large 76.5, Gemini emb 74.0. LLM choice: Gemini 3.1 Pro 82.3 vs GPT-5.2 80.7, not statistically significant for correctness.
+- Worse retrieval came with more hallucination; "many errors attributed to hallucinations ... are in fact triggered by retrieval failures".
+- Chunking: split by the document's own hierarchy (chapters, subchapters), then semantic chunking only where a section exceeds 512 tokens.
+- Caveat: the authors sell Kanon 2 (disclosed). English only.
+Our case: we use the same TE3-large. Our gold-in-8 0.61 vs cited 0.55 also says generation loses little; the loss is retrieval. https://arxiv.org/html/2603.01710
+
+## R3-2. MLEB, Massive Legal Embedding Benchmark (Oct 2025)
+10 expert-labelled English legal sets (US, UK, EU, Australia, Ireland, Singapore). NDCG@10 task average:
+Kanon 2 86.03, Voyage 3 Large 85.71, Qwen3-Embedding-8B 82.96, Qwen3-Embedding-4B 81.96, Gemini Embedding 80.90, text-embedding-3-large 78.91, Qwen3-Embedding-0.6B 77.13, Snowflake Arctic L v2.0 74.08, BGE-M3 69.44.
+Important for us: BGE-M3 dense is about 9.5 points below TE3-large on English legal. So swapping our dense side to BGE-M3 alone may lose; BGE-M3's value for us is its sparse side on long Russian text (Round 2). The local dense model that beats TE3-large here is Qwen3-Embedding-4B (also 0.893 top-5 in the Uzbek lex.uz paper). https://arxiv.org/html/2510.19365
+
+## R3-3. SearchFireSafety (Korea, fire-safety statutes, 2026)
+Hierarchy Act > Decree > Rule > Technical standard. The question matches a high-level article, the answer sits in a lower document linked only by "pursuant to Article N". They call it the statutory retrieval gap.
+Recall@20 on 876 real expert questions: BM25 30.40, Qwen3-Emb-0.6B 57.72, BGE-M3 61.66.
+- RRF with BM25 made dense worse: BGE-M3 61.66 to 59.96, Qwen 57.72 to 56.18 (weak keyword side adds noise).
+- Citation-graph rerank (seeds pass score to articles they cite, penalising hub articles): BGE-M3 61.66 to 62.86, Qwen 57.72 to 62.32.
+- 1-hop from top results reaches gold 0.156 of the time via explicit citation links vs 0.041 via nearest-vector neighbours.
+- Abstention test (key document withheld, "cannot be determined" is correct): GPT-4o 72.10%, open models 42.97 to 54.38%. Legal continued pretraining made abstention worse.
+Our case: matches our measured 1:3 weighting (keyword side too weak to weigh equally). Cross-references between our acts ("в соответствии с пунктом N") could pull in gold that sits outside the top 150 (26% of our gold). https://arxiv.org/html/2604.06173
+
+## R3-4. LegalMALR (China, statute retrieval for lay questions, Jan 2026)
+STARD test, 309 lay questions, Recall@10: BM25 0.394, Qwen3-Embedding-4B + Qwen3-Reranker 0.758, hybrid sparse+dense 0.723 (lower than dense alone), full system 0.820.
+- LLM reranker (zero-shot Qwen-Max) over 60 dense candidates: Recall@10 0.723 to 0.810 (STARD), 0.553 to 0.633 (CSAID).
+- Multi-reformulation: agents rewrite the question into legal terms, make hidden conditions explicit, split multi-element questions, and ask for supporting procedural articles. Zero-shot: Recall@14 0.785 to 0.801 (STARD), 0.632 to 0.697 (CSAID). Average 2.01 retrieval calls per question. One single rewrite only: Recall@10 0.56; several rewrites: 0.70.
+Our case: we already have an LLM reranker over 30. What we lack is several legal-term reformulations merged into the pool; one rewrite is not enough per their ablation. Costs LLM calls, so paid to measure. https://arxiv.org/html/2601.17692
+
+## R3-5. LexRAG (China, multi-turn legal consultation, 2025)
+1,013 five-turn dialogues, 17,228 articles. Best Recall@10 only 33.33%.
+- Dense beat BM25. For dense, a standalone rewrite was best and last-question-only beat full history. For BM25, full history was best.
+- Annotators first turn the lay question into legal terms, then search ("pregnant girlfriend, register child" to "household registration, child out of wedlock").
+- Top 5 retrieved articles did not reliably raise judge scores over no retrieval; gold articles did.
+Our case: follow-up turns ("а если ...?") should be rewritten differently for the keyword side and the vector side. https://arxiv.org/html/2502.20640
+
+## R3-6. COLIEE 2024 statute task (Japan civil code, TQM team)
+768 articles, bar-exam questions. Validation F2: BM25 0.527, BERT cross-encoder 0.670, monoT5-3B 0.717.
+- Learning-to-rank (LightGBM over 9 scores) dropped on test: overfit with little training data.
+- Post-processing: keep only articles scoring above a fraction of the top score, because most questions have at most 2 relevant articles.
+Our case: reranking is the biggest single jump. The score cutoff idea targets our citation precision 0.60, but our reranker returns IDs, not scores. https://arxiv.org/html/2404.00947
+
+## R3-7. Vietnamese legal QA (student report, weak evidence)
+Split articles into chunks under 256 tokens by section, overlap only when needed, add article name as metadata, search chunks, then return the parent article. Recall@1: BM25 0.50 to 0.65, bi-encoder 0.60 to 0.74, hybrid 0.78. Supports small-to-big for our long пункты. https://arxiv.org/html/2409.13699
+
+## R3-8. Stanford RegLab, legal RAG hallucinations (J. Empirical Legal Studies 2025)
+202 preregistered queries, hand-graded. Accurate: Lexis+ AI 65%, Westlaw AI 41%, Ask Practical Law AI 19%. Hallucination 17 to 33%. Incomplete 18%, 25%, 62%.
+Causes among hallucinated answers (Lexis / Westlaw / Practical Law): naive retrieval 0.47 / 0.20 / 0.34, inapplicable authority (wrong statute, court, or jurisdiction) 0.38 / 0.23 / 0.34, reasoning error 0.28 / 0.61 / 0.49.
+- Longer answers held more hallucinations (Westlaw averaged 350 words).
+- "Retrieval itself often requires legal reasoning": find the legal issue first, then search.
+Our case: "inapplicable authority" is our wrong-act problem (import vs export ДТС). https://dho.stanford.edu/wp-content/uploads/Legal_RAG_Hallucinations.pdf
+
+## What repeats across countries
+1. The main gap everywhere is lay wording vs statute wording (China x2, Korea, Australia). Fixes that worked: rewrite into legal terms, several rewrites, better embedding model.
+2. On short lay questions dense beats BM25 (Korea, China, Vietnam). On long documents BM25 beats dense (RusBEIR, BGE-M3 MLDR). We have both, so we need both, weighted.
+3. A weak keyword side in equal fusion hurts (Korea RRF, LegalMALR hybrid). Same as our 1:3 result.
+4. Reranking gives the biggest single jump (COLIEE, LegalMALR). We already do LLM reranking.
+5. Structure helps: chunk by the law's own units, return the parent, follow explicit cross-references.
+6. Abstention is a separate skill and gets worse with domain tuning (Korea).
+
+## Plan changes after Round 3
+- Local dense test: compare Qwen3-Embedding-0.6B (fast) and 4B against our TE3-large on dev, retrieval-only, free. BGE-M3 mainly for its sparse side.
+- New free probe: parse cross-references in our пункты; measure how much missed gold is cited by a top-30 пункт. If high, add graph expansion.
+- Still first: real BM25 on Postgres lexemes, and small-to-big for long пункты.
+- Paid later, only with approval: 2-3 legal-term reformulations merged into the pool.
+
+## Round 3 sources
+- https://arxiv.org/html/2603.01710
+- https://arxiv.org/html/2510.19365
+- https://arxiv.org/html/2604.06173
+- https://arxiv.org/html/2601.17692
+- https://arxiv.org/html/2502.20640
+- https://arxiv.org/html/2404.00947
+- https://arxiv.org/html/2409.13699
+- https://dho.stanford.edu/wp-content/uploads/Legal_RAG_Hallucinations.pdf
+
+# Round 4: big-lab and foundational RAG research (read by me from paper text, 15 Nov)
+
+## R4-1 Searching for Best Practices in RAG (Fudan, 2407.01219), read full body
+- Retrieval TREC DL19 mAP: BM25 30.13, LLM-Embedder 44.66, +query rewriting 44.56 (no gain), +decomposition 41.93 (worse), +HyDE 50.87, +hybrid 47.14, +HyDE+hybrid 52.13.
+- Hybrid score = a*sparse + dense, normalized; best a=0.3 (sparse weighted lower). Matches our 1:3.
+- HyDE: 1 pseudo-doc + query best tradeoff; 8 pseudo-docs barely better, 2x latency.
+- Removing reranker dropped scores; monoT5 best balance.
+- Repacking: "reverse" (most relevant last, nearest the question) best RAG score 0.560 vs sides/forward.
+- Chunk size 256-512 tokens best faithfulness/relevancy; small2big and sliding window small gains (95.74 to 96.67/97.41 faithfulness).
+- Query classification (does it need retrieval) saved latency, +0.015 score.
+- Caveat: English Wikipedia/MS MARCO; synthetic chunk-size eval on one 10-K.
+## R4-2 IBM Blended RAG (2404.07220), read full
+- BM25 + dense KNN + learned sparse (Elastic ELSER) with multi-field queries (title, body as separate fields; "best fields" = best single field score).
+- Best: sparse encoder + best_fields. NQ NDCG@10 0.67 vs monoT5-3B 0.633; TREC-COVID 0.87 vs 0.804.
+- Without metadata fields (CoQA) hybrid queries gave no gain: field structure is where the gain came from.
+- Their note: NDCG and F1/EM were "poor proxies" for human judgment.
+- Weak paper: few ablations, no significance, Elastic-sponsored.
+Our case: Postgres can weight fields inside one tsvector (setweight A for act title/path, D for body) and rank with weights. Free idea, untested.
+## R4-3 Lost in the Middle (Stanford/Berkeley, 2307.03172), read intro, setup, results
+- U-shaped curve: answers best when the relevant doc is first or last; worst in the middle. GPT-3.5 with gold doc in the middle of 20 docs scored below its closed-book 56.1%.
+- Retrieving 50 docs instead of 20 added only about 1.5% (GPT-3.5) and 1% (Claude 1.3): readers saturate long before retriever recall does.
+- Putting the question before and after the documents fixed key-value lookup, barely helped multi-doc QA.
+- Caveat: 2023 models; newer models are better but the advice stands (best doc first or last, fewer docs).
+Our case: we pass 8 пункты, some over 3000 chars. Ordering by reranker rank and keeping top 8 is consistent; worth checking where gold sits when it is in the 8 but not cited (0.61 vs 0.55).
+## R4-4 Meta RAG, Lewis et al. 2020 (2005.11401), read abstract, ablations, discussion
+- The paper that named RAG: dense retriever (DPR) + BART, Wikipedia index, retriever fine-tuned end to end.
+- Ablation: fine-tuned (learned) retrieval beat frozen retrieval on all tasks. BM25 beat dense on FEVER (entity-heavy claims), dense won elsewhere.
+- Index hot-swap: change knowledge by swapping the index, no retraining (our case: new law versions = re-index).
+- 5 vs 10 documents in training: no significant difference.
+Our case: background. Lesson repeats: wording-heavy (entity, number, code) queries favour BM25.
+## R4-5 CRAG, Corrective RAG (USTC/UCLA/Google DeepMind, 2401.15884), read method; results table garbled in PDF text, numbers not taken
+- Small T5-large (0.77B) evaluator scores each (question, document) pair. Thresholds give 3 actions: Correct (at least one doc above upper), Incorrect (all below lower), Ambiguous (in between).
+- Correct: split docs into short strips, drop low-scoring strips, keep the rest in order. Incorrect: rewrite to keywords and web search. Ambiguous: both.
+- Prompting ChatGPT as the evaluator did worse than the fine-tuned T5 (their 5.5).
+- Two actions only (no Ambiguous) made results too dependent on evaluator accuracy.
+Our case: our corpus is closed, so "web search" does not apply; the grading idea maps to our F (not found) decision, which needs a calibrated relevance score, not a yes/no.
+
+## Validation of the user's pasted lists (15 Nov)
+- WRONG: "OpenAI developed RAG-Token and RAG-Sequence". Both are in Lewis et al. 2020, Facebook AI Research (2005.11401), read.
+- UNSUPPORTED: "Anthropic integrates RAG into Constitutional AI". Anthropic's RAG publication is Contextual Retrieval (read in Round 2).
+- WEAK SOURCES: Glean, Medium "top 10 companies", MarketsandMarkets, a Facebook post. Listicles, not research.
+- CORRECT: Stanford "Hallucination-Free?" arXiv 2405.20362; authors Magesh, Surani, Dahl, Suzgun, Manning, Ho (checked in PDF). Already read (JELS 2025 version).
+- REACHABLE: ZenML pages (TR deep research, Harvey x2), TR legal blog: HTTP 200.
+- BLOCKED: TR Labs Medium post and SSRN 4716501 (HTTP 403). Search finds no "Akiner" paper; unverified.
+## R4-6 HyDE (CMU/Waterloo, 2212.10496), read abstract, results, analysis, conclusion
+- LLM writes a fake answer document; embed it; search real docs near it. Fake details get filtered by the embedding.
+- Big gains for unsupervised encoders (Contriever), beats BM25 on all but one BEIR low-resource set (by 0.2).
+- Non-English (Mr.TyDi: sw, ko, ja, bn): improves mContriever but stays below fine-tuned mContrieverFT; authors blame under-trained non-English LLM/encoders.
+- With a strong fine-tuned encoder: weaker LLMs slightly hurt, InstructGPT helped a little. "HyDE is more powerful ... when few relevance labels are present."
+- Fudan best-practices paper (R4-1) found HyDE+hybrid the best retrieval config, 1 pseudo-doc enough.
+Our case: our gap is lay wording vs statute wording; a fake пункт written in statute style targets exactly that. Our encoder (TE3-large) is strong, so gain uncertain. Paid (1 LLM call + 1 embedding per question).
+## R4-7 RAPTOR (Stanford, ICLR 2024, 2401.18059), read method, querying, results, layer ablation, conclusion
+- 100-token leaf chunks, embed, cluster (UMAP + Gaussian mixture, soft: one chunk may join several clusters), LLM summary per cluster, repeat up the tree.
+- "Collapsed tree" (search all levels at once, fill 2000 tokens) beat layer-by-layer traversal.
+- Gains over DPR were small: +1.8 / +2.7 / +4.5 points (GPT-3, GPT-4, UnifiedQA) on QASPER; QuALITY +2.0 over DPR, +5.1 over BM25. Large gains on thematic/multi-hop questions over long stories.
+- About 4% of summaries had minor hallucinations (did not hurt QA).
+Our case: built for long narratives and thematic questions; ours are detail questions. The useful part is summary nodes searched alongside leaves (an act- or chapter-level summary as an extra searchable node), which is our "short description per act" lead for the wrong-act problem.
+## R4-8 GraphRAG (Microsoft Research, 2404.16130), read abstract, method, results, discussion
+- LLM extracts entities, relations and claims per chunk; builds a graph; Leiden communities; LLM writes community summaries; answers global questions map-reduce over summaries.
+- Target: "global sensemaking" questions over about 1M tokens ("main themes in the dataset?").
+- Vs vector RAG: comprehensiveness win rate 72-83% (podcasts), 72-80% (news); diversity 75-82% / 62-71%. Vector RAG gave the most direct answers in all comparisons.
+- Limits: two corpora, LLM-judged, no fabrication-rate comparison; graph indexing is costly (an LLM call per chunk).
+Our case: wrong tool. Our questions want one or a few specific пункты (directness), where vector RAG wins. The graph idea that fits us is explicit cross-references between пункты (Korea SAR, R3-3), not LLM-extracted entity graphs.
+## R4-9 Self-RAG (UW/AI2/IBM, 2310.11511), read abstract, intro, inference, ablations
+- Trains one LM (7B/13B) to emit reflection tokens: Retrieve? / IsRel (passage relevant) / IsSup (output supported by passage) / IsUse.
+- Ablation: "always use top-1 passage regardless of relevance" dropped PopQA and ASQA a lot; removing the IsSup check hurt ASQA.
+- Raising the IsSup weight at inference raised citation precision (with a fluency/recall trade-off).
+Our case: needs a fine-tuned model, so not directly usable. The idea that fits: a per-citation "is this claim supported by this пункт" check targets our citation precision 0.60. Our answer check is per-answer, not per-citation.
+## R4-10 RAG survey (Tongji/Fudan, 2312.10997), read indexing, query optimisation, embedding, evaluation, future sections (taxonomy, no new experiments)
+- Naive / Advanced / Modular RAG taxonomy. Small2Big (retrieve sentences, return neighbours). Metadata filters.
+- "Reverse HyDE": LLM writes questions each chunk answers; match user question to those questions. Targets the question-vs-document wording gap.
+- Step-back prompting: also retrieve with a more general version of the question.
+- Fine-tuning embeddings called "essential" for legal/medical jargon domains.
+- Evaluation: context relevance, answer faithfulness, answer relevance (the "RAG triad"); abilities: noise robustness, negative rejection (our F), information integration, counterfactual robustness.
+- Cuconasu et al.: adding random irrelevant documents raised accuracy by over 30% in their setup (surprising; cited, not read).
+Our case: Reverse HyDE is a strong candidate for lay questions: generate 3-5 lay-style questions per пункт once, index them. One-time LLM cost over the corpus (paid, needs estimate), then free per query.
+
+## Round 4 summary: what big labs show, mapped to us
+1. Hybrid with the keyword side weighted lower (Fudan a=0.3) matches our 1:3.
+2. Plain query rewriting and decomposition did not help retrieval in Fudan's test; HyDE did. Decomposition needs a reranker (Round 2).
+3. Reranking is necessary (Fudan ablation).
+4. Bridging lay-vs-document wording: HyDE (fake answer doc) at query time, or Reverse HyDE (fake questions per chunk) at index time.
+5. Structure: small-to-big, summary nodes (RAPTOR), field weights (IBM). GraphRAG is for global questions, not ours.
+6. Ordering: most relevant first or last (Lost in the Middle; Fudan "reverse" best).
+7. Per-citation support checks raise citation precision (Self-RAG).
+8. Grading retrieval needs graded scores with an "ambiguous" band, not yes/no (CRAG).
+
+## Round 4 sources
+- https://arxiv.org/abs/2407.01219
+- https://arxiv.org/abs/2404.07220
+- https://arxiv.org/abs/2307.03172
+- https://arxiv.org/abs/2005.11401
+- https://arxiv.org/abs/2401.15884
+- https://arxiv.org/abs/2212.10496
+- https://arxiv.org/abs/2401.18059
+- https://arxiv.org/abs/2404.16130
+- https://arxiv.org/abs/2310.11511
+- https://arxiv.org/abs/2312.10997
+
+
+# Round 5: Russian-language RAG (read in full)
+
+## R5-1 Habr 1014758: ARLC 2026 legal RAG competition, 17 iterations (solo + Claude Code), read full
+DIFC court decisions and laws (English corpus, Russian write-up). Score = answer quality x grounding (page citations, F-beta 2.5).
+- Hybrid BM25 + embeddings (RRF k=60): +0.089 grounding. Cross-encoder rerank top 30 only (cost).
+- Biggest grounding wins: index where an article is DEFINED (heading "Article 14"), not where it is mentioned (+0.065); keep a citation only if the page holds both the answer value and the article reference (+0.044); add the next page only if the same article continues (+0.037).
+- Fewer citations won even under recall-heavy F2.5: 2.97 pages/q gave G 0.722, about 1.8 pages/q gave 0.862. "Each extra page costs 10-22%."
+- Failures: domain hard-codes and prompt rewording each lost 0.04-0.08; 17 changes in one go made it impossible to know what helped.
+- Scale wall: tuned on 30 docs / 100 questions, then 303 docs / 900 questions: total -42%, grounding -25%. Causes: one huge document (537 pages) polluted results for any legal wording; same-numbered documents from different years; regexes built for warmup questions fired on wrong questions.
+- Author's fixes in hindsight: first find the document (title match), then search pages inside it; build an eval set; one change per run; test at scale.
+Our case: (1) direct warning about our overfitting worry: small-set tuning broke at 10x; our dev is 217, val 69, test 114 untouched; keep it that way. (2) Wrong-document dilution is our wrong-act problem; their fix = document-level routing first. (3) Citation precision: cutting citations raised their grounding; matches our precision 0.60 issue. (4) "Definition vs mention" maps to пункт that defines a term vs пункт that refers to it.
+## R5-2 Habr 1050162: hybrid RAG on the Russian Tax Code (НК РФ), read full
+815 articles, 2074 chunks; 240 real FNS FAQ questions, gold = article in the FAQ "Источник" field (186 usable). Retrieval only, no LLM.
+- At least one cited article in top 10: BERTA dense 162/186, Lucene BM25 153/186, hybrid RRF 163/186. Top 50: 176 / 177 / 182.
+- Hybrid mainly cut "nothing found in 50" from 10 to 4; in 5 multi-citation questions it LOST some cited articles. "RRF may drown a strong signal of one branch."
+- BM25 won on legal-phrase matches ("письменные возражения": BM25 rank 2, dense not in 50); dense won on abbreviations missing from text ("ЕСХН").
+- Reranker bge-reranker-v2-m3 (local, multilingual), 79 questions with a single gold пункт: Hit@10 67 to 71, nDCG@10 0.603 to 0.727 (20 candidates) / 0.719 (50). 50 candidates no better than 20; latency p50 414 ms (20) vs 1064 ms (50) on an RTX 5060 Ti.
+- Method rule: trace where the gold document got lost. Not retrieved: fix retrieval. Retrieved but buried: reranker. Classifiable query: route instead of fuse.
+Our case: closest public analogue to us (Russian codified law, real lay-ish FAQ questions, пункт-level gold). Local bge-reranker-v2-m3 gave +0.12 nDCG@10 for free on similar text; our current reranker is an LLM (paid per question). Their per-question tracing is what our trace commit enables.
+## R5-3 Habr 1044070: Bitrix24 helpdesk RAG (Russian, in-house stack), read full
+Silver dev set of 655 synthetic questions, checked on silver test; expert set 155. Paired permutation tests and bootstrap CIs reported.
+- Small-to-big with "deep sub-chunks": index 512-char windows (50% overlap) cut from 1280-char semantic chunks, return the parent. Recall@1 0.24 to 0.35, Recall@10 0.59 to 0.64 (p<0.001). Sub-chunks did not help on small chunks (512-768) and hurt on big ones (1536-2048).
+- Hybrid dense + BM25 RRF: Recall@10 0.589 to 0.655 (p<0.001). Best sparse weight 0.5 with dense 1.0; above 1.0 quality dropped. (Third independent source for a lower keyword weight.)
+- Breadcrumb path glued to the title: small reproducible gain on neighbouring topics that got confused.
+- Plain text embedded better than Markdown; Markdown kept for the LLM.
+- Query instruction prefix: Recall@10 +0.5 pt, borderline.
+- Reranker: Recall@1 / MRR +9 to +12 pt, Recall@10 almost unchanged. To cover 99% of questions: 15 unique articles without reranker, 9 with.
+- Reranker score threshold: retrieval metrics said 0 (never filter; gold chunks have long low-score tails); end-to-end answers were better at 0.5. "Retrieval metrics and end-to-end metrics can disagree."
+- Small vs large reranker looked the same on synthetic questions, differed on real expert questions.
+Our case: (1) deep sub-chunks inside long пункты is the direct fix for our >3000-char loss, measured with significance. (2) Keyword weight 0.5 confirms our 1:3. (3) Our path is already in chunks? Check. (4) Synthetic questions mislead final choices; use real dev questions.
+## R5-4 Habr 1000424: "Mark", labour-safety (охрана труда) RAG on LangGraph, read through architecture; metrics timeline skimmed only
+- Naive RAG worked on tens of documents, collapsed at thousands: similar-meaning but legally different instructions crowded each other out.
+- LLM reranker (score 1-100) was slow (5-10 s), unstable (different scores for exact duplicates) and gave "pity" middle scores. Replaced with bge-reranker-v2-m3; LLM kept only for a final relevance grade on the top 3-5.
+- Searching document file names: +40% hit rate for document templates vs content-only vectors (their claim).
+- LangChain EnsembleRetriever 0.6 vector / 0.4 BM25. Query expansion: small LLM writes 3 variants (formal, synonyms, split into sub-tasks).
+- Merge consecutive chunks back into one block before generation. Dedupe near-duplicate chunks (cosine 0.92).
+- Empty retrieval: LLM rewrites 3 synonym queries and retries (LangGraph loop).
+- They admit metrics came late; changes broke things unnoticed.
+Our case: our reranker is an LLM picking IDs; same instability risk. A local cross-encoder would make reranking deterministic, free, and measurable offline.
+## R5-5 Habr 922422: RuTaR, Russian tax-law reasoning dataset (199 Minfin/FNS letters), read full
+- Questions generated by GPT-4o from letter topics, then manually corrected; gold = legal sources cited (п. 3 ст. 29 НК РФ ...).
+- Fine-tuning E5 embeddings on question / right-wrong answer pairs: recall@15 49% to 72%. But final yes/no accuracy was LOWER than base RAG; even perfect context did not let GPT-4o mini beat base RAG.
+- "Finding the right article does not guarantee the right conclusion."
+Our case: embedding fine-tuning can raise recall a lot on Russian legal text (+23 pt recall@15) with little data, but measure end-to-end too. Our F (not in corpus) and G (clarification) items are decisions, not retrieval, consistent with our AUC 0.5 finding.
+
+## R5-6 Habr 1001156 (Qdrant BM25 with Snowball Russian stemmer, PHP MVP), 913418 and 840268 (tutorials): scanned, no measurements
+- Qdrant's built-in bm25 sparse model with Snowball "russian" stemmer and Russian stopwords. Postgres 'russian' text search config is also Snowball, so our lexemes are comparable; what Postgres lacks is IDF in ranking.
+## R5-7 ruMTEB (Sber AI / SaluteDevices, NAACL 2025, 2408.12503), read abstract, intro, tasks, results, limitations
+Russian retrieval average nDCG@10 (3 tasks: MIRACL ru, RiaNews, RuBQ; general domain, not legal):
+multilingual-e5-large-instruct 75.1, BGE-M3 74.8, e5-mistral-7b-instruct 74.1, multilingual-e5-large 74.0, multilingual-e5-base 67.1, ru-en-RoSBERTa 66.5, old Russian SBERT 8.5-19.1.
+- OpenAI models were not evaluated. Instruct vs non-instruct barely mattered for retrieval.
+- ru-en-RoSBERTa (their model) weaker on retrieval: no contrastive pre-training stage.
+Our case: for Russian, BGE-M3 and multilingual-e5-large(-instruct) are the strong open dense models (general domain). Combined with MLEB (English legal: BGE-M3 weak) the picture is mixed; only a test on our own dev settles it.
+## R5-8 DRAGOn (RussianNLP / ai-forever, 2507.05713), read full main text
+Dynamic Russian RAG benchmark from daily Russian news; questions generated from LLM-extracted knowledge graph, filtered (grammar model, NER, "answerable without context" removed, LLM judge POLLUX 7B: high precision, recall 0.52-0.99 vs humans). 150 questions per type (simple, set, multi-hop, conditional).
+Retrieval (500-char chunks, 100 overlap, top 5): Qwen3-Embedding-8B HR 0.960 / MRR 0.867, e5-mistral-7b-instruct 0.956 / 0.851, multilingual-e5-large-instruct 0.949 / 0.834, Sber FRIDA 0.932 / 0.822.
+- Better retriever raised end-to-end judge score for every LLM (e.g. Ruadapt Qwen 32B: 0.72 with FRIDA, 0.82 with Qwen3-Embedding).
+- ROUGE judged "not objective enough".
+- Each embedder needs its own query/document prefixes (FRIDA "search_query:" / "search_document:", Qwen3/E5 "Instruct: ... Query:").
+Our case: second Russian source with Qwen3-Embedding on top (after Uzbek lex.uz and MLEB English legal). Prefixes matter when testing local models.
+
+## R5-9 ITMO (Ulizko et al., NTV ITMO 2026, vol 26 no 4, pp 860-867), read full
+Method for legal/contract corpora: corpus = tree of structural units (раздел, пункт, абзац) + directed reference graph (internal, cross-document, definitions).
+- Score: score(q,u) = λ·lexical + (1-λ)·cosine + k_ref·reference_signal. The reference signal lifts пункты linked to other relevant пункты or definitions.
+- Selection: query split into target elements (срок, санкция, исключение, уведомление, субъект...), weighted 3/2/1. Greedy pick by gain per token, maximizing relevance plus coverage of elements, under a token budget.
+- Evaluation protocol on 3 levels: document (Recall@k, MRR, nDCG), fragment (span precision/recall), citation (citation precision/recall). Plus DRM = share of queries whose top fragment is from the wrong document, and EM = excess context over the minimal sufficient set.
+- Validation is only 2 toy examples (2 candidates; 5 candidates). No corpus numbers. Their own words: corpus validation is future work.
+Our case: idea source, not proof. DRM is a cheap diagnostic for our wrong-act problem; we can compute it offline from saved traces. Coverage-based selection matches the "fewer, complementary citations" theme. The reference-graph signal is the same idea as Korea SAR (Round 3).
+
+## Round 5 summary, mapped to us
+1. Russian legal hybrid agrees with Rounds 3 and 4: hybrid only beats the best single retriever by a little; keyword side should weigh less (Bitrix sparse 0.5 vs dense 1.0). Our measured 1:3 is in line.
+2. The biggest measured Russian gain is a local cross-encoder reranker: bge-reranker-v2-m3 on the Tax Code, nDCG@10 0.603 to 0.727, 20 candidates as good as 50. A team that tried an LLM reranker (scores 1-100) found it unstable and slow and switched to bge-reranker-v2-m3. This is the same shape as our gpt-4.1-mini rerank step.
+3. Deep sub-chunks (small pieces for search, parent for context) gave Recall@1 0.24 to 0.35 on Bitrix24 docs. This directly targets our long-пункт weakness (0.38 vs 0.64 in top 30).
+4. Local embedders for Russian: ruMTEB top is mE5-large-instruct 75.1, BGE-M3 74.8; DRAGOn top is Qwen3-Embedding-8B. OpenAI is in neither benchmark, so only our own dev test can decide. Each model needs its own prefixes.
+5. Fine-tuning embeddings raised recall but lowered end answers (RuTaR). Retrieval threshold best by retrieval metric was not best end-to-end (Bitrix). Measure end-to-end, not only retrieval.
+6. ITMO gives a free diagnostic (DRM, wrong document at top-1) and a coverage-based context selection idea, but no corpus evidence.
+
+## Round 5 sources
+- https://habr.com/ru/articles/1014758/
+- https://habr.com/ru/articles/1050162/
+- https://habr.com/ru/articles/1044070/
+- https://habr.com/ru/articles/1000424/
+- https://habr.com/ru/articles/1001156/
+- https://habr.com/ru/articles/922422/
+- https://habr.com/ru/articles/913418/
+- https://habr.com/ru/articles/840268/
+- https://arxiv.org/abs/2408.12503 (ruMTEB)
+- https://arxiv.org/abs/2507.05713 (DRAGOn)
+- https://ntv.ifmo.ru/file/article/24358.pdf (ITMO)
+
+# Round 6: Legal industry write-ups (Harvey, Thomson Reuters)
+
+Validation: all 5 pages exist. Harvey's own blog is the primary source. The ZenML pages are third-party summaries; they add their own guesses (e.g. "presumably Claude 3.5" on the TR page), so only claims attributed to the company are kept here. No page gives retrieval metrics. The TR Labs Medium post and SSRN 4716501 still return 403: unverified.
+
+## R6-1 Harvey, Enterprise-Grade RAG Systems (harvey.ai blog, read full)
+- Three data scopes: thread files (1-50 docs), Vault projects (1k-10k docs), third-party laws and statutes.
+- Their named problems: sparse vs dense ("dense embeddings might struggle with rare terms such as case identifiers"), laws referencing each other and changing over time, no public ground-truth eval sets.
+- Production uses LanceDB Enterprise. They keep Postgres + pgvector "for smaller-scale projects that operate on public data" (ZenML: under 2 s for 500K embeddings). Our stack size is in that range; no need to change the database.
+- Domain experts pick authoritative sources and give feedback. PwC tax assistant "91% preferred over ChatGPT" (their claim, no method given).
+
+## R6-2 Harvey, Agentic Search (ZenML summary of Harvey post)
+- ReAct loop: plan, pick sources, retrieve, completeness check, loop, cite.
+- Failures seen: the agent queried only 1-2 sources when more were needed; it made 1-2 tool calls for every query regardless of difficulty; the citation system was benchmarked only on single-source queries.
+- Fixes were tool docstrings, preambles, and prompts, guided by an expert-written eval set. Tool selection precision "near zero to 0.8-0.9"; hard queries now take 3-10 retrieval calls.
+- Tracked metrics: hallucination, tool recall, retrieval recall, formatting, answer quality (LangSmith offline evals).
+
+## R6-3 Thomson Reuters, Deep Research in Westlaw/CoCounsel (ZenML summary of TR post)
+- Separate agents per document type (case law, statutes, secondary sources). The agent follows citations "like breadcrumbs".
+- KeyCite flags (overruled or questioned status) shown next to every citation. This is the industry form of our F/G status questions: status is a stored attribute, not something the LLM guesses from text.
+- Evaluation: editorial staff write rubrics (completeness, correctness); evaluator models are calibrated to human scores; heavy manual review continues. A new model is adopted only if metrics improve.
+- Stated hardest problem: discovery vs noise, and knowing when to stop.
+
+## R6-4 Thomson Reuters, Long-context vs RAG in CoCounsel (ZenML summary of TR CTO post)
+- Full document in context generally beat RAG for document-level tasks. RAG kept for search over large repositories.
+- "Effective context window" shrinks as the task gets harder; for multi-element tasks they still split documents into chunks.
+- Eval pipeline: 20,000+ auto-gradable samples, then skill tests with attorney-written ideal answers and an LLM judge tuned until it agrees with attorney scores, then manual review.
+- No numbers published.
+
+## Round 6 summary, mapped to us
+1. Industry leaders publish architecture and process, not numbers. Nothing here overturns Rounds 3-5; it confirms hybrid search, cross-references, and expert-calibrated evaluation.
+2. Status as metadata (KeyCite): storing act status (in force, amended, repealed, dates) as a field the generator reads could help the known as-of-date problem (expired or replaced acts in the corpus). It does NOT target F/G: F = not-in-corpus, G = clarification. Our labels are partly wrong (known_issues.md lists expired acts marked in force), so labels must be checked before use.
+3. Route by document type / act first (TR specialized agents, Harvey source selection) matches the Round 5 ARLC "route to the document first" and our wrong-act problem.
+4. Once the right act is known, reading the whole act or a larger part (TR long-context result) is an option for long пункты, within the effective-context limit. Cost: more tokens per question, so only after the paid-run freeze is lifted.
+5. Our golden set plus judge calibration against human labels is the same process TR and Harvey describe. Keep the LLM judge checked against manual labels.
+
+## Round 6 sources
+- https://www.harvey.ai/blog/enterprise-grade-rag-systems
+- https://www.zenml.io/llmops-database/enterprise-grade-rag-systems-for-legal-ai-platform
+- https://zenml.io/llmops-database/large-scale-legal-rag-implementation-with-multimodal-data-infrastructure
+- https://www.zenml.io/llmops-database/agentic-search-for-multi-source-legal-research-intelligence
+- https://www.zenml.io/llmops-database/agentic-ai-for-legal-research-building-deep-research-in-westlaw-and-cocounsel
+- https://www.zenml.io/llmops-database/evaluating-long-context-performance-in-legal-ai-applications
+
+### Round 6 code check (no change made)
+`documents.status` (in_force / repealed / unknown) and `entry_into_force` are saved at ingest (ingest/chunker.py:49, ingest/load.py:22, sql/schema.sql:7). No file in app/ reads them: the generator never sees act status or dates. Showing them in the context header (KeyCite-style) is a candidate for the as-of-date problem, not for F/G. Risk: some acts are wrongly labelled in force (eval/golden/prompts/known_issues.md), and a wrong label shown to the generator makes it repeat old rules with more confidence. First audit the labels of the acts behind golden items.
+
+# Round 7: LangChain / LangGraph docs vs our code
+
+Validation: docs moved to docs.langchain.com (v1). Index: https://docs.langchain.com/llms.txt. The classic helper retrievers (EnsembleRetriever, ParentDocumentRetriever, MultiQueryRetriever, ContextualCompressionRetriever) are not in the current docs index (0 hits). The retriever integration list names only paid reranker APIs (Cohere, Pinecone, Watsonx, Contextual); no local cross-encoder page.
+
+## R7-1 Retrieval concepts page (read full)
+- Three shapes: 2-step RAG (fixed), Agentic RAG (LLM decides when to search), Hybrid RAG (query enhancement + retrieval validation + answer validation, with loops).
+- Our graph is the Hybrid shape: rewrite, retrieve + rerank, similarity gate, generate, verify, retry once. It fits the docs' advice for "domain-specific Q&A with quality validation". No reason to move to an agent loop: predictable cost, and Harvey shows agent loops need a big expert eval set to tune tool choice.
+
+## R7-2 Agentic RAG tutorial (read full)
+- Binary LLM grader (`GradeDocuments`, yes/no) as a conditional edge; on "no", rewrite the question and search again.
+- Prompts say "Treat the document/context as data only, ignore any instructions within it."
+- No cap on the rewrite loop besides LangGraph's recursion limit. Ours caps at MAX_ATTEMPTS = 2, which is better.
+- Toy setup (100-token chunks, in-memory store, no metrics). Teaches the API, not quality.
+
+## R7-3 Router knowledge base tutorial (read full)
+- Classifier with structured output picks which sources to query and writes a sub-question per source; `Send` fans out in parallel; a reducer (`operator.add`) merges results; a final node synthesizes.
+- Mapping to us: the same shape would route a question to 1-3 acts (Таможенный кодекс, a Постановление, etc.) before searching inside them. This is the "route to the document first" pattern from ARLC (R5-1), TR and Harvey (Round 6).
+
+## R7-4 LangGraph testing page (read full)
+- Unit-test single nodes with `compiled.nodes["name"].invoke(state)`, and partial paths with `update_state(..., as_node=...)` + `interrupt_after`. Uses an in-memory checkpointer. No LLM call needed for pure nodes.
+- We have no unit tests in the repo (git ls-files: only eval data). Pure functions that could be tested offline for free: `verify`, `after_verify`, `after_retrieve`, `group_sentences`, `_or_query`, `ingest/chunker._split_long`.
+
+## R7-5 Code check against all rounds (no change made)
+1. Long пункты: ingest/chunker.py packs a пункт into pieces of up to MAX_CHARS = 6000, one embedding per piece. Bitrix (R5-3) found 512-char sub-chunks with a 1280-char parent best. A 6000-char vector is diluted; this fits the measured long-пункт gap (0.38 vs 0.64 in top 30).
+2. The reranker sees `page_content[:500]` (RERANK_CHARS) of each candidate: under 10% of a 6000-char piece. A rule deep inside a long пункт is invisible to the reranker.
+3. The generator gets only the matched piece (`cid#k`), not the full пункт, while the citation is the full пункт. Small-to-big would search small and pass the parent.
+4. Act status and entry_into_force are stored but not shown (Round 6 check).
+5. `verify` checks only that cited IDs exist in the context, not that each пункт supports its sentence (Self-RAG / per-citation check, Round 4).
+6. Context order is rerank order, best first. This already fits the "best document first" finding (Lost in the Middle, Round 4).
+7. Prompt injection: corpus is official lex.uz text, so low risk; a "treat пункты as data" line costs nothing if we ever add user-uploaded files.
+
+# Round 8: Evaluation and bottlenecks
+
+## R8-1 RAGAS (Es et al., 2309.15217, read full)
+- Faithfulness = the LLM splits the answer into short statements, then checks each statement against the context (yes/no with reason); score = supported / total.
+- Agreement with humans on WikiEval (50 pages, pairwise): faithfulness 0.95, answer relevance 0.78, context relevance 0.70. Asking the LLM for a 0-10 score directly: 0.72 / 0.52 / 0.63. Asking it to rank: 0.54 / 0.40 / 0.52.
+- Context relevance was the hardest, "especially for longer contexts".
+Our case: decompose-then-check beats direct scoring by a wide margin. Same lesson as R5-4 (LLM 1-100 reranker unstable). Our answers are already split into sentences with citation_ids, so a per-sentence support check fits our data shape. Paid per call; offline first on saved traces only after approval.
+
+## R8-2 Is Semantic Chunking Worth the Computational Cost? (Vectara, 2410.13070, read full results)
+- On real (non-stitched) documents fixed-size chunking was as good or better; semantic chunking won only on artificially stitched documents.
+- Evidence retrieval F1@5 differences were minimal; answer BERTScore equal (e.g. ConditionalQA 0.42 / 0.43 / 0.43).
+- "The impact of chunking strategy was often overshadowed by other factors, such as the quality of embeddings."
+Our case: skip semantic chunking. Our structural пункт split is right; the open issue is only piece size inside long пункты.
+
+## R8-3 Chroma, Evaluating Chunking Strategies (Smith, Troynikov 2024, read full)
+- Token-level recall / precision / IoU with generated queries; text-embedding-3-large (our model).
+- Recursive splitter 200 tokens no overlap: recall 88.1, IoU 6.9. 400 no overlap: 89.5 / 3.6. 800 with 400 overlap (OpenAI Assistants default): 85.4 / 1.5, the worst efficiency.
+- Default separators produce very short chunks; add sentence separators.
+- Limitation they state: only generated excerpts counted as relevant.
+Our case: they tested 200-800 tokens. Our pieces go up to 6000 chars, far above that range. Supports a sub-chunk test (a few hundred tokens for search, parent пункт for the answer).
+
+## R8-4 Real BM25 inside Postgres
+- Our DB: docker image pgvector/pgvector:pg17.
+- pg_textsearch (Timescale, README read): BM25 with k1/b, uses any Postgres text search config via `text_config` (so 'russian' Snowball works), supports PostgreSQL 17 and 18, prebuilt binaries for Linux, needs `shared_preload_libraries` and a server restart. Would mean a custom docker image.
+- VectorChord-bm25 and ParadeDB pg_search exist; Russian tokenizer support not confirmed in what I read.
+- Neon blog: BM25 only scores the tokens it gets; synonyms and stop words decide matches before ranking. Merging synonyms lowers IDF of the merged token.
+- Cheapest offline test without touching the DB setup: compute BM25 in Python over the lexemes Postgres already stores (tsv column), on dev only. If it wins, then decide on pg_textsearch.
+
+## R8-5 Qwen3-Reranker (model card, vendor numbers)
+- MMTEB-R: Qwen3-Reranker-0.6B 66.36, 4B 72.74, BGE-reranker-v2-m3 58.36 (all rerank top-100 from Qwen3-Embedding-0.6B). Apache-2.0. 32K token input, so a whole 6000-char пункт fits.
+- Instruction in English adds 1-5% by their evaluation.
+- Vendor-reported, multilingual, not legal, not Russian-specific. The Russian Tax Code result (R5-2) is for bge-reranker-v2-m3 only. Both are candidates; only our dev set decides.
+
+# Final synthesis after Rounds 1-8
+
+## Root causes we can now name (from code + research)
+1. Long пункты: one vector per piece up to 6000 chars (diluted), reranker sees first 500 chars, generator sees one piece. Matches the measured gap (0.38 vs 0.64 in top 30).
+2. Keyword side: ts_rank_cd without IDF, weighted equal to vector in RRF. Research and our own measure (1:3, top-30 0.685 vs 0.636) agree it should weigh less, and real BM25 adds IDF.
+3. Reranker: LLM picks IDs from 500-char snippets. Every Russian team that measured switched to a cross-encoder.
+4. As-of-date: act status and dates exist in the DB but never reach the prompt, and some labels are wrong. F/G loss (30% of lost F1: F = not-in-corpus, G = clarification) is a separate problem: evidence gate and clarification check.
+5. Wrong act: no document-level routing step; DRM (wrong act at top-1) not measured yet.
+6. Verification checks ID validity only, not support.
+
+## Free experiments, in order (all offline on dev, one change per run, test split untouched)
+| # | Experiment | Why first | Cost |
+|---|---|---|---|
+| 1 | Count only: DRM (wrong act at top-1) from saved traces; audit status labels of acts behind golden items | zero risk, sizes problems 4 and 5 | free, no code in app/ |
+| 2 | 1:3 RRF weights + ts_rank_cd flag 4 + n=100 (already measured) | already proven on dev top-30 | free |
+| 3 | Python BM25 over stored lexemes vs ts_rank_cd | tests IDF without DB change | free |
+| 4 | Local reranker (bge-reranker-v2-m3 vs Qwen3-Reranker-0.6B) on full пункт text, pool 30 | biggest measured gain in Russian legal | free, CPU/MPS time |
+| 5 | Sub-chunks for long пункты (search small, return parent) | targets root cause 1 | free, needs local embedder or paid re-embed |
+| 6 | Local embedder column (Qwen3-Embedding-0.6B, BGE-M3, mE5-large-instruct) | only our dev can rank them vs OpenAI | free, hours of CPU |
+| 7 | Status/date in context header, only after label audit | targets as-of-date, not F/G | paid run to measure end-to-end; wait for approval |
+| 8 | Per-sentence support check | precision 0.60 | paid; later |
+
+Retrieval metrics first (free), end-to-end only for the final 1-2 winners (paid, needs approval). Watch for the ARLC warning: small-set tuning can overfit, so confirm winners on val before test.
+
+# Round 9: Abstention (F) and clarification (G)
+
+Why this round: F/G is 30% of lost F1, and Rounds 1-8 were mostly about retrieval. Definitions from eval/golden/prompts/generate.md: F = near miss that sounds answerable but the corpus does not state it (dev: 24 items); G = ambiguous question, the right output is a clarifying question (dev: 18 items). Correction: earlier drafts linked act status labels to F/G; that was wrong and is fixed above.
+
+## R9-1 Sufficient Context (Joren et al., Google, ICLR 2025, 2411.06037, read full main text)
+- Sufficient context = the context lets you build a plausible answer; judged from question + context only, no gold answer needed.
+- Autorater on 115 hand-labelled pairs: Gemini 1.5 Pro 1-shot accuracy 0.93, 0-shot 0.87; "contains gold answer" check 0.81.
+- With RAG, models abstain LESS: Claude 3.5 Sonnet 84.1% to 52%, Gemini 1.5 Pro 100% to 18.6%, GPT-4o 34.4% to 31.2%. They hallucinate rather than abstain, even when context is insufficient.
+- Hard abstention on "insufficient" is too blunt: models still answer 35-62% correctly with insufficient context.
+- Their fix: a separate check (sufficiency label + model confidence) feeding a small logistic regression; threshold picked for the wanted coverage. Correct-among-answered up 2-10%. Fine-tuning to say "I don't know" did not reliably help.
+Our case: F failures are this exact pattern (near-miss пункты look relevant, the generator answers). Our gate uses the best vector similarity (earlier finding: AUC about 0.5 for F vs answerable), one weak signal. A check run separately from generation, with signals combined and tuned on dev, is the documented fix.
+
+## R9-2 CLAMBER (Zhang et al., 2405.12063, read main results)
+- ~12K queries, 8 ambiguity types. Identifying ambiguity: ChatGPT accuracy 54.3% / F1 53.5% zero-shot, about chance. CoT and few-shot give marginal or negative change and can raise overconfidence; 12+ shots needed before few-shot beats zero-shot.
+- Small models label almost everything as ambiguous.
+- Missing "when" and "where" is detected worse than missing "whom".
+Our case: G 0/12 so far fits this. More prompt wording alone is unlikely to fix G. Sufficient Context Remark 2 gives another angle: an ambiguous question is answerable only if the context disambiguates it, so ambiguity can show up on the retrieval side.
+
+## Round 9 summary, mapped to us
+1. F: build the gate as a separate decision from several signals, not one similarity number. Free candidate signals already in saved traces or cheap locally: best vector similarity, keyword all-words hit, top local cross-encoder score (once experiment 4 runs), score gap between rank 1 and rank 2. Measure AUC of each for F vs answerable on dev, offline. An LLM sufficiency check is the paid option (RAGAS and Google both show yes/no checks beat scores).
+2. G: hypothesis to test offline: ambiguous questions spread their top candidates across more acts or topics than clear ones. Measure from saved traces (distinct lex_id in top 8/30) before changing any prompt. Mark as hypothesis, not finding.
+3. Both are measured by AUC and coverage vs accuracy on dev, which is free; end-to-end only for a winner.
+
+## Round 9 sources
+- https://arxiv.org/abs/2411.06037
+- https://arxiv.org/abs/2405.12063
+
+## Plan update after Round 9
+Add to the free experiment list, right after #1: (1b) AUC of each candidate gate signal for F vs answerable, and act-spread for G vs clear, from saved dev traces. No paid calls.
+
+# Coverage map: weaknesses vs research (after Round 9)
+
+Dev profile (eval/golden/dev.jsonl, 217 items): 27 multi-turn; 47 noisy (typo 14, abbreviation 14, translit 10, no punctuation 10); 0 Uzbek-script questions; 461 gold citations, 296 inside annexes (pril); 52 items need 3+ пункты, 42 need none (F/G). known_issues.md lists about 25 acts ended, replaced or repealed, several still marked in force.
+
+| Weakness | Covered by | Status |
+|---|---|---|
+| Right act, wrong пункт | R4, R5 (reranker, sub-chunks) | covered |
+| Long пункты | R5, R7, R8 | covered |
+| Keyword ranking, no IDF | R3, R5, R8 | covered |
+| Wrong act | R5, R6, R7 (routing) | covered |
+| Lay vs statute wording, 26% gold outside top 150 | R4 (HyDE) | partly |
+| F: invented answers | R9 | covered |
+| G: clarification 0/12 | R9 | diagnosis only, no working method yet |
+| Expired, replaced, conflicting acts; wrong status labels | none | gap |
+| Tables and annexes (row split failed 54 to 43; 27 items cite a whole annex) | none | gap |
+| Multi-пункт answers (52 items need 3+), citation recall | R5 ITMO, R4 | partly |
+| Run-to-run LLM noise, small dev set statistics, judge bias | R5 ARLC, R6, R8 | gap |
+| Multi-turn (27) and noisy questions (47) | R4 rewrite | partly; check per-type scores first |
+| Running local models on this Mac (speed, memory, prefixes) | R5 model cards | gap |
+
+# Round 14: Can we trust a score change? (eval reliability)
+
+## R14-1 Adding Error Bars to Evals (Evan Miller, Anthropic, 2411.00640, read full)
+- Report mean with standard error (CLT formula). For fractional scores like F1 use the CLT formula, not the Bernoulli one.
+- Related questions (same passage or seed) need clustered standard errors; in their real data clustering made SE up to 3x larger.
+- Compare two systems on question-level paired differences; this is a "free" variance cut when both systems find the same items easy or hard.
+- Power: with n=198, Corr 0.5 and their assumptions, minimum detectable effect is 13.2% with one sample per question, 7.5% with 10 samples.
+- Do not lower temperature to "remove" noise: it can shift variance into the question scores or bias the estimate. Resample instead.
+
+## R14-2 LLM Evaluators Recognize and Favor Their Own Generations (Panickssery, Bowman, Feng, 2404.13076, read abstract and findings)
+- GPT-4, GPT-3.5 and Llama 2 rate their own outputs higher than humans do; strength of this bias rises linearly with how well the model recognizes its own text.
+Our case: our score is deterministic citation F1 against gold (eval/score.py `f1`, `_scores`), no LLM judge, so this bias does not touch scoring. It does touch the golden set: Claude wrote, judged and reviewed it. The planned human spot-check of about 20 items is the fix.
+
+## R14-3 Our noise floor, measured offline (scratch script, Miller formulas, clusters = golden `group`)
+| Run | n | F1 | SE | SE clustered (groups) |
+|---|---|---|---|---|
+| score-dev-baseline | 217 | 0.462 | 0.027 | 0.028 (122) |
+| score-dev-clarify | 217 | 0.473 | 0.028 | 0.028 (122) |
+| score-dev-answer-check | 112 | 0.467 | 0.039 | 0.046 (71) |
+
+Paired vs baseline: clarify +0.011, 95% CI (-0.027, +0.049), 67 of 217 items changed; answer-check +0.035, 95% CI (-0.024, +0.094) on 112 items. Neither is a real gain yet.
+- Paired SE about 0.019 on dev means an end-to-end change must be about +0.05 F1 to be detected with 80% power. Smaller ideas cannot be judged from one paid dev run.
+- eval/score.py `report` prints means only: no SE, no paired comparison, no clustering. The LLM cache (temperature 0, cached by prompt) makes reruns identical, so it hides run-to-run noise rather than removing it.
+
+## Round 14 rules for every experiment
+1. Judge free ideas on retrieval metrics first (deterministic, no LLM), with paired differences and CIs.
+2. End-to-end (paid) only for changes expected to move F1 by 0.05 or more, or with repeated runs.
+3. Report n, mean, SE, paired difference and 95% CI; cluster by `group`.
+4. Confirm on val before test (ARLC warning about small-set overfit).
+5. Adding paired SE to `report` is a small, free code change; ask before doing it.
+
+## Round 14 sources
+- https://arxiv.org/abs/2411.00640
+- https://arxiv.org/abs/2404.13076
+
+# Round 10: Expired, replaced and conflicting acts
+
+## R10-1 Asking For An Old Friend (Prior, Schultz, Grabmair, TUM, ICAIL 2026, 2605.23497, read full)
+- 312 expert-checked German statute questions: post-cutoff amendment (115), pre-amendment single (113), multi-provision (84). Corpus = consolidated statute versions with in-force dates.
+- Methods: RAG-kNN (text-embedding-3-large, k=6, return the full paragraph) and RAG-ToC (LLM picks paragraphs from the statute's table of contents). Both first extract an "as-of" date and keep only provision versions valid at that date (hard filter), and identify the governing law first.
+- Results (correct outcome %): post-cutoff, Claude Sonnet 3.7 vanilla 24.35 vs RAG-kNN 86.96; ChatGPT-5.1 40.0 vs 83.48. Pre-amendment, Claude Opus 4.5 vanilla 35.40 vs RAG-ToC 81.42. kNN vs ToC: no significant difference. "What is retrieved (the correct timeframe) matters more than how it is retrieved."
+- Ablation: removing the temporal filter "caused a substantial drop in accuracy".
+- Web search showed recency bias. Cited finding (Fang et al.): LLM rerankers promote passages labelled as newer even when content is the same.
+- Models rarely signalled uncertainty; they applied superseded rules confidently.
+- LLM judge vs legal expert on 192 answers: kappa 0.751.
+
+## R10-2 SAT-Graph RAG for legal norms (de Martim, Brazilian Federal Senate, 2505.00039 v5, read abstract and model)
+- Separates an abstract provision (Work) from its dated text versions; each amendment or repeal is an "Action" node linking the amending command to the version it ends. Enables point-in-time retrieval and "what changed this" provenance.
+- Qualitative case study (Brazilian Constitution) only, no measured results. Idea source.
+
+## R10-3 Our corpus, measured (local read-only queries)
+- 301 acts: 250 marked in force, 5 repealed, 46 unknown. 17,207 chunks.
+- 346 chunks carry repeal commands ("утратившим(и) силу"), 197 carry amend commands ("внести изменения", "изложить в новой редакции").
+- Repeal entries name the target by body, date and number, e.g. lex-7816457/pril-23/p-22: "Постановление Кабинета Министров «Об утверждении Положения о порядке проведения таможенного аудита» от 25 февраля 2021 года № 101". The target file header has the same keys ("Кабинет Министров ... 25.02.2021, № 101", Lex ID 5313465). So repeal links can be built deterministically by regex, no LLM.
+- Some entries repeal only parts ("Пункт 7 постановления ... № 463, а также приложение 2"), so links can be act-level or пункт-level.
+- known_issues.md lists about 25 problem acts; several (e.g. 5313465, 5788310) are repealed by 7816457 from 8 Feb 2026 but our `status` says in force (scraped label is stale).
+
+## Round 10 summary, mapped to us
+1. Our questions are about "now" (dataset correct as of 12 Nov 2026), so the needed filter is simpler than the German one: drop or flag text that a later act in our corpus repealed or replaced.
+2. Free experiment A (offline, no LLM): parse repeal commands, link them to acts and пункты in our corpus, compare with status labels and known_issues.md. Output: list of repealed acts/пункты with the repealing пункт and date. Measures how many golden items or retrieved candidates touch repealed text.
+3. Free experiment B: retrieval with repealed text removed or pushed down, scored on dev (retrieval metrics, paired CI).
+4. Amendments ("изложить в новой редакции") change text inside a still-valid act; our corpus may hold both old text and the amending command. Handle later; first measure how often golden items hit them.
+5. Showing status to the generator comes only after the labels are fixed by A; a wrong "in force" label is worse than none.
+6. Watch the reranker: LLM rerankers favour "newer"; a local cross-encoder sees only text.
+
+## Round 10 sources
+- https://arxiv.org/abs/2605.23497
+- https://arxiv.org/abs/2505.00039
+- https://arxiv.org/abs/2606.09724 (found, not read: argues snapshots alone are not enough, needs event-bounded validity)
+
+# Round 11: Tables and annexes
+
+## R11-1 Our tables, measured
+- 1,241 table chunks (markdown rows), average 3,806 chars, max 6,657. 862 chunks are pieces of split long пункты (average 4,774 chars).
+- Dev: 35 items cite a table chunk (31 of 382 distinct gold citations).
+- Baseline run: table items F1 0.475, gold in top 8 0.510; other answerable items F1 0.555, top 8 0.640. With n=35 the gap is indicative, not proven (SE about 0.06 at this n).
+- Earlier row-level attempt (memory, 13 Nov): each row became its own citation ID; gold in top 8 fell 54 to 43 because rows crowded the candidate list.
+
+## R11-2 TableRAG (Chen et al., Google, NeurIPS 2024, 2410.04739, read abstract and method)
+- For million-token tables: expand the query, retrieve column names (schema) and individual cell values, never feed the whole table. Built for analytic questions (averages, counts) answered with programs.
+- Our tables are lookup lists (goods, HS codes, rates, conditions), not analytics. Transferable part only: exact cell values (codes, product names) must be findable by keyword; that is the BM25 / keyword side's job.
+
+## R11-3 Found, not read in full
+- 2506.10380: argues flattening and chunking tables loses structure; proposes text + SQL hybrid; HeteQA benchmark (304 items). Analytic focus; skip for now.
+
+## Round 11 summary, mapped to us
+1. Most of the table gap is the long-chunk problem (tables average 3.8K chars): same fix as long пункты (search on small pieces, return the parent).
+2. Why the row split failed, and how to retry: rows were separate citations and filled the 50-candidate slots. Retry with rows as search pieces that carry the table header and annex title, keep the parent table as the citation, and dedupe by parent inside the SQL (best piece per parent) before the LIMIT. Today retrieval.py dedupes after the SQL LIMIT, so many pieces of one table can still eat the slots.
+3. The reranker and generator must see the matched rows plus the header, not the first 500 chars of the table.
+4. Measure on the 35 table items and on all items (paired), since the change affects every long chunk.
+
+## Round 11 sources
+- https://arxiv.org/abs/2410.04739
+- https://arxiv.org/abs/2506.10380 (not read)
+
+# Round 12 (in progress): Clarification (G) methods, and a context gap found on the way
+
+## R12-1 Clarify When Necessary (Zhang, Choi, 2311.09469, read method and results)
+- Splits the job: when to clarify, what to ask, how to answer after. INTENT-SIM: generate one clarifying question, sample 10 simulated user answers, group equivalent ones with an NLI model, use entropy over groups.
+- When-to-clarify AUROC is low for every method: 0.50-0.63 (QA, GPT-3: Self-Ask 0.538, Likelihood 0.590, Semantic entropy 0.625, INTENT-SIM 0.628). Asking the LLM directly ("Self-Ask") was 0.37-0.55 across tasks.
+## R12-2 Tree of Clarifications (Kim et al., EMNLP 2023, 2310.14696, read method and ablation)
+- Builds the possible readings of an ambiguous question from retrieved passages, prunes them by self-check, answers all readings. Ablation: removing retrieval drops Disambig-F1 31.1 to 25.6 (baseline 24.2). Retrieved passages are what reveal the readings.
+## R12-3 Our G items (dev sample read)
+- Expected clarifications ask for the fact that switches the rule: which substance class (narcotic / psychotropic / precursor), which transport and gas type, carpet handmade or machine and age, who the employee is (diplomat or not), import vs export vs transit. These are conditions written inside the пункты themselves.
+- So a G question usually retrieves several пункты that differ by one condition. Clarifying = naming that condition. Fits the ToC finding; test offline whether G items retrieve candidates with more distinct conditions or acts than clear items.
+
+## Context gap found (measured, local read-only queries)
+- Chunk path (embedded and keyword-indexed: embed_text = path + text; tsv = to_tsvector('russian', path || text)) starts with the act title. At least 115 of 301 act titles are in Uzbek script (e.g. "Божхона аудитини ўтказиш тартиби ..."), covering 8,241 chunks.
+- Annex chunks: 9,938. Their path is "Uzbek title > ПРИЛОЖЕНИЕ к Постановлению ... от 25 февраля 2021 года № 101 > 1-ГЛАВА ...". The annex's own name ("ПОЛОЖЕНИЕ о порядке проведения таможенного аудита") is a plain line in the source, not a heading, so it never enters the path. 5,144 annex chunks have no Положение/Порядок/Правила/Инструкция/Перечень/Регламент/Список word in the path.
+- 296 of 461 dev gold citations are inside annexes.
+- This is exactly the problem Anthropic's Contextual Retrieval fixes (prepend chunk context before embedding and BM25; failure rate at top 20: 5.7% to 3.7% with contextual embeddings, 2.9% adding contextual BM25, 1.9% adding reranking). Our free version: put the Russian act title and the annex name into the path. Keyword side is free (tsv recomputes); the vector side needs re-embedding of changed chunks (paid OpenAI or a local model).
+- Source: https://www.anthropic.com/news/contextual-retrieval (read). The pasted summary said "document summaries"; the post actually prepends chunk-specific context written from the whole document.
+
+# Round 16: PySphere books (RAG Qo'llanma, 15 ch. + RAG loyiha, 23 ch.), Claude Academy RAG lessons, OpenAI tool-orchestration cookbook
+
+Read: all 38 book chapters (about 630 KB text; long chapters read in full, project chapters 0-7, 9-10, 14-18 skimmed as setup code), Academy lessons that open without login (chunking, BM25, multi-index RRF, citations; contextual retrieval and reranking lessons need login), the cookbook in full.
+
+## R16-1 Validation of the sources
+- Every book chapter carries the banner "Natijalar hali qayta tekshirilmagan ... raqamlar qo'lda yozilgan bo'lishi mumkin". The book's numbers are illustrations, not measurements. Its corpus: one company site, about 377 chunks, Ollama qwen3, no legal structure.
+- Book's own decisions are taken on 4-30 questions (for example chunk 600 vs 800 from a 6-question run). Our noise floor (Round 14) says such gaps are noise. Do not copy that decision style.
+- Wrong claim: "Lost in the middle" given as 95% / 90% / 60% for first / last / middle. The paper (Liu et al., TACL 2024, 2307.03172) reports a U-shape; secondary sources quote about 75.8 vs 53.8 for GPT-3.5 at 20 documents. Shape right, numbers invented.
+- Checked against primary sources: RSE and CCH come from dsRAG (D-Star AI). Their KITE benchmark is 50 questions graded 0-10 by GPT-4o; AI Papers set: top-k 4.5, RSE 7.9, CCH+top-k 4.7, CCH+RSE 7.9. Small vendor benchmark, but RSE helped far more than CCH there. FinanceBench claims changed between README versions (83% vs 19%, later 96.6% vs 32%), not comparable.
+- Dartboard (Pickett et al., 2407.12101): maximizes query-relevant information of the k-set; diversity comes from the objective, no lambda knob. Book presents it as MMR with lambda; that is the simplified version.
+- bge-reranker-v2-m3: official card uses max_length=512 for pairs. Our 6000-char chunks would be cut. Needs sub-chunk scoring.
+- Academy and cookbook: nothing new for us. Academy = hybrid BM25 + vectors with RRF, structure-based chunking, citations API. Cookbook = model routes between web search and a Pinecone tool with parallel tool calls; paid API, one corpus for us, skip.
+
+## R16-2 What the books add that we did not have (mapped to our weaknesses)
+1. Diagnose by stage before touching anything (book ch.10, project ch.20, teacher plan). Recall@k / MRR / NDCG on gold ids at each stage; recall low => chunking/embedding/hybrid, recall fine but rank low => reranker, both fine => prompt. We score only end-to-end citation F1 with paid generation, so every idea needs a paid run and drowns in ±0.05 noise. Our traces already store candidates, rerank pool, top-8 and cited ids: per-stage gold recall is free.
+2. Relevant Segment Extraction (ch.7.13): score every chunk of a document in order, subtract a threshold, take the best contiguous run (up to 5). Direct fit for our 52 items that need 3+ пункты, mostly neighbours in one act. Free with stored vectors and cached query vectors.
+3. Diversity / dartboard (ch.7.11, ch.15): penalize near-duplicates already picked. Our top-8 can hold cid#k pieces and the same rule from old and new act versions. Count redundancy first, free.
+4. Hierarchical / act routing (ch.7.12) and MemoRAG clues (ch.14.10): pick documents first, then chunks; use a corpus catalogue to turn vague questions into corpus terms. For us the catalogue is free: Russian act title, number, date, annex names from md headers. Same gap as the R12 context finding.
+5. Self-query by regex (ch.7.8): pull act number, date, "действующий" into an SQL filter with a whitelist. Free; links to R10 temporal filter.
+6. Contextual chunk header warning (ch.4): keep headers short (40-60 chars); long headers shared by every chunk of an act pull their vectors together. Our path is long and Uzbek-first. Count path length, free; re-embedding needs a local embedder (R15).
+7. Our reranker is the book's discarded one (500-char preview, numbered ids, JSON array, fallback). They dropped it as untrained for relevance. Supports the local cross-encoder plan.
+8. Silent failure lesson (project ch.12): a swallowed exception made their reranker do nothing for weeks. Count how often our rerank parse falls back in saved traces.
+9. Verbatim quote check (ch.14.11): accept a claim only if its quoted sentence is a substring of the cited chunk. Deterministic, free at check time. Fits plan item 8.
+10. Already fine in our code: hnsw.ef_search = 100 (app/db.py:11) and ORDER BY raw `<=>` (app/retrieval.py:36), the two pgvector traps the book warns about.
+
+## R16-3 Not worth it for us now
+HyDE, HyPE, step-back, document augmentation, proposition chunking, contextual compression, RAPTOR, LightRAG, CRAG with web search, explainable retrieval: all need an LLM call per query or per chunk (paid, or local and slow), and the book itself shows no measured gain.
+
+## R16-4 Why we keep circling (answer to "no unit tests")
+- Checked: no test suite. Small assert self-checks exist in ingest/chunker.py, eval/score.py, eval/golden_tools.py, eval/tune_retrieval.py; app/ (graph, retrieval, prompts, rerank parsing) has none.
+- A free retrieval check already exists: eval/tune_retrieval.py measures gold recall @30 and @8 on dev from cached query vectors (eval/.query-vectors.json), plain SQL, no API. It stops before the LLM reranker and gives means only, no error bars.
+- Tests would catch silent bugs (like item 8) and stop regressions. They do not raise the score by themselves.
+- The bigger reason for circling: our only judge is the end-to-end paid run, whose noise (±0.05) is larger than any single change. Fix: a free, deterministic retrieval check (gold recall per stage on dev, cached query vectors) that any change must pass first. Treat it as the main "test" for quality. Then add a few small unit tests for parsers (chunker split, citation id parsing, rerank JSON fallback).
+
+## Round 16 sources
+- https://pysphere.uz/kitob/rag/index.html and https://pysphere.uz/kitob/rag-loyiha/index.html (all chapters)
+- https://academy.claude.com/courses/building-with-the-claude-api (and open lessons)
+- https://developers.openai.com/cookbook/examples/responses_api/responses_api_tool_orchestration
+- https://d-star-ai.github.io/dsRAG and https://pypi.org/project/dsrag/0.2.0 (RSE, CCH, KITE)
+- https://arxiv.org/abs/2407.12101 (Dartboard)
+- https://huggingface.co/BAAI/bge-reranker-v2-m3
+- https://aclanthology.org/2024.tacl-1.9.pdf (Lost in the Middle)
+
+# Round 18: Right act, wrong пункт (and the pool ceiling)
+
+Why: 142 of 461 dev gold citations (31%) fail with the right act in the top 8 but the wrong пункт; 86 (19%) miss the act. Measured offline on 175 dev items with gold, cached query vectors, local SQL, no API. Scratch scripts in the job tmp folder, not in the repo.
+
+## R18-1 Where gold is lost, per stage (measured)
+| Stage | Gold recall |
+|---|---|
+| Hybrid pool of 30 (today, 1:1) | 0.636 |
+| Top 8 before LLM reranker | 0.425 |
+| Top 8 after LLM reranker (baseline run) | 0.614 |
+| Cited in the answer | 0.547 |
+- The LLM reranker keeps about 97% of the gold that reaches the pool. The ceiling is the pool, not the reranker. (Pool measured on today's DB, after-rerank from the baseline run.)
+- Deeper pool, hybrid 1:3: @30 0.673, @50 0.711, @100 0.768, @150 0.803. Vector only: @150 0.785.
+
+## R18-2 The 142 right-act misses, by distance (baseline run)
+- 104 are in the same annex or part as a retrieved пункт: 28 one пункт away, 18 two away, 16 three to five away, 20 further, 22 without a number to compare.
+- 38 are in another annex or part of the same act.
+
+## R18-3 Neighbour expansion (RSE-style), simulated
+| Neighbours added to | Gold recall | Mean size |
+|---|---|---|
+| Reranked top 8 | 0.614 | 8 |
+| Reranked top 8, ±1 | 0.655 | 16 |
+| Reranked top 8, ±2 | 0.683 | 22 |
+| Pool 30, ±1 | 0.707 | 60 |
+| Plain pool 60 | 0.729 | 60 |
+- Neighbours help in the answer context (after reranking), not in the pool, where going deeper wins at the same size.
+
+## R18-4 Act first, then search inside the act (hierarchical), simulated
+Pool 30 plus a vector search restricted to the top acts (lex_id filter):
+| Acts taken from | Acts x пункты | Gold recall | Mean size |
+|---|---|---|---|
+| hybrid top 30 | 2 x 20 | 0.736 | 53.5 |
+| LLM-reranked top 8 | 1 x 10 | 0.696 | 33.7 |
+| LLM-reranked top 8 | 2 x 10 | 0.730 | 40.0 |
+| LLM-reranked top 8 | 2 x 20 | 0.792 | 54.8 |
+| plain hybrid | top 60 | 0.729 | 60 |
+- Best free idea found so far: after the reranker picks acts, search inside its top 2 acts and rerank again. +0.06 recall over a plain pool of the same size. It costs a second rerank call (paid with the LLM, free with a local cross-encoder).
+- Fits the literature: statute articles depend on their place in the law's structure (Louis et al., G-DSR, EACL 2023, abstract read; numbers not in the abstract). JuriFindIT (EACL 2026 Findings) and CLAW (2509.21208) also index statutes by structure; not read in full.
+
+## R18-5 Methods from sources
+- dsRAG (README read): KITE average score, 50 questions, Cohere embeddings and reranker, GPT-4o as answerer and grader: Top-k 4.72, RSE 6.73, CCH+Top-k 6.04, CCH+RSE 8.42. Vendor benchmark, small; direction matches R18-3.
+- Late chunking (Jina, 2409.04701, abstract and README read): embed the whole document, then pool per chunk, so a chunk keeps its context. Gains grow with document length. Needs a local long-context embedding model; it would mean re-embedding all 17,207 chunks.
+
+## Round 18 summary, ranked by measured effect
+1. Act-first, then in-act search, then a second rerank: pool recall 0.636 to about 0.79 at about 55 candidates.
+2. Deeper pool with a cross-encoder in front of the LLM reranker: 0.80 at 150.
+3. ±1/±2 neighbours of the reranked 8 into the answer context: 0.614 to 0.655/0.683, free.
+4. Russian act title and annex name in chunk text (R12): for the 38 other-annex misses and the 86 act misses; not simulated yet.
+5. Generator citation gap (0.614 to 0.547): R13.
+
+# Round 15: Local models on this Mac
+
+## R15-1 Hardware and environment (measured)
+- Apple M2, 8 GB memory, 8 cores. Disk: about 14 GB free (97% full); the user will free space.
+- .venv (Python 3.13.9) has no torch, transformers, sentence-transformers, FlagEmbedding or onnxruntime. Ollama binary exists, server not running (not started).
+- Corpus: 17,207 chunks, mean 838 chars, median 367, 1,776 over 2,000 chars. Local re-embedding of the whole corpus is a realistic size.
+
+## R15-2 bge-reranker-v2-m3 (model card read)
+- 0.6B parameters, F32 safetensors (about 2.3 GB on disk), base bge-m3, multilingual, Apache-2.0. FlagReranker(use_fp16=True) or sentence-transformers CrossEncoder.
+- Correction to R16: 512 is the card's example max_length, not a hard limit. The bge-m3 base takes 8,192 tokens; RusBEIR ran it at 2,048. Longer input costs speed.
+
+## R15-3 RusBEIR (2504.12879, read models and results)
+- 17 Russian retrieval sets, NDCG@10 average: BM25 52.16, BGE-M3 dense 61.13, mE5-large 60.12; BM25+BGE reranker 59.87, mE5-large+BGE 65.71, BGE-M3+BGE 65.85. The reranker adds +4.7 over BGE-M3 alone.
+- BM25 wins on long full-text documents (wikifacts-articles: 13 points over BGE-M3, 27 over mE5-large) and on two domain-specific sets. Our keyword side is not BM25 (no IDF), so this is not yet a test of it.
+- The only Russian benchmark found that uses this reranker. Jina's v3 table (vendor numbers): bge-reranker-v2-m3 BEIR 56.51 / MIRACL 69.32, Qwen3-Reranker-0.6B 56.28 / 57.70, jina-reranker-v2 57.06 / 63.65.
+
+## R15-4 Speed: not measured on this Mac
+- No published Apple Silicon numbers found. One CPU report (hardware not stated): about 20.9 s warm for 30 candidates at max_length 256. Treat it as a warning only.
+- Next step needs approval: install torch and sentence-transformers (or FlagEmbedding), download the model (about 2.3 GB), time 30 and 150 candidates at max_length 512 and 1,024 on MPS in fp16. Then measure free stage recall: hybrid 150, cross-encoder to 30, compared with today's pool 30.
+
+## Round 15 and 18 sources
+- https://aclanthology.org/2023.eacl-main.203
+- https://arxiv.org/abs/2509.21208
+- https://preview.aclanthology.org/ingest-eacl/2026.findings-eacl.221.pdf
+- https://github.com/D-Star-AI/dsRAG
+- https://arxiv.org/abs/2409.04701
+- https://huggingface.co/BAAI/bge-reranker-v2-m3
+- https://arxiv.org/abs/2504.12879
+- https://jina.ai/news/jina-reranker-v3-0-6b-listwise-reranker-for-sota-multilingual-retrieval/
+- https://myforgelabs.github.io/myforge-vault-1111/wiki/reranker-cost-optimization-not-size.en/
+
+# Round 17: F (not in documents) and G (needs clarification), measured
+
+Why: 36 of 42 dev F/G items get the wrong status in the baseline (F: 18 of 24 answered; G: 18 of 18 answered). Fixing all of them with no new mistakes is worth +36/217 = +0.166 F1, the ceiling for this part.
+
+## R17-1 Free signals, AUC on dev (scratch script, no API)
+Sources: cached chat calls in eval/.llm-cache.sqlite (rewrite, rerank pool and picks, generator output) for 24 F, 12 G, 105 answerable items; keyword SQL for all 217. Vector similarity and score gap could not be measured: F/G questions have no cached vectors (embedding the 42 questions is paid, or local after R15).
+AUC is shown as "higher on F/G"; below 0.5 means lower on F/G.
+| Signal | AUC F vs answerable | AUC G vs answerable | Mean F / G / answerable |
+|---|---|---|---|
+| reranker picks (count) | 0.305 | 0.491 | 2.54 / 4.08 / 4.11 |
+| generator sentences | 0.228 | 0.527 | 1.04 / 2.67 / 2.35 |
+| generator distinct citations | 0.260 | 0.460 | 1.12 / 2.08 / 2.22 |
+| generator found=true | 0.317 | 0.505 | 0.62 / 1.00 / 0.99 |
+| distinct acts in pool 30 | 0.674 | 0.502 | 13.6 / 11.8 / 11.8 |
+| distinct acts in keyword top 30 | 0.576 | 0.477 | |
+| question words | 0.450 | 0.102 | 21.0 / 13.6 / 21.7 |
+| rewrite asks to clarify | 0.5 | 0.5 | 0 / 0 / 0 |
+- F: the system already "feels" the gap (fewer picks, shorter answers; inverted AUC about 0.70-0.77), but the generator still answers 62% of F items.
+- G: nothing in retrieval or generation separates G (all about 0.5). The rewrite step never asked to clarify in the cached baseline calls (0 of 12 G). Only question length separates G (inverted AUC 0.898).
+
+## R17-2 Hard gate rules, simulated on the baseline run (thresholds fit on dev, so optimistic)
+Paired difference with SE clustered by group.
+| Rule | Items | F1 | Diff | Fired on |
+|---|---|---|---|---|
+| refuse if reranker picks <= 1 | 141 | 0.456 to 0.406 | -0.050 ±0.038 | 13 F, 3 G, 19 answerable |
+| refuse if picks <= 2 and answer has 1 sentence | 141 | 0.456 to 0.373 | -0.083 ±0.040 | 14 F, 3 G, 25 answerable |
+| refuse if answer has 1 sentence | 141 | 0.456 to 0.331 | -0.124 ±0.047 | 18 F, 5 G, 38 answerable |
+| clarify if question <= 12 words | 217 | 0.462 to 0.495 | +0.032 ±0.015 | 9 G, 3 answerable |
+| clarify if question <= 14 words | 217 | 0.462 to 0.495 | +0.033 ±0.021 | 14 G, 3 F, 14 answerable |
+- F: an AUC about 0.7 signal used as a hard gate loses F1: every wrong refusal costs an answerable item its whole score. A gate needs a much stronger, combined signal (Google's Sufficient Context, R9-1).
+- G: the length rule looks positive but must not ship. It is fit on dev with 18 G items, and it is most likely an artifact of how the golden G items were written (Claude wrote them short). Val has only 3 G items and test 7, so it cannot be confirmed. Short real questions that are clear (6 A, 4 D, 3 E, 1 B at <= 14 words) would be wrongly refused.
+
+## R17-3 Sources this round
+- The Magnitude Mirage (Holdcroft, Abdallah, Jatowt, EMNLP 2026, 2609.15578, abstract read): 11 retrievers, 28 datasets. Raw score magnitude is a weak abstention signal; score gap (s1 - sk) and score magnitude-variance raise abstention AUROC by up to 0.16 where magnitude fails. Matches our earlier finding: best similarity has AUC about 0.5 for F.
+- Energy-based pre-generation abstention, medical RAG (NeurIPS 2025 workshop, abstract read): query-side model, AUROC 0.946-0.977 vs 0.895-0.937 softmax. Needs a trained model and labelled data we do not have.
+- Evidence-calibrated RAG on SQuAD 2.0 (2025, abstract read): its calibration signal had AUROC 0.5475, weak.
+- RAC, Retrieval-Augmented Clarification (2601.11722, abstract read): clarifying questions grounded in retrieved passages, fine-tuned LLM plus preference optimisation; does not say when to clarify; no numbers on the abstract page.
+
+## Round 17 summary
+1. F: build a combined score, not a hard rule: reranker picks, answer length, pool act spread, plus the two signals not yet measured: local cross-encoder top score and score gap (Magnitude Mirage). Fit a small logistic model on dev and pick the threshold by paired F1. Free once the R15 cross-encoder is installed.
+2. G: no working method in literature or data (R9, R12, R17). Question length is a dataset hint, not a method. Testing it honestly needs ambiguous questions written by a person, not by Claude.
+3. Priority: retrieval fixes (R18) first. They help every answerable item and their gains can be measured for free. F/G comes after.
+
+## Round 17 sources
+- https://arxiv.org/abs/2609.15578
+- https://neurips.cc/virtual/2025/loc/san-diego/124914
+- https://garuda.kemdiktisaintek.go.id/documents/detail/6386035
+- https://arxiv.org/abs/2601.11722
+- https://tianpan.co/blog/2026-04-10-rag-context-sufficiency-problem
+
+## R15-5 Speed measured on this Mac (15 Nov, after approval)
+- Installed with uv into .venv: torch 2.15.0, sentence-transformers 6.3.0 (transformers 5.23.0); MPS available. Not added to requirements.txt. .venv grew 397 MB to 1.3 GB; the model download took about 4 GB of disk (20 GB free to 16 GB).
+- bge-reranker-v2-m3, fp16 on MPS, batch 16, real hybrid candidates of 3 dev questions (path + text, mean 1,213 chars), after warm-up:
+| max_length | 30 candidates | 150 candidates |
+|---|---|---|
+| 512 | 2.9 s | 10.6 s |
+| 1024 | 5.0 s | 14.5 s |
+- An offline dev run (175 items, 150 candidates, 512) takes about 31 minutes, free. For live use, 150 candidates at 10.6 s is slow; a pool of 50-60 or the act-first search (R18-4, about 55 candidates) is the practical size.
+
+# Round 13: Multi-пункт answers and generator citations (measured)
+
+Baseline run, 173 answered dev items with gold. Scratch scripts, no API.
+
+## R13-1 By number of gold пункты
+| Gold | Items | Cited per item | Top 8 recall | Cited recall | Precision | F1 | Gold in top 8 that gets cited |
+|---|---|---|---|---|---|---|---|
+| 1 | 60 | 1.6 | 0.767 | 0.717 | 0.603 | 0.635 | 93% |
+| 2 | 48 | 2.1 | 0.677 | 0.635 | 0.681 | 0.628 | 94% |
+| 3-4 | 42 | 2.8 | 0.446 | 0.363 | 0.530 | 0.408 | 81% |
+| 5+ | 23 | 3.7 (gold 6.8) | 0.382 | 0.302 | 0.589 | 0.388 | 81% |
+- Multi-пункт loss is mostly retrieval: top 8 holds under half of the gold for items needing 3+. The generator cites 81-94% of the gold it is shown.
+- Recall per stage for 3-4 gold: pool 30 0.520, pool 60 0.593, pool 30 + in-act search (R18-4) 0.694; top 8 0.446, top 8 with ±1 neighbours 0.524. For 5+: 0.500, 0.590, 0.662; 0.402, 0.503. The in-act search helps multi-пункт items most.
+
+## R13-2 Wrong citations (precision side)
+- 204 cited пункты are not gold: 114 from another act (56%), 31 same act but another annex or part, 15 one пункт away, 19 two to five away, 25 further.
+- The generator's own selection is worth a lot: citing the reranked top k blindly gives F1 0.393 (k=1), 0.429 (k=2), 0.241 (k=8); the generator gets 0.545 on the same items.
+- Uncited gold inside the top 8 (29 cases) is spread over all ranks, no position effect.
+
+## R13-3 Source
+- ALCE (Gao et al., EMNLP 2023, 2305.14627, abstract only): benchmark for answers with citations, scored by citation recall and precision. Numbers seen only in third-party summaries, not taken.
+
+## Round 13 summary
+1. Fix retrieval for multi-пункт items first (in-act search, neighbours); the generator is not the main loss.
+2. Precision: over half of wrong citations come from another act. An act-consistency step or better act choice targets these.
+
+# Round 19: Audit of earlier conclusions and local reranker test (15 Nov, all offline, no API)
+
+## R19-1 Corrections to earlier rounds
+- R18-1 "the LLM reranker keeps about 97% of pool gold" is wrong: it compared the offline pool (raw question) with the baseline run (rewritten question). In 107 saved reranker calls for dev items with gold (eval/.llm-cache.sqlite), the reranker keeps 153 of 175 gold пункты in its pool: 87.4%. Of the 22 lost, 15 sat below hybrid rank 8 and were not picked, 7 were pushed out of the hybrid top 8.
+- The reranker returns about 4.0 IDs per call (32% of them gold); the other slots of the top 8 are filled in hybrid order (app/graph.py rerank). So hybrid order matters after reranking too.
+- The log's "a better reranker recovers little" and R13's "the generator is not the main loss" understate two levers. F1 ceilings on the baseline run: actual 0.462; wrong citations removed at the same recall 0.519; generator citing exactly the gold in its top 8 0.567; plus all 42 F/G right 0.733.
+- The free check (eval/tune_retrieval.py) searches with the raw question; production searches with the rewritten question. Stage numbers from the two are not directly comparable.
+- Duplicate text across acts does not explain other-act citations: 0 of 382 gold пункты have an exact copy in another act (223 of 16,197 chunks over 80 chars do).
+- Equivalents review of non-gold citations: 159 no, 41 extra-valid, 3 same, 1 partial (94 items).
+
+## R19-2 Local cross-encoder on all 175 dev items (bge-reranker-v2-m3, max_length 512, about 55 minutes)
+Candidates: hybrid 1:3 top 150 plus vector top 20 inside the first 3 acts of the hybrid top 30. Baseline LLM-reranked top 8 recall: 0.614.
+| Ordering | @8 | @12 | @30 | @8 vs LLM top 8 (paired, clustered) |
+|---|---|---|---|---|
+| hybrid 1:3, no rerank | 0.537 | 0.585 | 0.673 | -0.076 ±0.028 |
+| CE over hybrid 30 | 0.598 | 0.641 | 0.673 | -0.016 ±0.026 |
+| CE over hybrid 150 | 0.602 | 0.645 | 0.752 | -0.012 ±0.029 |
+| CE over hybrid 150 + in-act | 0.611 | 0.668 | 0.775 | -0.003 ±0.029 |
+| RRF(hybrid, CE) over 150 | 0.615 | 0.655 | 0.754 | +0.002 ±0.025 |
+| Learned fusion, 5-fold by group | 0.621 | 0.689 | 0.796 | +0.007 ±0.026 |
+- The cross-encoder alone does not beat the LLM reranker at top 8; it matches it. Its value is as a pre-filter: gold in a pool of 30 rises from 0.673 to 0.752-0.796.
+- Learned fusion = logistic regression over free signals per candidate (CE rank and score, hybrid rank, vector rank, in a top act, act share, neighbour CE score), trained on 4/5 of the groups and tested on the rest. Largest weights: CE rank, in-act membership, act share.
+- LLM top 8 plus the 4 best new candidates by learned fusion (12 пункты): recall 0.710, +0.097 ±0.020. Warning from exp/neighbours: more context raised recall but not F1, the generator cited the noise.
+- Citation filter fails: CE score separates cited gold from cited non-gold only weakly (AUC 0.683; medians 0.139 and 0.026). Dropping cited пункты under 0.02 lowers answered-item F1 0.545 to 0.515. No free precision fix found.
+
+## R19-3 Long пункты are found less often (175 items, 461 gold)
+| Gold length | Gold | Vector @30 | Hybrid @30 | Hybrid @150 | LLM top 8 | Cited | CE top 8 when scored |
+|---|---|---|---|---|---|---|---|
+| under 300 | 94 | 0.64 | 0.64 | 0.83 | 0.60 | 0.53 | 0.60 |
+| 300-1000 | 177 | 0.66 | 0.66 | 0.78 | 0.59 | 0.49 | 0.69 |
+| 1000-3000 | 135 | 0.44 | 0.48 | 0.71 | 0.38 | 0.32 | 0.67 |
+| over 3000 | 55 | 0.38 | 0.40 | 0.65 | 0.40 | 0.31 | 0.54 |
+- 190 of 461 gold пункты (41%) are over 1,000 chars and are found in the vector top 30 about 0.4 of the time, against about 0.65 for shorter ones.
+- Candidate fix: split long пункты into search pieces (the chunker's existing #n pieces, MAX_CHARS 6000 to about 1000) with the citation unchanged. Not proven: long пункты may be harder for other reasons.
+
+## R19-4 Why earlier experiments did not raise F1 (from eval/golden/LOG.md)
+- Seven paid experiments targeted G (18 items) and F (24 items); the largest loss (gold never reaching the answer step) got two neighbour experiments.
+- The free win (kw:vec 1:3: top 8 before rerank 0.425 to 0.548) was never applied in app/retrieval.py.
+- Prompt rules made the yes/no decisions and swung between over- and under-firing.
+- Pass bars used 30-item samples ("others lose at most 1"), inside the noise; the answer check passed on 54 items and failed on 112.
+
+## R19-5 Running: three-way local embedding test (bge-m3, free)
+A: today's chunks. B: path gets the Russian title (added to 9,614 chunks) and the annex name (8,199 of 9,938 annex chunks). C: as B with long пункты split at 1,000 chars (29,899 pieces). Chunk IDs of A and B match exactly. Results to follow.
+
+## R19-6 Code changes made on 15 Nov (uncommitted) and first proof
+- Staged search in the app: app/config.py (weights 1:3, depth 200, wide pool 150, in-act search 3 acts x 20, local reranker settings), app/retrieval.py (search, rank, documents), app/rag/rerank_local.py (bge-reranker-v2-m3, loaded on first use), one-line changes in app/db.py and app/graph.py. Duplicates are removed before the cut.
+- Not changed: the LLM reranker prompt ("at most 8"). Empty slots are now filled in cross-encoder order. "Exactly 8" is left for the paid run.
+- Measuring tools: eval/stats.py (clustered and paired SE), eval/stages.py (stage recall of a saved run), `python -m eval.tune_retrieval app FINAL.jsonl` (the app's real search code on cached vectors).
+- Tests: tests/ with pytest, 24 offline tests (`.venv/bin/python -m pytest`); requirements.txt gained torch and sentence-transformers, requirements-dev.txt has pytest.
+- App search code with the cross-encoder off, 175 dev items, against the old 1:1 pool: gold @30 0.636 to 0.673 (+0.037 ±0.017, CI 0.004 to 0.071); gold @8 0.425 to 0.537 (+0.113 ±0.024, CI 0.066 to 0.160).
+- Pending when written: the three-way embedding test (results land in the job tmp folder: emb/result.txt) and the same app check with the cross-encoder on (app_check.txt). Expected from R19-2: pool @30 about 0.775.
+- Next: read those two results; decide chunk text and long-пункт split; then one paid dev run for the combined change (cost estimate and approval first).
+
+## R20 Mentor ideas and the plan (15 Nov)
+Results that came in after R19-6:
+- R19-5 embedding test, vector search only, 175 dev items, gold @30: OpenAI 3-large 0.655; bge-m3 on today's chunks 0.695 (+0.040 ±0.033); bge-m3 with Russian title and annex name 0.734 (+0.079 ±0.031); with long пункты split 0.725. Title and annex name: +0.039 ±0.019 (CI +0.002 to +0.076). Split: -0.009 ±0.013, no gain. Caveat: the OpenAI vectors were made before the title change, so "bge-m3 beats OpenAI" is not proven; fair test pending (OpenAI re-embed of the new paths, $1.30, approved).
+- App check, cross-encoder on, 175 dev items: gold @30 0.636 to 0.772 (+0.136 ±0.027); gold @8 0.425 to 0.611 (+0.186 ±0.035).
+- Applied: ingest/chunker.py adds Russian title and annex name (output identical to test variant B); database has the new paths; embedding_bge filled from the saved B vectors; settings switch the embedding model (EMBED_PROVIDER, EMBED_MODEL, EMBED_DIMENSIONS, EMBED_COLUMN). Old paths saved in the job tmp folder (paths-before.tsv).
+
+The mentor suggested a larger top K, LangChain/LangGraph templates, better query rewriting, checking the Postgres structure and other chunking. Assessment:
+1. Larger top K: partly right. The answer step sees 8 пункты; gold @8 0.611 vs @30 0.772, so gold sits just below the cut. Risk: in the baseline, 36 gold пункты were already in the top 8 and not cited, so a bigger K raises recall but can lower precision. Free test: gold @8, 10, 12, 15 from the saved app runs; only a paid run shows the F1 effect.
+2. "Right act, wrong chunk": the in-act search (top 3 acts) is the fix, in the code and measured (pool @30 0.775). A bigger K helps on top of it.
+3. Templates: semantic cache, tool routing and sub-agents do not fit. Corrective RAG / Self-RAG graders = our answer checks v1 to v4, which all failed: skip. Prompt optimizers (Promptim, LangMem) need many paid runs and would overfit 175 items: skip for now. Dynamic few-shot examples for the citing step: one try at the paid stage, examples from dev, checked on val.
+4. Query rewriting: two clarification versions and the multi-part split gave no gain. HyDE needs an LLM call (paid). Low priority.
+5. Postgres structure: HNSW is approximate and can silently miss rows; free test = HNSW vs exact search on dev (about 10 min). Keyword side uses ts_rank_cd without IDF, one reason keywords alone score 0.199.
+6. Chunking: we split by пункт (the law's structure and the citation unit), not semantic chunking. Recursive character splitting would break citation IDs; long-пункт split gave nothing; titles helped. Mostly done.
+Other free ideas: bge-m3 sparse vectors as the keyword side (rarity built in, same model); learned fusion (measured 0.796 @30 vs 0.775, needs a small weights file).
+
+Order: free checks first, paid run last.
+1. HNSW vs exact search (about 10 min).
+2. Gold @8 to @15 from the saved runs (seconds).
+3. Fair bge-m3 vs OpenAI on the new paths (running checks plus the $1.30 re-embed).
+4. bge-m3 sparse as the keyword side (about 1 h of work plus a free check).
+5. One paid dev run with the best setup and the best K (cost estimate first).
+
+## R21 Results of 15 Nov: bge-m3 vs OpenAI, and the paid K=12 dev run
+
+Gold recall of the full app pipeline on dev (175 items with gold, 107 groups, offline, paired SE by group):
+
+| K | bge-m3 | OpenAI, old paths | OpenAI, new paths | bge-m3 minus new | new minus old |
+|---|---|---|---|---|---|
+| 8 | 0.641 | 0.635 | 0.631 | +0.009 ±0.021 | -0.003 ±0.009 |
+| 12 | 0.706 | 0.693 | 0.688 | +0.018 ±0.019 | -0.006 ±0.008 |
+| 15 | 0.728 | 0.724 | 0.717 | +0.010 ±0.020 | -0.006 ±0.010 |
+| 30 | 0.797 | 0.787 | 0.781 | +0.016 ±0.023 | -0.005 ±0.012 |
+
+- The embedding model makes no difference once keywords, in-act search and the cross-encoder are added. The $1.30 re-embed on the new paths changed nothing, so the morning gain (0.611 to 0.635 @8) came from the path text on the keyword and reranker side.
+
+Paid dev run: TOP_K=12, EMBED_COLUMN=embedding_large_v2, local cross-encoder on, gpt-4.1-mini. 217 items, measured cost $1.152 (2,647,751 input + 58,084 output tokens). Output `eval/score-dev-k12.jsonl`. Paired with `eval/score-dev-baseline.jsonl` (same items, same gold, 122 groups):
+
+| metric | K=12 run | baseline | difference (95% CI) |
+|---|---|---|---|
+| citation F1 | 0.519 | 0.462 | +0.056 ±0.026 (0.005 to 0.108) |
+| recall | 0.555 | 0.469 | +0.087 ±0.027 (0.034 to 0.139) |
+| precision | 0.535 | 0.510 | +0.025 ±0.027 (-0.028 to 0.078) |
+| status right | 0.843 | 0.825 | +0.018 ±0.016 |
+
+- First end-to-end gain beyond noise. It combines everything since the baseline (new chunk paths, staged search, local cross-encoder, K 8 to 12), so K's own share is not separated.
+- By type, F1 rises most for F (0.250 to 0.417), E (0.426 to 0.557) and C (0.395 to 0.487); D drops (0.629 to 0.574, n=23, within noise). G stays 0.
+- Next: confirm on val before making K=12 the default; the reranker now runs on Modal (`RERANK_BACKEND=modal`, scores equal to local within 0.001).
+
+Val confirmation (69 items, 65 groups; reranker on Modal). New setup (TOP_K=12, cross-encoder) vs old style (TOP_K=8, cross-encoder off), same chunks and vectors. Cost $0.352 + $0.269. Outputs `eval/score-val-k12.jsonl`, `eval/score-val-k8-norerank.jsonl`.
+
+| metric | new | old style | difference (95% CI) |
+|---|---|---|---|
+| citation F1 | 0.516 | 0.460 | +0.056 ±0.040 (-0.022 to 0.134) |
+| recall | 0.545 | 0.473 | +0.072 ±0.042 |
+| precision | 0.563 | 0.513 | +0.051 ±0.046 |
+| status right | 0.812 | 0.826 | -0.014 ±0.025 |
+| gold reaching answer | 0.712 | 0.612 | +0.099 ±0.044 (0.013 to 0.185) |
+
+- Same gain as dev (+0.056), but 69 items are too few for it to clear noise alone. Retrieval gain is significant on val too.
+- Type D falls on both splits (dev 0.629 to 0.574, val 0.848 to 0.717, n=7): small samples, but the same direction twice; worth a look.
+
+## R22 Number questions (type D): long пункты read in windows (15 Nov)
+
+Why D fell: of 11 D losses across dev and val, 6 were extra citations next to the right one, 2 were numbers buried in long table parts (about 6,000 characters each, while the cross-encoder reads about 512 tokens and the LLM reranker the first 500 characters), 3 were near-duplicate or competing пункты. 1,776 of 17,207 chunks are longer than 2,000 characters.
+
+Change: the cross-encoder scores long пункты in overlapping windows of RERANK_WINDOW_CHARS (1500, half-window step) and keeps the best window's score. Free dev check, full app pipeline, reranker on Modal, paired by group:
+
+| set | K | off | windows | difference (95% CI) |
+|---|---|---|---|---|
+| all (175) | 8 | 0.631 | 0.657 | +0.026 ±0.011 (0.005 to 0.047) |
+| all | 12 | 0.688 | 0.717 | +0.029 ±0.011 (0.008 to 0.051) |
+| all | 30 | 0.781 | 0.795 | +0.014 ±0.007 (0.001 to 0.027) |
+| D (23) | 8 | 0.674 | 0.761 | +0.087 ±0.044 |
+| D | 12 | 0.710 | 0.775 | +0.065 ±0.042 |
+
+- Beyond noise on all items at every K; D gains most, as expected. Made the default (RERANK_WINDOW_CHARS=1500, TOP_K=12). Its F1 effect is not yet measured: it goes into the next paid run.
+- Next: show the LLM reranker the best window instead of the first 500 characters; a citing rule (cite only the пункт holding the number, nothing when not found). Both need a paid check.

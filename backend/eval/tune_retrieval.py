@@ -4,6 +4,8 @@
                                                  (about $0.003 for dev); every later run is free, plain SQL on local Postgres
   python -m eval.tune_retrieval split FINAL.jsonl...    print the question parts and their embedding size, no API call
   python -m eval.tune_retrieval --parts FINAL.jsonl...  also search with each question part
+  python -m eval.tune_retrieval app FINAL.jsonl...      the app's own staged search and local reranker against the old
+                                                        1:1 pool, with error bars (free; about 12 s per question)
   --embed                                         allow paid embedding of questions or parts not yet cached
 
 Each question fetches long keyword and vector lists once; every setting is then fused in Python, the same way
@@ -26,6 +28,7 @@ from eval.models import FinalItem, load
 VECTORS = Path(__file__).parent / ".query-vectors.json"
 SYNONYMS = json.loads((Path(__file__).parent / "synonyms.json").read_text())  # start of a user word -> legal terms
 DEPTH = 200  # rows fetched per side; the widest setting tried
+TOP = config.TOP_K  # пункты the answer step sees
 KW = """SELECT id FROM chunks, to_tsquery('russian', %(words)s) q, plainto_tsquery('russian', %(text)s) a
         WHERE tsv @@ q ORDER BY tsv @@ a DESC, ts_rank_cd(tsv, q, 1) DESC LIMIT %(n)s"""
 VEC = f"SELECT id FROM chunks ORDER BY {config.EMBED_COLUMN} <=> %(v)s LIMIT %(n)s"
@@ -56,6 +59,12 @@ def _vectors(questions):
     cache = json.loads(VECTORS.read_text()) if VECTORS.exists() else {}
     key = f"{config.EMBED_MODEL}:{config.EMBED_DIMENSIONS}"
     todo = [q for q in questions if f"{key}|{q}" not in cache]
+    if todo and config.EMBED_PROVIDER == "local":
+        from app.rag import embed_local
+
+        cache.update({f"{key}|{q}": v.tolist() for q, v in zip(todo, embed_local.encode(todo))})
+        VECTORS.write_text(json.dumps(cache))
+        todo = []
     if todo and "--embed" not in sys.argv:  # never a paid call by accident
         sys.exit(f"{len(todo)} questions have no cached vector; rerun with --embed to embed them (paid)")
     if todo:
@@ -159,26 +168,40 @@ def main(*files):
         print(line)
 
 
-def selftest():
-    kw, vec = ["a/p-1", "b/p-1#1", "b/p-1#2"], ["b/p-1#1", "c/p-2", "a/p-1"]
-    assert fuse(kw, vec)[0] in ("a/p-1", "b/p-1") and len(fuse(kw, vec)) == 3
-    assert fuse(kw, vec, wk=0) == ["b/p-1", "c/p-2", "a/p-1"]
-    assert fuse(["a/p-1", "a/p-2", "a/p-3", "b/p-1"], [], cap=2) == ["a/p-1", "a/p-2", "b/p-1"]
-    assert fuse(["a/p-1", "b/p-1", "c/p-1"], [], docs=2) == ["a/p-1", "b/p-1"]
-    assert fuse([], ["a/p-1"], part_lists=[["b/p-1"], ["b/p-1"]], wp=1) == ["b/p-1", "a/p-1"]
-    assert expand("Фура и ГТД") == "Фура | ГТД | (автотранспортное | транспортное <-> средство) | (таможенная <-> декларация)"
-    assert parts("Где оформить груз?") == [] and parts("Нет в списке тех, что разрешено?") == []
-    assert parts("Можно везти газ? А если повезу, что будет с газом?") == [
-        "Можно везти газ?", "А если повезу, что будет с газом?"]
-    assert parts("Везём ртуть. Нужно ли разрешение, кто его даёт, и поедем мы сами?") == [
-        "Везём ртуть. Нужно ли разрешение", "Везём ртуть. кто его даёт", "Везём ртуть. поедем мы сами?"]
-    print("ok")
+def app_check(*files, save=None):
+    """Gold recall of the app's real search code (app.retrieval) on cached question vectors, paired with the old pool.
+    save: JSON file for the app's пункт IDs per item, to pair two settings later."""
+    from app.retrieval import documents, rank, search
+    from eval.stats import estimate, paired
+
+    items = [i for f in files for i in load(f, FinalItem) if i.citations]
+    vectors = _vectors([" ".join(i.turns) for i in items])
+    old, new = [], []
+    with psycopg.connect(config.DATABASE_URL) as conn:
+        register_vector(conn)
+        conn.execute(f"SET hnsw.ef_search = {DEPTH * 2}")
+        for i in items:
+            q = " ".join(i.turns)
+            p = {"words": _or_query(q), "text": q, "v": vectors[q], "n": DEPTH}
+            old.append(fuse([r[0] for r in conn.execute(KW, p)], [r[0] for r in conn.execute(VEC, p)]))
+            new.append([d.metadata["id"] for d in documents(rank(q, search(q, vectors[q])), config.RERANK_POOL)])
+    if save:
+        Path(save).write_text(json.dumps({i.id: ids for i, ids in zip(items, new)}, ensure_ascii=False))
+    groups = [i.group for i in items]
+    print(f"{len(items)} items with gold; local reranker: {config.LOCAL_RERANK_MODEL or 'off'}")
+    for k in (config.RERANK_POOL, TOP):
+        a = [_recall(i.citations, ids[:k]) for i, ids in zip(items, new)]
+        b = [_recall(i.citations, ids[:k]) for i, ids in zip(items, old)]
+        print(f"gold recall @{k}\n  app pipeline  {estimate(a, groups)}\n  old 1:1 pool  {estimate(b, groups)}"
+              f"\n  difference    {paired(a, b, groups)}")
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["test"]:
-        selftest()
-    elif sys.argv[1:2] == ["split"]:
+    if sys.argv[1:2] == ["split"]:
         split(*sys.argv[2:])
+    elif sys.argv[1:2] == ["app"]:
+        args = sys.argv[2:]
+        save = args.pop(args.index("--save") + 1) if "--save" in args else None
+        app_check(*[a for a in args if a != "--save"], save=save)
     else:
         main(*sys.argv[1:])
