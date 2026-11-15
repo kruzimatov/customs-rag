@@ -24,3 +24,9 @@ CREATE TABLE IF NOT EXISTS chunks (
 CREATE INDEX IF NOT EXISTS chunks_lex_id_idx    ON chunks (lex_id);
 CREATE INDEX IF NOT EXISTS chunks_tsv_idx       ON chunks USING gin (tsv);
 CREATE INDEX IF NOT EXISTS chunks_embedding_idx ON chunks USING hnsw (embedding vector_cosine_ops);
+
+-- added later: one column per embedding model, chosen by EMBED_COLUMN
+ALTER TABLE chunks ADD COLUMN IF NOT EXISTS embedding_large vector(1536);  -- text-embedding-3-large at 1536 dims
+ALTER TABLE chunks ADD COLUMN IF NOT EXISTS embedding_bge vector(1024);    -- BAAI/bge-m3, local
+CREATE INDEX IF NOT EXISTS chunks_embedding_large_idx ON chunks USING hnsw (embedding_large vector_cosine_ops);
+CREATE INDEX IF NOT EXISTS chunks_embedding_bge_idx ON chunks USING hnsw (embedding_bge vector_cosine_ops);

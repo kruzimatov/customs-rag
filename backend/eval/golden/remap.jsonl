@@ -1,0 +1,19 @@
+{"item": "s1-b08", "old": "lex-4649357/pril-1", "new": ["lex-4649357/pril-1/r-1399", "lex-4649357/pril-1"], "reason": "row 1399 favipiravir 2933 99 800 0; old ID kept for the title (exemption until 1 Jan 2022, fees excluded)"}
+{"item": "s1-b09", "old": "lex-4649357/pril-1", "new": ["lex-4649357/pril-1"], "reason": "answer uses only the title outside the table (deadline 1 Jan 2022, fees excluded); no rows"}
+{"item": "s1-b10", "old": "lex-4649357/pril-1", "new": ["lex-4649357/pril-1/r-1414", "lex-4649357/pril-1"], "reason": "row 1414 Автоклав 8419 20 000 0; old ID kept for the note that final HS codes are set at clearance"}
+{"item": "s1-b12", "old": "lex-4649357/pril-1", "new": ["lex-4649357/pril-1"], "reason": "answer uses only the title outside the table (deadline, pharmacies only for in-pharmacy production, fees excluded); no rows"}
+{"item": "s1-b13", "old": "lex-4649357/pril-1", "new": ["lex-4649357/pril-1/r-1407", "lex-4649357/pril-1"], "reason": "row 1407 Чашки для сэндвич-панелей 7610 90 900 0; old ID kept for the title (exemption until 1 Jan 2022)"}
+{"item": "s1-b14", "old": "lex-7387486/part-2/p-2", "new": ["lex-7387486/part-2/p-2"], "reason": "audit once a year text is in the amending paragraph outside the table; table rows are the application form, not used"}
+{"item": "s1-b19", "old": "lex-7387486/part-2/p-2", "new": ["lex-7387486/part-2/p-2"], "reason": "30-day deferral without security is in the amending paragraph outside the table; table rows not used"}
+{"item": "s2-b08", "old": "lex-2336047/pril-2", "new": ["lex-2336047/pril-2/r-12"], "reason": "row 12 group 22 drinks, marking methods"}
+{"item": "s2-b08", "old": "lex-2166788/pril-1", "new": ["lex-2166788/pril-1/r-12"], "reason": "row 12 group 22 alcoholic and non-alcoholic drinks in the mandatory-marking list"}
+{"item": "s2-b14", "old": "lex-2166788/pril-1", "new": ["lex-2166788/pril-1/r-43"], "reason": "row 43 9503 00-9507 toys in the mandatory-marking list"}
+{"item": "s2-b15", "old": "lex-5936141/pril-6", "new": ["lex-5936141/pril-6/r-40"], "reason": "row 40 importer reports customs office code, declaration date/number, HS codes, transport package code, origin country"}
+{"item": "s2-d10", "old": "lex-3802366/pril-1", "new": ["lex-3802366/pril-1/r-1480"], "reason": "row 9617 thermoses, 10% but not less than 0.3 USD/kg"}
+{"item": "s2-d19", "old": "lex-7432084/pril-1", "new": ["lex-7432084/pril-1/r-33", "lex-7432084/pril-1/r-34", "lex-7432084/pril-1/r-35"], "reason": "rows 4101 (30%, min 300 USD/t), 4102 (30%), 4103 (30%)"}
+{"item": "s2-d25", "old": "lex-3802366/pril-1", "new": ["lex-3802366/pril-1/r-1223", "lex-3802366/pril-1/r-1231", "lex-3802366/pril-1/r-1232"], "reason": "rows 851771/851779 parts 5%, 8524 display modules 5%, 8524110023/8524910023 LCD modules for 8525-8528 15%"}
+{"item": "s3-b21", "old": "lex-5511900/pril-2", "new": ["lex-5511900/pril-2/r-21"], "reason": "row 21 licence for export and import of specific goods, Cabinet of Ministers"}
+{"item": "s3-b22", "old": "lex-3500042/pril-1", "new": ["lex-3500042/pril-1/r-33"], "reason": "row 33 ГХФУ-22 хлордифторметан 2903 71 000 0 in the permit list; note: header footnote * (list A groups I-II only used/recycled substances) is not in the answer"}
+{"item": "s3-b22", "old": "lex-5871129/pril-51", "new": ["lex-5871129/pril-51/r-21", "lex-5871129/pril-51/r-22", "lex-5871129/pril-51/r-29", "lex-5871129/pril-51/r-36"], "reason": "rows: fee 1 BRV, review 7 working days, import within distributed quota, term until 31 December"}
+{"item": "s3-e14", "old": "lex-4680955/pril-1", "new": ["lex-4680955/pril-1/r-649", "lex-4680955/pril-1/r-650"], "reason": "rows 16 and 16a state fee for clearing exhibition cargo of foreign legal entities"}
+{"item": "s3-f06", "old": "lex-4784923/pril-10", "new": ["lex-4784923/pril-10/r-12"], "reason": "row 13 security: 3 BRV per m3 of building, min 6000 BRV, correction within a month of BRV increase"}

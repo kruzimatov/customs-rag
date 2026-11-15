@@ -1,25 +1,28 @@
-"""Hybrid search: Postgres full-text (russian) + pgvector, merged with Reciprocal Rank Fusion.
+"""Staged search: wide hybrid search, a second search inside the best acts, then a local cross-encoder sorts it all.
 
+Hybrid = Postgres full-text (russian) + pgvector, merged with weighted Reciprocal Rank Fusion.
 Keyword hits that contain every word rank above hits that contain some; rank is length-normalised (ts_rank_cd flag 1),
 so long table pieces no longer bury short exact пункты.
 
-Run: python -m app.retrieval "вопрос"   (one paid embedding call)
+Run: python -m app.retrieval "вопрос"   (one paid embedding call unless EMBED_PROVIDER=local)
 """
 import re
 import sys
+from functools import lru_cache
 
 import numpy as np
-from psycopg import sql
 from langchain_core.callbacks import CallbackManagerForRetrieverRun
 from langchain_core.documents import Document
 from langchain_core.retrievers import BaseRetriever
 from langchain_openai import OpenAIEmbeddings
+from psycopg import sql
+from pydantic import BaseModel
 
 from app import config
 from app.db import pool
+from app.rag import embed_local, rerank_local
 
-CANDIDATES = 50
-RRF_K = 60
+_COL = sql.Identifier(config.EMBED_COLUMN)
 
 SEARCH = sql.SQL("""
 WITH kw AS (
@@ -35,16 +38,43 @@ vec AS (
           FROM chunks
           ORDER BY {col} <=> %(v)s LIMIT %(n)s) s
 )
-SELECT c.id, c.lex_id, c.path, c.text,
-       coalesce(1.0 / (%(rrf)s + kw.r), 0) + coalesce(1.0 / (%(rrf)s + vec.r), 0) AS score,
-       1 - vec.dist AS similarity
+SELECT c.id, c.lex_id, c.path, c.text, 1 - vec.dist AS similarity
 FROM kw FULL JOIN vec USING (id)
 JOIN chunks c USING (id)
-ORDER BY score DESC
-LIMIT %(n)s
-""").format(col=sql.Identifier(config.EMBED_COLUMN))
+ORDER BY coalesce(%(wk)s / (%(rrf)s + kw.r), 0) + coalesce(%(wv)s / (%(rrf)s + vec.r), 0) DESC
+""").format(col=_COL)
 
-_embeddings = OpenAIEmbeddings(model=config.EMBED_MODEL, dimensions=config.EMBED_DIMENSIONS)
+INSIDE = sql.SQL("""
+SELECT id, lex_id, path, text, 1 - ({col} <=> %(v)s) AS similarity
+FROM chunks WHERE lex_id = %(lex)s
+ORDER BY {col} <=> %(v)s LIMIT %(n)s
+""").format(col=_COL)
+
+
+@lru_cache(maxsize=1)
+def _openai() -> OpenAIEmbeddings:
+    return OpenAIEmbeddings(model=config.EMBED_MODEL, dimensions=config.EMBED_DIMENSIONS)
+
+
+def query_vector(question: str) -> np.ndarray:
+    """The question's vector from the model that filled EMBED_COLUMN."""
+    if config.EMBED_PROVIDER == "local":
+        return embed_local.encode([question])[0]
+    return np.array(_openai().embed_query(question))
+
+
+class Hit(BaseModel):
+    """One chunk row found by search. Pieces of a long пункт (id#1, id#2) share one citation."""
+
+    id: str
+    lex_id: str
+    path: str
+    text: str
+    similarity: float | None = None  # None for keyword-only hits
+
+    @property
+    def citation(self) -> str:
+        return self.id.split("#")[0]
 
 
 def _or_query(question):
@@ -52,36 +82,72 @@ def _or_query(question):
     return " | ".join(w for w in re.findall(r"\w+", question) if len(w) > 1) or "''"
 
 
+def _first_citations(hits: list[Hit], n: int) -> list[Hit]:
+    """Rows of the first n distinct пункты, order kept."""
+    keep = set(list(dict.fromkeys(h.citation for h in hits))[:n])
+    return [h for h in hits if h.citation in keep]
+
+
+def _hits(rows) -> list[Hit]:
+    return [Hit(id=i, lex_id=lex, path=path, text=text, similarity=sim) for i, lex, path, text, sim in rows]
+
+
+def search(question: str, vector: np.ndarray) -> list[Hit]:
+    """Chunk rows, best first: the wide hybrid list, then the closest rows inside its best acts.
+
+    The right act is often found while the right пункт is not, so each of the best acts is searched again alone.
+    """
+    params = {"words": _or_query(question), "text": question, "v": vector, "n": config.SEARCH_DEPTH,
+              "rrf": config.RRF_K, "wk": config.KEYWORD_WEIGHT, "wv": config.VECTOR_WEIGHT}
+    with pool.connection() as conn:
+        hits = _first_citations(_hits(conn.execute(SEARCH, params)), config.WIDE_POOL)
+        acts = list(dict.fromkeys(h.lex_id for h in _first_citations(hits, config.RERANK_POOL)))[: config.INSIDE_ACTS]
+        seen = {h.id for h in hits}
+        for lex_id in acts:
+            rows = conn.execute(INSIDE, {"lex": lex_id, "v": vector, "n": config.INSIDE_ACT_LIMIT})
+            hits += [h for h in _hits(rows) if h.id not in seen]
+    return hits
+
+
+def rank(question: str, hits: list[Hit]) -> list[Hit]:
+    """Hits sorted by the local cross-encoder; search order when it is switched off."""
+    if not config.LOCAL_RERANK_MODEL or not hits:
+        return hits
+    pieces = [(n, f"{h.path}\n{w}") for n, h in enumerate(hits) for w in windows(h.text, config.RERANK_WINDOW_CHARS)]
+    best = [float("-inf")] * len(hits)
+    for (n, _), score in zip(pieces, rerank_local.scores(question, [text for _, text in pieces])):
+        best[n] = max(best[n], score)
+    return [h for _, h in sorted(zip(best, hits), key=lambda pair: -pair[0])]
+
+
+def windows(text: str, size: int) -> list[str]:
+    """Overlapping slices (half-size step) so the cross-encoder, which reads about 512 tokens, sees all of a long text."""
+    if size <= 0 or len(text) <= size:
+        return [text]
+    step = size // 2
+    return [text[i : i + size] for i in range(0, len(text) - step, step)]
+
+
+def documents(hits: list[Hit], k: int) -> list[Document]:
+    """The first k пункты as documents; a пункт in several pieces is shown by its best piece."""
+    best = max((h.similarity or 0 for h in hits), default=0)  # over all hits: keyword-only hits carry no similarity
+    docs: dict[str, Document] = {}
+    for h in hits:
+        meta = {"id": h.citation, "lex_id": h.lex_id, "path": h.path, "similarity": h.similarity, "best_similarity": best}
+        docs.setdefault(h.citation, Document(page_content=h.text, metadata=meta))
+    return list(docs.values())[:k]
+
+
 class HybridRetriever(BaseRetriever):
-    k: int = 8
+    k: int = config.RERANK_POOL
 
     def _get_relevant_documents(self, query: str, *, run_manager: CallbackManagerForRetrieverRun) -> list[Document]:
-        params = {
-            "words": _or_query(query),
-            "text": query,
-            "v": np.array(_embeddings.embed_query(query)),
-            "n": CANDIDATES,
-            "rrf": RRF_K,
-        }
-        with pool.connection() as conn:
-            rows = conn.execute(SEARCH, params).fetchall()
-        best = max((r[5] or 0 for r in rows), default=0)  # over all candidates: keyword-only hits carry no similarity
-        docs, seen = [], set()
-        for cid, lex_id, path, text, score, similarity in rows:
-            citation = cid.split("#")[0]  # pieces of one long пункт share one citation
-            if citation in seen:
-                continue
-            seen.add(citation)
-            meta = {"id": citation, "lex_id": lex_id, "path": path, "score": float(score), "similarity": similarity,
-                    "best_similarity": best}
-            docs.append(Document(page_content=text, metadata=meta))
-            if len(docs) == self.k:
-                break
-        return docs
+        hits = search(query, query_vector(query))
+        return documents(rank(query, hits), self.k)
 
 
 if __name__ == "__main__":
     for d in HybridRetriever().invoke(sys.argv[1]):
         sim = d.metadata["similarity"]
-        print(f"{d.metadata['score']:.4f}  sim={sim if sim is None else round(sim, 3)}  {d.metadata['id']}")
+        print(f"sim={sim if sim is None else round(sim, 3)}  {d.metadata['id']}")
         print("   ", d.metadata["path"][-100:])

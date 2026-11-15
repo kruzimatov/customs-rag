@@ -2,6 +2,7 @@
 
 Run: python -m ingest.load md_files [--lex 4587239 ...] [--yes]
 Safe to rerun: unchanged chunks keep their embedding and are never paid for twice.
+With EMBED_PROVIDER=local the vectors come from the local model: free, no confirmation.
 """
 import argparse
 from pathlib import Path
@@ -14,6 +15,7 @@ from langchain_openai import OpenAIEmbeddings
 from pgvector.psycopg import register_vector
 
 from app import config
+from app.rag import embed_local
 from ingest.chunker import chunk_file, embed_text
 
 BATCH = 100
@@ -27,15 +29,14 @@ ON CONFLICT (lex_id) DO UPDATE SET
     source_url = EXCLUDED.source_url, file = EXCLUDED.file
 """
 
-UPSERT_CHUNK = """
+UPSERT_CHUNK = sql.SQL("""
 INSERT INTO chunks (id, lex_id, path, text, inferred)
 VALUES (%(id)s, %(lex_id)s, %(path)s, %(text)s, %(inferred)s)
 ON CONFLICT (id) DO UPDATE SET
     lex_id = EXCLUDED.lex_id, path = EXCLUDED.path, text = EXCLUDED.text, inferred = EXCLUDED.inferred,
-    embedding = CASE WHEN chunks.path = EXCLUDED.path AND chunks.text = EXCLUDED.text
-                     THEN chunks.embedding END
-"""
-# ponytail: only `embedding` is reset when a chunk's text changes; re-embed any other EMBED_COLUMN after a corpus change
+    {col} = CASE WHEN chunks.path = EXCLUDED.path AND chunks.text = EXCLUDED.text THEN chunks.{col} END
+""").format(col=sql.Identifier(config.EMBED_COLUMN))
+# ponytail: only EMBED_COLUMN is reset when a chunk changes; other vector columns keep vectors of the old text
 
 
 def sync(conn, files):
@@ -62,14 +63,22 @@ def embed_missing(conn, lex_ids, yes):
         (lex_ids,),
     ).fetchall()
     texts = [embed_text({"path": path, "text": text}) for _, path, text in rows]
+    if config.EMBED_PROVIDER == "local":
+        print(f"{len(rows)} chunks to embed locally ({config.EMBED_MODEL} into {config.EMBED_COLUMN})")
+        _save(conn, col, rows, texts, embed_local.encode)
+        return
     enc = tiktoken.encoding_for_model(config.EMBED_MODEL)
     print(f"{len(rows)} chunks to embed, {sum(len(enc.encode(t)) for t in texts)} tokens "
           f"({config.EMBED_MODEL} into {config.EMBED_COLUMN})")
     if not rows or (not yes and input("Embed now? This is a paid API call. [y/N] ").strip().lower() != "y"):
         return
     model = OpenAIEmbeddings(model=config.EMBED_MODEL, dimensions=config.EMBED_DIMENSIONS)
+    _save(conn, col, rows, texts, model.embed_documents)
+
+
+def _save(conn, col, rows, texts, embed):
     for i in range(0, len(rows), BATCH):
-        vectors = model.embed_documents(texts[i : i + BATCH])
+        vectors = embed(texts[i : i + BATCH])
         with conn.cursor() as cur:
             cur.executemany(
                 sql.SQL("UPDATE chunks SET {} = %s WHERE id = %s").format(col),

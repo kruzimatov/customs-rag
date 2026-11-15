@@ -8,7 +8,8 @@ from app import config
 
 def _configure(conn):
     register_vector(conn)
-    conn.execute(f"SET hnsw.ef_search = {int(config.HNSW_EF_SEARCH)}")  # default 40 caps vector hits below CANDIDATES
+    # pgvector returns at most ef_search rows per vector query, so it must cover the search depth
+    conn.execute(f"SET hnsw.ef_search = {max(int(config.HNSW_EF_SEARCH), 2 * config.SEARCH_DEPTH)}")
     conn.commit()
 
 
