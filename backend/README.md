@@ -34,6 +34,10 @@ docker compose up -d
 
 Open http://localhost:8501. Each question costs about 1 cent (gpt-4.1-mini).
 
+The first question downloads the cross-encoder `BAAI/bge-reranker-v2-m3` (about 2 GB) and runs it on this machine
+(`RERANK_BACKEND=local`). To run it on a GPU instead, set `RERANK_BACKEND=modal` after a one-time
+`modal setup` and `modal deploy modal_reranker.py` (uses your Modal credit, not OpenAI).
+
 ## REST API
 
 ```bash
@@ -72,7 +76,11 @@ md_files/*.md -> ingest/chunker.py   one chunk per пункт, citation ID like 
 
 question -> app/graph.py (LangGraph)
             rewrite (typos, abbreviations, follow-ups, clarification)
-            -> app/retrieval.py: keyword + vector search, merged with RRF, top 8 пункты
+            -> app/retrieval.py: keyword + vector search merged with RRF (250 пункты),
+               plus a vector search inside the 5 best acts
+            -> cross-encoder (app/rag/rerank.py) scores each пункт by its best 1,500-char window,
+               blended with the search rank
+            -> LLM reranker picks the 12 пункты the answer sees, from the top 30
             -> not found if evidence is weak
             -> answer in Russian, each sentence cites пункт IDs
             -> verify IDs, retry once
@@ -87,11 +95,29 @@ Only new or changed chunks are embedded; chunks removed from a file are deleted.
 ## Checks
 
 ```bash
+.venv/bin/python -m pytest -q                  # free: offline unit tests, no API or database calls
 .venv/bin/python -m ingest.chunker md_files    # free: chunk stats + self-check
 .venv/bin/python -m app.retrieval "вопрос"     # one embedding call: top search results
 ```
 
+## Evaluation
+
+Golden questions live in `eval/golden/` (dev, val and a frozen test split). The score is citation F1 against gold.
+
+```bash
+# free: gold recall of the real search and reranking code (cached question vectors)
+.venv/bin/python -m eval.tune_retrieval app eval/golden/dev.jsonl
+# paid: full pipeline on golden items, prints the measured cost; LLM answers are cached
+.venv/bin/python -m eval.score run OUT.jsonl eval/golden/dev.jsonl --limit 100
+# paid, answer step only: reuse the пункты of an earlier run, to compare prompt changes cheaply
+.venv/bin/python -m eval.score run OUT.jsonl eval/golden/dev.jsonl --fixed eval/score-dev-k12.jsonl
+# free: F1, status accuracy and retrieval recall per question type
+.venv/bin/python -m eval.score report OUT.jsonl
+```
+
+Answer-step strategies are switches in `app/config.py`, all off by default (`ANSWER_CHECK`, `CITE_QUOTES`,
+`CITE_RULE`, `RERANK_MODE`, `ANSWER_NEIGHBOURS`). Results of every experiment: `RAG_RESEARCH.md`.
+
 ## Not done yet
 
-Golden dataset and F1 evaluation, `as_of_date`, amendment / repeal flags, cross-references, reranker.
-See `PLAN.md`.
+`as_of_date`, amendment / repeal flags. See `PLAN.md` and the experiment ledger in `RAG_RESEARCH.md`.
