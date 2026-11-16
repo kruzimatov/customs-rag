@@ -1092,3 +1092,153 @@ Change: the cross-encoder scores long пункты in overlapping windows of RER
 
 - Beyond noise on all items at every K; D gains most, as expected. Made the default (RERANK_WINDOW_CHARS=1500, TOP_K=12). Its F1 effect is not yet measured: it goes into the next paid run.
 - Next: show the LLM reranker the best window instead of the first 500 characters; a citing rule (cite only the пункт holding the number, nothing when not found). Both need a paid check.
+
+## R23 Free full-pipeline audit (15-16 Nov, dev, no paid calls)
+
+Stage recall of the paid K=12 run (eval/stages.py): candidate pool (30) 0.783, shown (12) 0.735, cited 0.631, F1 0.519. F1 lost to a wrong status: 0.157 (dev; mostly G answered instead of asking, and F answered instead of not found); lost with the right status: 0.325.
+
+Per gold пункт (461 on dev, raw question, windows on, Modal reranker):
+
+| where | share |
+|---|---|
+| in the top 30 | 0.705 |
+| never in the search pool, but its act is in the top 30 | 0.128 |
+| never in the search pool, act missed too | 0.091 |
+| in the pool, reranked below 30 (mostly ranks 30 to 60) | 0.076 |
+| missing from the database | 0 |
+
+- Postgres: HNSW returns exactly what exact search returns (0 of 461 gold differ in the top 200); the ef_search setting already covers the depth. No dead rows, every vector filled. Unused: the `embedding` column and its 322 MB index (0 scans). Bug: a question with no word of 2+ letters sends `''` to to_tsquery, a syntax error (seen in the server log).
+- Sides alone: vector side finds 0.618 of gold in its top 50 and 0.772 in 200; keyword side 0.21 and 0.436. The keyword side is the weak half.
+- Long пункты: with windows, пункты over 2,000 characters reach the top 30 about as often as short ones (0.66 vs 0.71).
+- Deeper in-act search (5 acts x 50 rows instead of 3 x 20): gold @30 +0.019 ±0.008 (beyond noise), @12 +0.001 (none). More gold enters the pool, the cross-encoder does not lift it into the top 12.
+
+Offline F1 checks on the saved dev and val answers (no LLM):
+- Capping citations at 1 to 4 lowers F1 at every cap (cap 4: -0.006 dev); the citation count is not the problem.
+- A cross-encoder citation filter (drop weak cited пункты, add strong uncited ones), tuned on dev: best +0.001 dev, -0.002 val. Wrong citations look as relevant to the question as right ones (median score 0.38 vs 0.65, wide overlap).
+- Cross-encoder top score as the not-found gate: AUC 0.70 dev, 0.70 val (vector gate 0.70, 0.65); every threshold lowers dev F1. F items are near misses by design; a score cannot separate them.
+- Keyword search inside the 3 best acts (20 or 50 extra rows each, on top of the vector rows): gold @12 -0.005 / -0.008, @30 +0.003 / +0.007, all within noise. Not kept. With deeper in-act vector search (+0.019 @30, 0 @12) this shows the in-act misses are a ranking problem: the extra gold enters the pool but the cross-encoder does not rate it as relevant to the question.
+- Of the 136 dev gold пункты that miss the top 30, 22 are within 2 пункты of a top-12 hit in the same section (15 at distance 1). Neighbours added to the answer context would reach them (R18-3), but that needs a paid run to measure.
+
+# Round 24: Research on the ranking bottleneck, before new experiments (16 Nov)
+
+Why this round: R23 showed the misses are a ranking problem (gold enters the pool, is not rated relevant), citing loses 10 points, and wrong status costs 0.157 F1. Sources read on exactly these.
+
+## R24-1 Set selection instead of ranking (SetR, Lee et al., ACL 2025, 2507.06838, read method, results, ablations)
+- Rerankers score each passage alone, so a supporting passage that does not look like the question loses. SetR asks the LLM to (1) list the information the question needs, (2) find passages for each need, (3) return a set with no size limit.
+- Zero-shot GPT-4o with this prompt: HotpotQA F1 40.49 vs RankGPT 34.45 and bge-reranker-large 33.24; 2Wiki 31.09 vs 28.06; MuSiQue 16.91 vs 13.25. It selects 2.5 to 3.4 passages against 5. Listing the needs matters: plain "think step by step" was worse than no reasoning (45.26 vs 46.20 on MultiHopRAG), needs-first was best (47.14).
+- Our case: our LLM reranker returns about 4 IDs ranked one by one from 500-character snippets. A needs-first set prompt is the closest published fix for "supporting пункт not rated relevant". Prompt change, so a paid check. https://arxiv.org/abs/2507.06838
+
+## R24-2 Does statute structure help? (NeurIPS 2026, Sri Lankan conveyancing, abstract read)
+- 4,557 sections, 6,346 typed edges (definitions, exceptions, cross-references), 50 exam questions. Metric: every needed section found in the top 20. Hybrid BM25 + dense 0.344, structure-aware graph retriever 0.312; interval includes zero. No system completes a question needing 4+ sections. Only 2 missed sections were reachable by an edge from a retrieved seed.
+- Our case: do not build a cross-reference graph; the missing пункты are usually not linked by an explicit reference. Matches our 5+ gold items (recall 0.38). https://neurips.cc/virtual/2026/162712
+
+## R24-3 Neighbours and segment assembly (RSE write-ups, MacRAG 2505.06569 abstract, SAGE 2503.01713 abstract)
+- Relevant chunks cluster inside a document; merging neighbours of strong hits is the standard fix. MacRAG scores a document by the max of its chunk reranker scores. SAGE cuts the list where the reranker score drops sharply instead of a fixed k.
+- No source reports recall or precision for neighbour assembly. Our own numbers: 22 of 136 missed gold sit within 2 пункты of a top-12 hit; R18-3 simulated 0.614 to 0.655 with ±1. An earlier paid neighbour test raised recall, not F1 (the generator cited the noise), so neighbours must come with a stricter citing rule.
+
+## R24-4 Citations (2410.11217, CiteEval ACL 2025 2506.01829, both from search summaries)
+- For a model that cites well, adding or filtering citations after generation is worse than citing during generation, on both citation recall and precision. NLI-style checks of a cited passage against the sentence miss valid support.
+- Our case: agrees with two failed post-hoc filters (R19-2, R23). The precision fix belongs in the answer prompt (generation time), not in a filter.
+
+## R24-5 Abstention (Sufficient Context, Joren et al., ICLR 2025, read earlier in R9; Google blog re-read)
+- Retrieval makes a model less willing to abstain. Their fix: a separate "is this context sufficient" rating by an LLM (93% agreement with humans) combined with the model's own confidence; 2 to 10% more correct answers among those given.
+- Our case: scores cannot separate F (R17, R23). Only an LLM sufficiency check can, which is a paid call per question. Three earlier prompt attempts swung between over- and under-firing. Keep last.
+
+## R24-6 Real BM25 in Postgres (pg_textsearch 1.0, Tiger Data, March 2026, docs summary)
+- True BM25 index for Postgres 17 and 18, one text column per index with a text config (stemming by language; Russian not confirmed in what was read). Needs `shared_preload_libraries` and a server restart.
+- Our case: keyword side finds 0.44 of gold in its top 200 against 0.77 for vectors. Test IDF first in Python on the stored lexemes (free, no server change); install the extension only if that wins.
+
+## R24-7 Context-aware reranking
+- No controlled study found of adding title or neighbour text to a cross-encoder's input. EBCAR (2510.13329) reranks on embeddings with document and position signals. So this is ours to measure: the candidate dump (CE score, hybrid rank, act, position for every dev candidate) lets score fusion be tested offline. R19-2 measured learned fusion at @12 0.668 to 0.689 on the old pipeline.
+
+## Weaknesses and bugs still open (from code and saved runs)
+1. `.env` has EMBED_COLUMN=embedding_large (old-path vectors); evaluated runs used embedding_large_v2. No measured score difference, but the app and the evals should use the same column.
+2. The clarify route and the similarity gate never fired in 286 dev and val runs: every not_found came from the generator. Type G scores 0, type F 0.42.
+3. The LLM reranker reads the first 500 characters of each candidate, not the window the cross-encoder found best.
+4. The generator sees one piece of a split пункт; a table in 25 pieces shows 1 of 25.
+5. `verify` checks that cited IDs exist, not that they support the sentence.
+6. Offline checks search with the raw question, the app with the rewritten one; stage numbers differ slightly (pool 0.795 vs 0.783).
+7. Questions needing 4+ пункты: no fix known in the literature either.
+8. Act status and dates are not shown to the generator (as-of-date errors, R10).
+9. Unused columns `embedding`, `embedding_large` and their indexes (about 450 MB).
+
+## Plan, free first
+1. Free: learned score fusion on the candidate dump (CE score, hybrid rank, act share, neighbour score), 5-fold by group; ship only if gold @12 beats noise.
+2. Free: Python BM25 over the stored lexemes against ts_rank_cd for the keyword list.
+3. Free: fix weakness 1 and 6 (config and eval alignment), no score change expected.
+4. Paid, one run, only after 1 and 2 are settled: needs-first set selection prompt for the LLM reranker reading the best window, ±1 neighbours in the answer context, and the stricter citing rule. Screen on about 100 dev items first.
+
+## R25 Fixes and free experiments after Round 24 (16 Nov, dev, no paid calls)
+
+Baseline for all rows: full app pipeline with windows, gold @8 0.657, @12 0.717, @30 0.795 (175 items, paired by group).
+
+| Change | @8 | @12 | @30 |
+|---|---|---|---|
+| Cross-encoder rank blended with search rank (RERANK_SEARCH_WEIGHT=0.3) | 0.691 (+0.034 ±0.012) | 0.735 (+0.018 ±0.009) | 0.795 (-0.001 ±0.005) |
+| BM25 keyword list, kw:vec 1:3 | 0.655 (-0.002 ±0.010) | 0.724 (+0.007 ±0.011) | 0.803 (+0.007 ±0.011) |
+| BM25 keyword list, kw:vec 2:3 | 0.663 (+0.006 ±0.015) | 0.714 (-0.003 ±0.016) | 0.815 (+0.019 ±0.016) |
+| BM25 2:3 plus rank blending | 0.667 (+0.010 ±0.017) | 0.752 (+0.035 ±0.017) | 0.819 (+0.023 ±0.016) |
+
+- Rank blending: final order by ln(1 + cross-encoder rank) + 0.3 * ln(1 + search rank). Found on the candidate dump (learned fusion, 5-fold by group: @8 +0.051 ±0.014, @12 +0.029 ±0.013; the one-weight rule keeps most of it and is flat between 0.15 and 0.5). Kept as the default.
+- BM25 (idf and length normalisation from the stored lexemes, tested in Python and then as SQL over derived tables): the keyword list alone improves a lot (gold in its top 50: 0.256 to 0.572; top 200: 0.471 to 0.695) and the fused pool before the reranker gains +0.041 ±0.015 at 150. After the cross-encoder nothing beats noise, and on top of rank blending it adds @12 +0.017 ±0.015, @8 -0.023 ±0.018. Queries took 0.8 to 8 s. Not kept; code and tables removed. Worth a retry if the reranker stage changes.
+- LLM reranker snippet: the cross-encoder's best window (up to 1,500 characters) now reaches the LLM reranker instead of the first 500 characters of the пункт. 56% of candidates are longer than 500 characters. Prompt grows from about 4,700 to 8,800 tokens per question (about +$0.0016). F1 effect not measured yet (paid).
+- `.env` EMBED_COLUMN now embedding_large_v2, the column every evaluated run used.
+
+## R26 Ranking re-tune, miss analysis and answer-step switches (16 Nov, dev)
+
+Ranking, free, full app pipeline on 175 dev items, paired against rank blending 0.3 (gold recall):
+- Neighbour bonus (span 2, weight 1): @8 +0.012 ±0.007, @12 -0.002 ±0.007. Noise, stays off.
+- Window 1000 chars: @12 -0.001 ±0.002. No change, stays 1500.
+- Wide pool 150 to 250: @12 +0.013 ±0.009, @30 +0.030 ±0.010.
+- In-act search 3x20 to 5x50: @12 +0.014 ±0.008, @30 +0.021 ±0.008 (clean rerun identical).
+- Both together: @8 +0.011 ±0.012, @12 +0.025 ±0.011, @30 +0.041 ±0.012. Beyond noise at @12. Speed test pending before it becomes default.
+
+Miss analysis (free), 173 gold пункты missing from the top 12: act not in top 12 33.5%, neighbour within 2 of a hit 23%,
+same section further away 17%, same act other section 19%, referenced by number in a hit 3.5% (1-hop 7, 2-hop 2 more),
+opening пункт 1.7%, definition 1.7%. None of the 59 other-act misses is named by "статья N" in a hit; 6 are loosely named
+by act title. Reference graph, glossary and chapeau pulling reach at most about 15 of 173: not built.
+
+Citing ceiling (saved paid dev K=12 run, 175 items with gold): actual F1 0.586 ±0.029, perfect citing from the same 12
+0.784 ±0.026, lost in citing 0.198 ±0.025. Retrieval and citing lose about the same.
+
+Answer-step switches, paid ($1.80), 100 dev items, fixed context (eval.score run --fixed: each question gets the 12 пункты
+of eval/score-dev-k12.jsonl; 20 questions per arm were not in that run and used real search). Baseline F1 0.511 ±0.042.
+- ANSWER_CHECK (sufficient / ambiguous_query / not_in_context): +0.034 ±0.034. G 0.00 to 0.40 (4 of 10 ask back).
+  Costs: 3 F items ask back instead of not found, 2 answerable items ask back.
+- CITE_RULE=strict: +0.010 ±0.017. Noise.
+- CITE_QUOTES (quote-before-cite, verify checks quotes): -0.043 ±0.025. 19 answerable items became not_found after
+  failed quote checks (24 verify retries). The verify rejection, not necessarily the idea, caused the loss.
+- ANSWER_NEIGHBOURS=1 as context only: -0.036 ±0.022. Model cited context-only пункты, 14 answers lost the same way.
+
+## Experiment ledger, 15-16 Nov (what was tried, what worked, what did not)
+
+| Experiment | Cost | Result | Kept? |
+|---|---|---|---|
+| bge-m3 vs OpenAI vectors on the full pipeline | free + $1.30 re-embed | tie at every K | no switch needed |
+| Re-embed OpenAI on new chunk paths | $1.30 | no change vs old-path vectors | column kept, no effect |
+| Staged search + cross-encoder + K=12 (paid dev) | $1.15 | F1 0.462 to 0.519, +0.056 ±0.026 | yes (commit 0814000) |
+| Same on val | $0.62 | F1 +0.056 ±0.040, retrieval +0.099 beyond noise | yes |
+| Cross-encoder windows of 1500 chars for long пункты | free | gold @12 +0.029 ±0.011, type D +0.065 | yes (default) |
+| Reranker on Modal GPU | Modal credit ($0.53) | scores equal to local within 0.001 | yes (RERANK_BACKEND=modal) |
+| Citation caps 1 to 4 | free, offline | F1 lower at every cap | no |
+| Cross-encoder citation filter | free, offline | +0.001 dev, -0.002 val | no |
+| Cross-encoder score as not-found gate | free, offline | F1 lower at every threshold | no |
+| Deeper in-act vector search (5x50) | free | @30 +0.019, @12 0 | no |
+| Keyword search inside best acts (20, 50 rows) | free | @12 -0.005 / -0.008, within noise | no, code removed |
+| Empty tsquery fix | free | removes a Postgres error on word-less questions | yes, uncommitted |
+| Learned score fusion on the candidate dump (5-fold) | free | gold @8 +0.051 ±0.014, @12 +0.029 ±0.013 | led to the next row |
+| Cross-encoder rank blended with search rank (0.3) | free | gold @8 +0.034 ±0.012, @12 +0.018 ±0.009 | yes (default) |
+| BM25 keyword ranking (Python, then SQL tables) | free | keyword list far better, top 12 after reranker within noise | no, code and tables removed |
+| LLM reranker reads the best window, 1,500 chars | free to build | not measured, needs a paid run | built, uncommitted |
+| .env vector column aligned with evaluated runs | free | config bug fixed | yes |
+| Neighbour bonus in reranker order (span 2, weight 1) | free | @12 -0.002 ±0.007 | no |
+| Rerank window 1000 chars | free | @12 -0.001 ±0.002 | no |
+| Wide pool 250 + in-act 5x50 | free | gold @12 +0.025 ±0.011, @30 +0.041 ±0.012 | pending speed test |
+| Reference / definition / chapeau miss analysis | free | at most ~15 of 173 misses reachable | not built |
+| Fixed-context eval mode (score.py --fixed) | free to build | prompt arms pay only for the answer step | yes, uncommitted |
+| Sufficiency check (ANSWER_CHECK) | paid, fixed context | F1 +0.034 ±0.034, G 0 to 0.40 | candidate, off |
+| Strict citing rule | paid, fixed context | F1 +0.010 ±0.017 | no |
+| Quote-before-cite | paid, fixed context | F1 -0.043 ±0.025, 19 answers lost in verify | no, verify too strict |
+| Neighbours as context only | paid, fixed context | F1 -0.036 ±0.022, 14 answers lost in verify | no |
+| Gentler quote check (ellipsis, 80% words, exact numbers, bracketed IDs) | free, cache replay | quote arm -0.052 to +0.009 ±0.013 vs baseline (87 items) | fix kept, quotes stay off |
+| Pool 250 + in-act 5x50 as default | free | +0.025 ±0.011 gold @12; search + rerank 2.9s to 5.8s median | yes (default) |

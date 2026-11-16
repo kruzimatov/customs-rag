@@ -52,7 +52,7 @@ def expand(question):
     """The OR keyword query plus the legal terms for the user's own words (фура -> транспортное средство)."""
     words = {w.lower() for w in re.findall(r"\w+", question)}
     extra = dict.fromkeys(t for start, t in SYNONYMS.items() if any(w.startswith(start) for w in words))
-    return " | ".join([_or_query(question), *(f"({t})" for t in extra)])
+    return " | ".join(p for p in [_or_query(question), *(f"({t})" for t in extra)] if p)
 
 
 def _vectors(questions):

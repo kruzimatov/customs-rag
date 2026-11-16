@@ -11,6 +11,9 @@ os.environ.setdefault("DATABASE_URL", "postgresql://localhost/not-used-in-tests"
 
 
 class _NoDatabase:
+    def __class_getitem__(cls, item):  # libraries write ConnectionPool[...] in type hints
+        return cls
+
     def __init__(self, *args, **kwargs):
         pass
 

@@ -30,3 +30,5 @@ ALTER TABLE chunks ADD COLUMN IF NOT EXISTS embedding_large vector(1536);  -- te
 ALTER TABLE chunks ADD COLUMN IF NOT EXISTS embedding_bge vector(1024);    -- BAAI/bge-m3, local
 CREATE INDEX IF NOT EXISTS chunks_embedding_large_idx ON chunks USING hnsw (embedding_large vector_cosine_ops);
 CREATE INDEX IF NOT EXISTS chunks_embedding_bge_idx ON chunks USING hnsw (embedding_bge vector_cosine_ops);
+ALTER TABLE chunks ADD COLUMN IF NOT EXISTS embedding_large_v2 vector(1536);  -- text-embedding-3-large on the 15 Nov chunk paths
+CREATE INDEX IF NOT EXISTS chunks_embedding_large_v2_idx ON chunks USING hnsw (embedding_large_v2 vector_cosine_ops);

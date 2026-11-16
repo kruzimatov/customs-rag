@@ -1,4 +1,4 @@
-"""The local cross-encoder (app/rag/rerank_local.py) on a Modal GPU, so reranking does not load this machine.
+"""The local cross-encoder (app/rag/rerank.py) on a Modal GPU, so reranking does not load this machine.
 
 Deploy once: modal deploy modal_reranker.py   (Modal credit, no OpenAI cost)
 Use: RERANK_BACKEND=modal in .env; the model and max length are passed from app config on every call.
@@ -8,7 +8,7 @@ import os
 import modal
 
 APP = os.environ.get("MODAL_RERANK_APP", "customs-rag-reranker")
-GPU = os.environ.get("MODAL_RERANK_GPU", "L4")
+GPU = os.environ.get("MODAL_RERANK_GPU", "L4,A10G,T4").split(",")  # first free type in this order is used
 IDLE = int(os.environ.get("MODAL_RERANK_IDLE", "120"))  # seconds a warm GPU waits for the next call before it stops
 
 image = modal.Image.debian_slim(python_version="3.12").pip_install(

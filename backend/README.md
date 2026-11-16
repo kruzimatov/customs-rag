@@ -26,7 +26,7 @@ docker compose up -d
 
 # 4. Load the corpus: chunk 301 files and embed them (one time)
 .venv/bin/python -m ingest.load md_files
-#    It prints the token count (~8.8M tokens, about $0.18 with text-embedding-3-small) and asks before paying.
+#    It prints the token count (~8.8M tokens, about $1.15 with text-embedding-3-large, the model all eval numbers use) and asks before paying.
 
 # 5. Chat
 .venv/bin/streamlit run ui/streamlit_app.py
