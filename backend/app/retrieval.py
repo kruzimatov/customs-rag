@@ -6,6 +6,7 @@ so long table pieces no longer bury short exact пункты.
 
 Run: python -m app.retrieval "вопрос"   (one paid embedding call unless EMBED_PROVIDER=local)
 """
+import math
 import re
 import sys
 from functools import lru_cache
@@ -71,6 +72,7 @@ class Hit(BaseModel):
     path: str
     text: str
     similarity: float | None = None  # None for keyword-only hits
+    snippet: str | None = None  # the slice the cross-encoder rated best; None when it is off
 
     @property
     def citation(self) -> str:
@@ -79,7 +81,7 @@ class Hit(BaseModel):
 
 def _or_query(question):
     # any word may match (OR); only word characters reach to_tsquery, so its syntax cannot be injected
-    return " | ".join(w for w in re.findall(r"\w+", question) if len(w) > 1) or "''"
+    return " | ".join(w for w in re.findall(r"\w+", question) if len(w) > 1)  # empty: to_tsquery matches nothing
 
 
 def _first_citations(hits: list[Hit], n: int) -> list[Hit]:
@@ -114,10 +116,30 @@ def rank(question: str, hits: list[Hit]) -> list[Hit]:
     if not config.LOCAL_RERANK_MODEL or not hits:
         return hits
     pieces = [(n, f"{h.path}\n{w}") for n, h in enumerate(hits) for w in windows(h.text, config.RERANK_WINDOW_CHARS)]
-    best = [float("-inf")] * len(hits)
-    for (n, _), score in zip(pieces, rerank.scores(question, [text for _, text in pieces])):
-        best[n] = max(best[n], score)
-    return [h for _, h in sorted(zip(best, hits), key=lambda pair: -pair[0])]
+    best: list[tuple[float, str]] = [(float("-inf"), "")] * len(hits)
+    for (n, text), score in zip(pieces, rerank.scores(question, [text for _, text in pieces])):
+        best[n] = max(best[n], (score, text), key=lambda pair: pair[0])
+    by_score = sorted(range(len(hits)), key=lambda n: -best[n][0])
+    # the cross-encoder's rank, pulled a little toward the search rank: two weak judges agree more often than one
+    near = _neighbour_scores([h.citation for h in hits], [score for score, _ in best], config.RERANK_NEIGHBOUR_SPAN)
+    fused = {n: math.log1p(ce_rank) + config.RERANK_SEARCH_WEIGHT * math.log1p(n) - config.RERANK_NEIGHBOUR_WEIGHT * near[n]
+             for ce_rank, n in enumerate(by_score)}
+    return [hits[n].model_copy(update={"snippet": best[n][1].split("\n", 1)[1]}) for n in sorted(by_score, key=fused.get)]
+
+
+def _neighbour_scores(citations: list[str], scores: list[float], span: int) -> list[float]:
+    """For each пункт, the best score among other пункты within `span` numbers of it in the same section, else 0.
+
+    Rules are written as runs of neighbouring пункты, so a strong hit makes the ones next to it more likely to matter.
+    """
+    numbered = [re.match(r"(.*?)(\d+)$", c) for c in citations]
+    by_section: dict[str, dict[int, float]] = {}
+    for m, score in zip(numbered, scores):
+        if m:
+            section = by_section.setdefault(m[1], {})
+            section[int(m[2])] = max(score, section.get(int(m[2]), 0.0))
+    return [max((by_section[m[1]].get(int(m[2]) + d, 0.0) for d in range(-span, span + 1) if d), default=0.0) if m else 0.0
+            for m in numbered]
 
 
 def windows(text: str, size: int) -> list[str]:
@@ -133,9 +155,37 @@ def documents(hits: list[Hit], k: int) -> list[Document]:
     best = max((h.similarity or 0 for h in hits), default=0)  # over all hits: keyword-only hits carry no similarity
     docs: dict[str, Document] = {}
     for h in hits:
-        meta = {"id": h.citation, "lex_id": h.lex_id, "path": h.path, "similarity": h.similarity, "best_similarity": best}
+        meta = {"id": h.citation, "lex_id": h.lex_id, "path": h.path, "similarity": h.similarity, "best_similarity": best,
+                "snippet": h.snippet or h.text}  # what the LLM reranker reads
         docs.setdefault(h.citation, Document(page_content=h.text, metadata=meta))
     return list(docs.values())[:k]
+
+
+BY_ID = "SELECT id, lex_id, path, text, NULL FROM chunks WHERE split_part(id, '#', 1) = ANY(%s) ORDER BY id"
+
+
+def neighbour_ids(citations: list[str], span: int, skip: set[str]) -> list[str]:
+    """IDs within `span` пункт numbers of each citation, in order, without the ones in `skip`."""
+    out: dict[str, None] = {}
+    for c in citations:
+        if m := re.match(r"(.*?)(\d+)$", c):
+            out |= {f"{m[1]}{int(m[2]) + d}": None for d in range(-span, span + 1) if d and int(m[2]) + d > 0}
+    return [i for i in out if i not in skip and i not in citations]
+
+
+def fetch_documents(ids: list[str]) -> list[Document]:
+    """The given пункты as documents, in the given order. IDs that do not exist are simply not returned."""
+    if not ids:
+        return []
+    with pool.connection() as conn:
+        found = documents(_hits(conn.execute(BY_ID, (ids,))), len(ids))
+    order = {c: n for n, c in enumerate(ids)}
+    return sorted(found, key=lambda d: order[d.metadata["id"]])
+
+
+def neighbour_documents(citations: list[str], span: int, skip: set[str]) -> list[Document]:
+    """The пункты next to the given ones, for the answer context."""
+    return fetch_documents(neighbour_ids(citations, span, skip))
 
 
 class HybridRetriever(BaseRetriever):

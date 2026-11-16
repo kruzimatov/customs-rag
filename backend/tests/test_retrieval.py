@@ -41,14 +41,25 @@ def test_rank_keeps_search_order_when_the_reranker_is_off(monkeypatch):
 
 
 def test_rank_sorts_by_reranker_score(monkeypatch):
+    monkeypatch.setattr(config, "RERANK_SEARCH_WEIGHT", 0)
     monkeypatch.setattr("app.rag.rerank.scores", lambda question, texts: [0.1, 0.9, 0.5, 0.2])
     assert [h.id for h in rank("q", HITS)] == ["b/p-1", "a/p-1#1", "c/p-2", "a/p-1#2"]
 
 
+def test_rank_keeps_the_best_window_as_snippet(monkeypatch):
+    monkeypatch.setattr(config, "RERANK_WINDOW_CHARS", 4)
+    long = Hit(id="x/p-1", lex_id="x", path="path", text="aaaabbbbcccc")
+    monkeypatch.setattr("app.rag.rerank.scores", lambda question, texts: [float("bbbb" in t) for t in texts])
+    (hit,) = rank("q", [long])
+    assert "bbbb" in hit.snippet and len(hit.snippet) == 4
+    assert documents([hit], 1)[0].metadata["snippet"] == hit.snippet
+    assert documents([long], 1)[0].metadata["snippet"] == long.text  # reranker off: whole text
+
+
 def test_keyword_query_cannot_inject_syntax():
     assert _or_query("а ТН ВЭД?") == "ТН | ВЭД"
-    assert _or_query("a & b | !c") == "''"
-    assert _or_query("?") == "''"
+    assert _or_query("a & b | !c") == ""
+    assert _or_query("?") == ""
 
 
 def test_query_vector_uses_local_model_when_configured(monkeypatch):
@@ -65,3 +76,33 @@ def test_windows_cover_long_text():
     parts = windows(text, 1500)
     assert all(len(p) <= 1500 for p in parts) and parts[0] == text[:1500] and text.endswith(parts[-1])
     assert len(parts) == 7
+
+
+def test_rank_blends_search_rank(monkeypatch):
+    monkeypatch.setattr("app.rag.rerank.scores", lambda question, texts: [0.50, 0.49, 0.48, 0.9])
+    monkeypatch.setattr(config, "RERANK_SEARCH_WEIGHT", 0)
+    assert rank("q", HITS)[0].id == HITS[3].id  # cross-encoder alone: its favourite wins
+    monkeypatch.setattr(config, "RERANK_SEARCH_WEIGHT", 5)
+    assert rank("q", HITS)[0].id == HITS[0].id  # heavy search weight: search order wins
+
+
+def test_neighbour_scores():
+    from app.retrieval import _neighbour_scores
+
+    cites = ["a/p-1", "a/p-2", "a/p-5", "b/p-2", "a/main"]
+    assert _neighbour_scores(cites, [0.9, 0.1, 0.4, 0.8, 0.7], 2) == [0.1, 0.9, 0.0, 0.0, 0.0]
+    assert _neighbour_scores(cites, [0.9, 0.1, 0.4, 0.8, 0.7], 4)[2] == 0.9
+
+
+def test_neighbour_ids():
+    from app.retrieval import neighbour_ids
+
+    assert neighbour_ids(["a/p-1", "a/p-2", "b/main"], 1, {"a/p-3"}) == []
+    assert neighbour_ids(["a/p-5"], 2, {"a/p-6"}) == ["a/p-3", "a/p-4", "a/p-7"]
+
+
+def test_answer_prompt_variants():
+    from app import prompts
+
+    for rule in prompts.CITE_RULES.values():
+        assert rule in prompts.ANSWER.format(cite_rule=rule, found_rule=prompts.FOUND_RULES["found"])

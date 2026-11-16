@@ -3,6 +3,10 @@
   python -m eval.score run OUT.jsonl FINAL.jsonl... [--limit N]   paid: OpenAI calls, prints measured cost
                                                                   LLM answers are cached in eval/.llm-cache.sqlite, so
                                                                   steps whose prompt did not change cost nothing on a rerun
+  python -m eval.score run OUT.jsonl FINAL.jsonl... --fixed BASE.jsonl
+                                                                  same, but each question gets the пункты BASE gave it
+                                                                  (no search, no LLM reranker): prompt changes only pay
+                                                                  for the answer step and are compared on equal context
   python -m eval.score report RUN.jsonl                           offline: status accuracy, citation F1, retrieval recall
   python -m eval.score retrieval FINAL.jsonl...                   retrieval only, no chat model: gold in top 8 / top 30
   python -m eval.score test                                       offline self-check
@@ -106,14 +110,36 @@ def _trace(chunks):
     return route, state
 
 
-def run(out, *files, limit=None):
+class FixedContext:
+    """Stands in for app.graph.find: a rewritten question seen in BASE gets BASE's пункты back. Others use real search, counted."""
+
+    def __init__(self, base, real):
+        self.rows = {r.question: r for r in load(base, RunRow) if r.question and r.retrieved}
+        self.real, self.missed = real, 0
+
+    def __call__(self, question):
+        from app.retrieval import fetch_documents
+
+        row = self.rows.get(question)
+        if row is None:
+            self.missed += 1
+            return self.real(question)
+        docs = [d.model_copy(update={"metadata": {**d.metadata, "best_similarity": row.best_similarity or 0}})
+                for d in fetch_documents(row.retrieved[:config.TOP_K])]
+        return docs, [d.metadata["id"] for d in docs], row.candidates
+
+
+def run(out, *files, limit=None, fixed=None):
     """Items already in OUT are skipped, so an interrupted run resumes."""
     from langchain_core.globals import set_llm_cache
     from langgraph.checkpoint.memory import MemorySaver
 
+    from app import graph as app_graph
     from app.graph import build
 
     set_llm_cache(SqliteCache(CACHE))
+    if fixed:
+        app_graph.find = FixedContext(fixed, app_graph.find)
 
     graph = build(MemorySaver())  # nothing written to the app's chat tables
     done = {r.id for r in load(out, RunRow)} if Path(out).exists() else set()
@@ -125,6 +151,8 @@ def run(out, *files, limit=None):
     per_item = f", ${usage.cost / len(todo):.4f} per item" if todo else ""
     print(f"{len(todo)} items: {usage.input} input + {usage.output} output chat tokens = ${usage.cost:.4f}{per_item}"
           " (embeddings not counted, under $0.0001 per question)")
+    if fixed:
+        print(f"fixed context: {app_graph.find.missed} questions not in {fixed} used real search")
 
 
 RETRIEVAL_TOP = (8, 30)  # answer step sees 8, reranker chooses from 30
@@ -206,9 +234,10 @@ def selftest():
 
 if __name__ == "__main__":
     cmd, *args = sys.argv[1:] or ["help"]
-    limit = None
-    if "--limit" in args:
-        at = args.index("--limit")
-        limit, args = args[at + 1], args[:at] + args[at + 2:]
-    commands = {"run": lambda *a: run(*a, limit=limit), "report": report, "retrieval": retrieval, "test": selftest}
+    options = {}
+    for name in ("--limit", "--fixed"):
+        if name in args:
+            at = args.index(name)
+            options[name[2:]], args = args[at + 1], args[:at] + args[at + 2:]
+    commands = {"run": lambda *a: run(*a, **options), "report": report, "retrieval": retrieval, "test": selftest}
     commands[cmd](*args) if cmd in commands else print(__doc__)
