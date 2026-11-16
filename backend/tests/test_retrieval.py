@@ -41,7 +41,7 @@ def test_rank_keeps_search_order_when_the_reranker_is_off(monkeypatch):
 
 
 def test_rank_sorts_by_reranker_score(monkeypatch):
-    monkeypatch.setattr("app.rag.rerank_local.scores", lambda question, texts: [0.1, 0.9, 0.5, 0.2])
+    monkeypatch.setattr("app.rag.rerank.scores", lambda question, texts: [0.1, 0.9, 0.5, 0.2])
     assert [h.id for h in rank("q", HITS)] == ["b/p-1", "a/p-1#1", "c/p-2", "a/p-1#2"]
 
 

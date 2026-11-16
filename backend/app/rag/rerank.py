@@ -1,4 +1,4 @@
-"""Local cross-encoder: scores how well each пункт answers the question. Free, runs on this machine,
+"""Cross-encoder: scores how well each пункт answers the question. Free, runs on this machine,
 or on a Modal GPU when RERANK_BACKEND=modal (modal_reranker.py, deployed once).
 
 The model reads the question and the пункт together, so it orders candidates better than search ranks do.

@@ -28,6 +28,11 @@ INSIDE_ACTS = int(os.environ.get("INSIDE_ACTS", "3"))  # best acts that get a se
 INSIDE_ACT_LIMIT = int(os.environ.get("INSIDE_ACT_LIMIT", "20"))  # rows taken from each of those acts
 RERANK_POOL = int(os.environ.get("RERANK_POOL", "30"))  # пункты the LLM reranker chooses from
 TOP_K = int(os.environ.get("TOP_K", "12"))  # пункты the answer step sees
+RERANK_CHARS = int(os.environ.get("RERANK_CHARS", "500"))  # text per candidate shown to the LLM reranker
+PATH_TAIL = int(os.environ.get("PATH_TAIL", "150"))  # end of the heading path shown to the LLM reranker
+MIN_SIMILARITY = float(os.environ.get("MIN_SIMILARITY", "0.45"))  # evidence gate; off-topic question 0.31, real ones 0.61-0.66
+MAX_ATTEMPTS = int(os.environ.get("MAX_ATTEMPTS", "2"))  # first answer + one retry
+HISTORY = int(os.environ.get("HISTORY", "3"))  # messages the rewrite step sees: last exchange + the new message
 # Local cross-encoder that sorts the wide pool; empty switches it off (search order is kept)
 LOCAL_RERANK_MODEL = os.environ.get("LOCAL_RERANK_MODEL", "BAAI/bge-reranker-v2-m3")
 LOCAL_RERANK_MAX_LENGTH = int(os.environ.get("LOCAL_RERANK_MAX_LENGTH", "512"))  # tokens per question + пункт pair

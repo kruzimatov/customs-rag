@@ -20,7 +20,7 @@ from pydantic import BaseModel
 
 from app import config
 from app.db import pool
-from app.rag import embed_local, rerank_local
+from app.rag import embed_local, rerank
 
 _COL = sql.Identifier(config.EMBED_COLUMN)
 
@@ -115,7 +115,7 @@ def rank(question: str, hits: list[Hit]) -> list[Hit]:
         return hits
     pieces = [(n, f"{h.path}\n{w}") for n, h in enumerate(hits) for w in windows(h.text, config.RERANK_WINDOW_CHARS)]
     best = [float("-inf")] * len(hits)
-    for (n, _), score in zip(pieces, rerank_local.scores(question, [text for _, text in pieces])):
+    for (n, _), score in zip(pieces, rerank.scores(question, [text for _, text in pieces])):
         best[n] = max(best[n], score)
     return [h for _, h in sorted(zip(best, hits), key=lambda pair: -pair[0])]
 

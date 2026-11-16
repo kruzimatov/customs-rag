@@ -1092,3 +1092,27 @@ Change: the cross-encoder scores long пункты in overlapping windows of RER
 
 - Beyond noise on all items at every K; D gains most, as expected. Made the default (RERANK_WINDOW_CHARS=1500, TOP_K=12). Its F1 effect is not yet measured: it goes into the next paid run.
 - Next: show the LLM reranker the best window instead of the first 500 characters; a citing rule (cite only the пункт holding the number, nothing when not found). Both need a paid check.
+
+## R23 Free full-pipeline audit (15-16 Nov, dev, no paid calls)
+
+Stage recall of the paid K=12 run (eval/stages.py): candidate pool (30) 0.783, shown (12) 0.735, cited 0.631, F1 0.519. F1 lost to a wrong status: 0.157 (dev; mostly G answered instead of asking, and F answered instead of not found); lost with the right status: 0.325.
+
+Per gold пункт (461 on dev, raw question, windows on, Modal reranker):
+
+| where | share |
+|---|---|
+| in the top 30 | 0.705 |
+| never in the search pool, but its act is in the top 30 | 0.128 |
+| never in the search pool, act missed too | 0.091 |
+| in the pool, reranked below 30 (mostly ranks 30 to 60) | 0.076 |
+| missing from the database | 0 |
+
+- Postgres: HNSW returns exactly what exact search returns (0 of 461 gold differ in the top 200); the ef_search setting already covers the depth. No dead rows, every vector filled. Unused: the `embedding` column and its 322 MB index (0 scans). Bug: a question with no word of 2+ letters sends `''` to to_tsquery, a syntax error (seen in the server log).
+- Sides alone: vector side finds 0.618 of gold in its top 50 and 0.772 in 200; keyword side 0.21 and 0.436. The keyword side is the weak half.
+- Long пункты: with windows, пункты over 2,000 characters reach the top 30 about as often as short ones (0.66 vs 0.71).
+- Deeper in-act search (5 acts x 50 rows instead of 3 x 20): gold @30 +0.019 ±0.008 (beyond noise), @12 +0.001 (none). More gold enters the pool, the cross-encoder does not lift it into the top 12.
+
+Offline F1 checks on the saved dev and val answers (no LLM):
+- Capping citations at 1 to 4 lowers F1 at every cap (cap 4: -0.006 dev); the citation count is not the problem.
+- A cross-encoder citation filter (drop weak cited пункты, add strong uncited ones), tuned on dev: best +0.001 dev, -0.002 val. Wrong citations look as relevant to the question as right ones (median score 0.38 vs 0.65, wide overlap).
+- Cross-encoder top score as the not-found gate: AUC 0.70 dev, 0.70 val (vector gate 0.70, 0.65); every threshold lowers dev F1. F items are near misses by design; a score cannot separate them.
