@@ -26,6 +26,7 @@ from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration
 
 from app import config
+from eval import settings
 from eval.models import Equivalent, FinalItem, RunRow, dump, load
 
 CACHE = Path(__file__).parent / ".llm-cache.sqlite"
@@ -56,8 +57,8 @@ class TokenUsage(BaseCallbackHandler):
     @staticmethod
     def price(model: str) -> tuple[float, float]:
         """Dated names like gpt-4.1-2025-04-14 match their base name; the longest match wins."""
-        names = sorted((n for n in config.MODEL_PRICES if model.startswith(n)), key=len, reverse=True)
-        return config.MODEL_PRICES[names[0]] if names else (config.CHAT_PRICE_INPUT, config.CHAT_PRICE_OUTPUT)
+        names = sorted((n for n in settings.MODEL_PRICES if model.startswith(n)), key=len, reverse=True)
+        return settings.MODEL_PRICES[names[0]] if names else (settings.CHAT_PRICE_INPUT, settings.CHAT_PRICE_OUTPUT)
 
     @property
     def cost(self):
@@ -135,16 +136,16 @@ class FixedContext:
         self.rows = {r.question: r for r in load(base, RunRow) if r.question and r.retrieved}
         self.real, self.missed = real, 0
 
-    def __call__(self, question, user=None, parts=()):
+    def __call__(self, question):
         from app.retrieval import fetch_documents
 
         row = self.rows.get(question)
         if row is None:
             self.missed += 1
-            return self.real(question, user, parts)
+            return self.real(question)
         docs = [d.model_copy(update={"metadata": {**d.metadata, "best_similarity": row.best_similarity or 0}})
                 for d in fetch_documents(row.retrieved[:config.TOP_K], row.pieces)]
-        return docs, [d.metadata["id"] for d in docs], row.candidates
+        return docs, row.candidates
 
 
 def run(out, *files, limit=None, fixed=None):

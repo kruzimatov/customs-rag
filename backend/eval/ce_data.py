@@ -14,7 +14,8 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from app import config, prompts
+from app import config
+from eval import prompts, settings
 from eval.models import TrainRow, dump, load
 
 GOLDEN = Path(__file__).parent / "golden"
@@ -37,7 +38,7 @@ def sample(rows: list[tuple[str, str, str]], skip: set[str], n: int, seed: int) 
     first: dict[str, tuple[str, str]] = {}
     for cid, path, text in rows:
         first.setdefault(cid.split("#")[0], (path, text))
-    pool = sorted(c for c, (_, text) in first.items() if c not in skip and len(text) >= config.CE_MIN_CHARS)
+    pool = sorted(c for c, (_, text) in first.items() if c not in skip and len(text) >= settings.CE_MIN_CHARS)
     return [(c, *first[c]) for c in random.Random(seed).sample(pool, min(n, len(pool)))]
 
 
@@ -53,13 +54,13 @@ def make(out, n=None, dry=False):
         rows = conn.execute("SELECT id, path, text FROM chunks ORDER BY id").fetchall()
     done = {r.source for r in load(out, TrainRow)} if Path(out).exists() else set()
     gold = golden_ids()  # skipped as sources and as negatives: training must not move any golden пункт's score
-    todo = [p for p in sample(rows, gold, int(n or config.CE_TRAIN_N), config.CE_SEED) if p[0] not in done]
+    todo = [p for p in sample(rows, gold, int(n or settings.CE_TRAIN_N), settings.CE_SEED) if p[0] not in done]
     if dry:
         import tiktoken
 
         enc = tiktoken.get_encoding("o200k_base")
         tokens = sum(len(enc.encode(f"{prompts.CE_QUESTION}\n{path}\n{text}")) for _, path, text in todo)
-        cost = (tokens * config.CHAT_PRICE_INPUT + len(todo) * config.CE_QUESTION_OUT_TOKENS * config.CHAT_PRICE_OUTPUT) / 1e6
+        cost = (tokens * settings.CHAT_PRICE_INPUT + len(todo) * settings.CE_QUESTION_OUT_TOKENS * settings.CHAT_PRICE_OUTPUT) / 1e6
         print(f"{len(todo)} пункты, {tokens} input tokens: at most ${cost:.2f} chat plus about $0.02 of question embeddings")
         return
     import numpy as np
@@ -73,11 +74,11 @@ def make(out, n=None, dry=False):
     set_llm_cache(SqliteCache(CACHE))
     usage = TokenUsage()
     llm = ChatOpenAI(model=config.CHAT_MODEL, temperature=0, timeout=config.CHAT_TIMEOUT,
-                     max_tokens=config.CE_QUESTION_OUT_TOKENS, callbacks=[usage])
+                     max_tokens=settings.CE_QUESTION_OUT_TOKENS, callbacks=[usage])
     shown = lambda path, text: f"{path}\n{windows(text, config.RERANK_WINDOW_CHARS)[0]}"  # what rank() feeds the cross-encoder
     kept = 0
-    for start in range(0, len(todo), config.CE_BATCH):
-        part = todo[start : start + config.CE_BATCH]
+    for start in range(0, len(todo), settings.CE_BATCH):
+        part = todo[start : start + settings.CE_BATCH]
         replies = llm.batch([[SystemMessage(prompts.CE_QUESTION), HumanMessage(f"{path}\n{text}")] for _, path, text in part],
                             config={"max_concurrency": 8})
         asked = [(p, r.content.strip()) for p, r in zip(part, replies) if r.content.strip() not in ("", "-")]
@@ -89,9 +90,9 @@ def make(out, n=None, dry=False):
             first = {}
             for h in hits:
                 first.setdefault(h.citation, h)
-            near = set(neighbour_ids([cid], config.RERANK_NEIGHBOUR_SPAN, set()))
-            neg = negatives(cid, list(first)[: config.RERANK_POOL], near | gold, config.CE_NEGATIVES)
-            if len(neg) == config.CE_NEGATIVES:  # training stacks each question's candidates, so every row needs the same count
+            near = set(neighbour_ids([cid], settings.CE_NEIGHBOUR_SPAN, set()))
+            neg = negatives(cid, list(first)[: config.RERANK_POOL], near | gold, settings.CE_NEGATIVES)
+            if len(neg) == settings.CE_NEGATIVES:  # training stacks each question's candidates, so every row needs the same count
                 new.append(TrainRow(source=cid, question=q, positive=shown(path, text), negative_ids=neg,
                                     negatives=[shown(first[c].path, first[c].text) for c in neg]))
         dump(out, new, mode="a")

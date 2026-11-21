@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 from app import config, prompts
+from eval import settings
 from eval.models import FinalItem, RunRow, load
 from eval.stages import multi_act, recall
 from eval.stats import estimate, paired
@@ -30,7 +31,7 @@ def items(rows: list[RunRow]) -> list[RunRow]:
     rows = sorted((r for r in rows if r.gold and r.question and r.retrieved), key=lambda r: r.id)
     multi = [r for r in rows if multi_act(r)]
     single = [r for r in rows if not multi_act(r)]
-    return multi + random.Random(SEED).sample(single, min(config.GAP_CONTROL, len(single)))
+    return multi + random.Random(SEED).sample(single, min(settings.GAP_CONTROL, len(single)))
 
 
 def run(run_path, out, dry=False):
@@ -47,7 +48,7 @@ def run(run_path, out, dry=False):
 
         enc = tiktoken.get_encoding("o200k_base")
         tokens = sum(len(enc.encode(prompts.GAPS + task(r))) for r in rows)
-        cost = (tokens * config.CHAT_PRICE_INPUT + len(rows) * config.GAP_OUT_TOKENS * config.CHAT_PRICE_OUTPUT) / 1e6
+        cost = (tokens * settings.CHAT_PRICE_INPUT + len(rows) * config.GAP_OUT_TOKENS * settings.CHAT_PRICE_OUTPUT) / 1e6
         print(f"{len(rows)} questions ({sum(map(multi_act, rows))} multi-act), {tokens} input tokens,"
               f" at most {len(rows) * config.GAP_OUT_TOKENS} output: at most ${cost:.2f} plus under $0.01 of embeddings")
         return

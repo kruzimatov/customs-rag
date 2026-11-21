@@ -118,10 +118,10 @@ Golden questions live in `eval/golden/` (dev, val and a frozen test split). The 
 ```
 
 Models: `CHAT_MODEL` (rewrite, LLM reranker, default gpt-4.1-mini) and `ANSWER_MODEL` (decide and answer, default gpt-4.1).
-`DECIDE` (on) adds the decide step. Search switches, off until measured: `SEARCH_USER_WORDS` (also search the user's
-own words, fused with the rewrite) and `SPLIT_SEARCH` (sub-questions searched separately, slots shared round-robin).
-Answer-step strategies are switches in `app/config.py`, all off by default (`ANSWER_CHECK`, `CITE_QUOTES`,
-`CITE_RULE`, `RERANK_MODE`, `ANSWER_NEIGHBOURS`). Results of every experiment: `RAG_RESEARCH.md`.
+Two small measured gains are switches in `app/config.py`, off until a combined run confirms them: `GAP_SEARCH`
+(a judge names what the shown пункты miss, each gap is searched) and `DECIDE_NEIGHBOURS` (neighbours of Decide's picks
+also go to the answer). Settings and prompts used only by eval tools live in `eval/settings.py` and `eval/prompts.py`.
+Dropped experiments were removed from the code; their results are in `RAG_RESEARCH.md`, their code in commit 4decbe2.
 
 ## Not done yet
 

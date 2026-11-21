@@ -18,6 +18,7 @@ from pathlib import Path
 from psycopg import sql
 
 from app import config
+from eval import settings
 from eval.models import FinalItem, RunRow, load
 from eval.stats import estimate, paired
 
@@ -36,7 +37,7 @@ def context_texts(rows: list[tuple[str, str, str]]) -> list[str]:
     out = []
     for cid, path, t in rows:
         prev = text.get(previous(cid.split("#")[0]) or "")
-        out.append(f"{path}\n…{prev[-config.CONTEXT_PREV_CHARS:]}\n{t}" if prev else f"{path}\n{t}")
+        out.append(f"{path}\n…{prev[-settings.CONTEXT_PREV_CHARS:]}\n{t}" if prev else f"{path}\n{t}")
     return out
 
 

@@ -14,7 +14,8 @@ from pathlib import Path
 
 import numpy as np
 
-from app import config, prompts
+from app import config
+from eval import prompts, settings
 from eval.models import FinalItem, RunRow, load
 from eval.stats import estimate, paired
 
@@ -40,8 +41,8 @@ def run(run_path, out, dry=False):
         import tiktoken
 
         tokens = sum(len(tiktoken.get_encoding("o200k_base").encode(prompts.HYDE + r.question)) for r in rows)
-        cost = (tokens * config.CHAT_PRICE_INPUT + len(rows) * config.HYDE_OUT_TOKENS * config.CHAT_PRICE_OUTPUT) / 1e6
-        print(f"{len(rows)} questions, {tokens} input tokens, at most {len(rows) * config.HYDE_OUT_TOKENS} output: at most ${cost:.2f}"
+        cost = (tokens * settings.CHAT_PRICE_INPUT + len(rows) * settings.HYDE_OUT_TOKENS * settings.CHAT_PRICE_OUTPUT) / 1e6
+        print(f"{len(rows)} questions, {tokens} input tokens, at most {len(rows) * settings.HYDE_OUT_TOKENS} output: at most ${cost:.2f}"
               " plus under $0.01 of embeddings")
         return
     from langchain_core.globals import set_llm_cache
@@ -55,7 +56,7 @@ def run(run_path, out, dry=False):
     set_llm_cache(SqliteCache(CACHE))
     usage = TokenUsage()
     llm = ChatOpenAI(model=config.CHAT_MODEL, temperature=0, timeout=config.CHAT_TIMEOUT,
-                     max_tokens=config.HYDE_OUT_TOKENS, callbacks=[usage])
+                     max_tokens=settings.HYDE_OUT_TOKENS, callbacks=[usage])
     passages = {r.id: llm.invoke([SystemMessage(prompts.HYDE), HumanMessage(r.question)]).content for r in rows}
     vectors = _vectors([r.question for r in rows] + list(passages.values()))
     for r in rows:

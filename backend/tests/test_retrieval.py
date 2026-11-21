@@ -86,45 +86,11 @@ def test_rank_blends_search_rank(monkeypatch):
     assert rank("q", HITS)[0].id == HITS[0].id  # heavy search weight: search order wins
 
 
-def test_neighbour_scores():
-    from app.retrieval import _neighbour_scores
-
-    cites = ["a/p-1", "a/p-2", "a/p-5", "b/p-2", "a/main"]
-    assert _neighbour_scores(cites, [0.9, 0.1, 0.4, 0.8, 0.7], 2) == [0.1, 0.9, 0.0, 0.0, 0.0]
-    assert _neighbour_scores(cites, [0.9, 0.1, 0.4, 0.8, 0.7], 4)[2] == 0.9
-
-
 def test_neighbour_ids():
     from app.retrieval import neighbour_ids
 
     assert neighbour_ids(["a/p-1", "a/p-2", "b/main"], 1, {"a/p-3"}) == []
     assert neighbour_ids(["a/p-5"], 2, {"a/p-6"}) == ["a/p-3", "a/p-4", "a/p-7"]
-
-
-def test_answer_prompt_variants():
-    from app import prompts
-
-    for rule in prompts.CITE_RULES.values():
-        assert rule in prompts.ANSWER.format(cite_rule=rule, found_rule=prompts.FOUND_RULES["found"])
-
-
-def test_fuse_hits_rrf_by_punkt():
-    from app.retrieval import Hit, fuse_hits
-    h = lambda i: Hit(id=i, lex_id="l", path="p", text=i)
-    a = [h("x"), h("y#1"), h("y#2"), h("z")]
-    b = [h("y#2"), h("w"), h("x")]
-    fused = fuse_hits([a, b])
-    assert [x.citation for x in fused][:2] == ["y", "x"]  # y: ranks 2 and 1, x: ranks 1 and 3
-    assert [x.id for x in fused if x.citation == "y"] == ["y#2"]  # rows from the list that ranked y best
-    assert {x.citation for x in fused} == {"x", "y", "z", "w"}
-
-
-def test_round_robin_shares_slots():
-    from langchain_core.documents import Document
-    from app.retrieval import round_robin
-    d = lambda i: Document(page_content=i, metadata={"id": i})
-    out = round_robin([[d("a"), d("b"), d("c")], [d("b"), d("x")]], 3)
-    assert [x.metadata["id"] for x in out] == ["a", "b", "x"]
 
 
 def test_status_flips_count_both_directions():

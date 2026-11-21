@@ -14,7 +14,8 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from app import config, prompts
+from app import config
+from eval import prompts, settings
 from eval.models import FinalItem, RunRow, Status, dump, load
 from eval.score import _scores, accepted
 from eval.stats import estimate, paired
@@ -61,7 +62,7 @@ def run(run_path: str, out: str, dry: bool):
 
         enc = tiktoken.get_encoding("o200k_base")
         tokens = sum(len(enc.encode(prompts.STATUS_ITEMS + t)) for t in tasks.values())
-        cost = (tokens * config.CHAT_PRICE_INPUT + len(rows) * 150 * config.CHAT_PRICE_OUTPUT) / 1e6
+        cost = (tokens * settings.CHAT_PRICE_INPUT + len(rows) * 150 * settings.CHAT_PRICE_OUTPUT) / 1e6
         print(f"{len(rows)} questions, {tokens} input tokens: about ${cost:.2f}")
         return
     from langchain_core.globals import set_llm_cache

@@ -121,25 +121,8 @@ def rank(question: str, hits: list[Hit]) -> list[Hit]:
         best[n] = max(best[n], (score, text), key=lambda pair: pair[0])
     by_score = sorted(range(len(hits)), key=lambda n: -best[n][0])
     # the cross-encoder's rank, pulled a little toward the search rank: two weak judges agree more often than one
-    near = _neighbour_scores([h.citation for h in hits], [score for score, _ in best], config.RERANK_NEIGHBOUR_SPAN)
-    fused = {n: math.log1p(ce_rank) + config.RERANK_SEARCH_WEIGHT * math.log1p(n) - config.RERANK_NEIGHBOUR_WEIGHT * near[n]
-             for ce_rank, n in enumerate(by_score)}
+    fused = {n: math.log1p(ce_rank) + config.RERANK_SEARCH_WEIGHT * math.log1p(n) for ce_rank, n in enumerate(by_score)}
     return [hits[n].model_copy(update={"snippet": best[n][1].split("\n", 1)[1]}) for n in sorted(by_score, key=fused.get)]
-
-
-def _neighbour_scores(citations: list[str], scores: list[float], span: int) -> list[float]:
-    """For each пункт, the best score among other пункты within `span` numbers of it in the same section, else 0.
-
-    Rules are written as runs of neighbouring пункты, so a strong hit makes the ones next to it more likely to matter.
-    """
-    numbered = [re.match(r"(.*?)(\d+)$", c) for c in citations]
-    by_section: dict[str, dict[int, float]] = {}
-    for m, score in zip(numbered, scores):
-        if m:
-            section = by_section.setdefault(m[1], {})
-            section[int(m[2])] = max(score, section.get(int(m[2]), 0.0))
-    return [max((by_section[m[1]].get(int(m[2]) + d, 0.0) for d in range(-span, span + 1) if d), default=0.0) if m else 0.0
-            for m in numbered]
 
 
 def windows(text: str, size: int) -> list[str]:
@@ -186,48 +169,16 @@ def fetch_documents(ids: list[str], pieces: list[str] = ()) -> list[Document]:
     return sorted(found, key=lambda d: order[d.metadata["id"]])
 
 
-def neighbour_documents(citations: list[str], span: int, skip: set[str]) -> list[Document]:
-    """The пункты next to the given ones, for the answer context."""
-    return fetch_documents(neighbour_ids(citations, span, skip))
-
-
-def fuse_hits(lists: list[list[Hit]], k: int = config.RRF_K) -> list[Hit]:
-    """Reciprocal rank fusion of several hit lists by пункт; each пункт keeps its rows from the list that ranked it best."""
-    score: dict[str, float] = {}
-    rows: dict[str, tuple[int, list[Hit]]] = {}
-    for hits in lists:
-        order = list(dict.fromkeys(h.citation for h in hits))
-        for r, c in enumerate(order):
-            score[c] = score.get(c, 0.0) + 1 / (k + r + 1)
-            if c not in rows or r < rows[c][0]:
-                rows[c] = (r, [h for h in hits if h.citation == c])
-    return [h for c in sorted(score, key=lambda c: -score[c]) for h in rows[c][1]]
-
-
-def search_both(question: str, user: str | None) -> list[Hit]:
-    """Search with the rewrite and, when SEARCH_USER_WORDS is on and they differ, with the user's own words too."""
-    hits = search(question, query_vector(question))
-    if config.SEARCH_USER_WORDS and user and user.strip() != question.strip():
-        hits = fuse_hits([hits, search(user, query_vector(user))])
-    return hits
-
-
-def round_robin(lists: list[list[Document]], k: int) -> list[Document]:
-    """First of each list, then second of each, ..., skipping repeated пункты, until k: one strong topic cannot take every slot."""
-    out: dict[str, Document] = {}
-    for row in range(max(map(len, lists), default=0)):
-        for docs in lists:
-            if row < len(docs):
-                out.setdefault(docs[row].metadata["id"], docs[row])
-    return list(out.values())[:k]
+def candidates(question: str, k: int) -> list[Document]:
+    """The full search for one question: hybrid search, inside-act search, cross-encoder; the first k пункты."""
+    return documents(rank(question, search(question, query_vector(question))), k)
 
 
 class HybridRetriever(BaseRetriever):
     k: int = config.RERANK_POOL
 
     def _get_relevant_documents(self, query: str, *, run_manager: CallbackManagerForRetrieverRun) -> list[Document]:
-        hits = search(query, query_vector(query))
-        return documents(rank(query, hits), self.k)
+        return candidates(query, self.k)
 
 
 if __name__ == "__main__":
