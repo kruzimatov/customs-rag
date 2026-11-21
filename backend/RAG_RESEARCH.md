@@ -1649,3 +1649,54 @@ Test score stays 0.637 (R58). The test loss analysis (R58, R59) now steers fixes
 - Cross-encoder on Modal, today vs 15 x 10 (same 105 questions, 85.6 more candidates per question, scores cached per text): gold @30 0.842 to 0.850, +0.008 (CI -0.002 to +0.019), 3 questions better, 0 worse; gold @12 (cross-encoder order) 0.762 to 0.763, +0.001 (CI -0.012 to +0.015). The cross-encoder ranks most of the newly found gold below 30. Dropped: search-stage gain does not survive reranking, same pattern as BM25 and keyword-inside-acts (R25, R54). The retrieval loss now sits in the cross-encoder step, not the act choice.
 
 Options, in order: (1) inside search over more acts from the wide list with fewer rows each, measured offline as gold in SQL hits and gold @30 after the cross-encoder (Modal, $0 OpenAI); (2) newer cross-encoder for the 250 to 30 step; (3) act-first search for the 9 never-found; (4) rewrite prompt fix; (5) stack the small positives once on dev and val with the pass rule set first. If none beats noise, stop and report.
+
+## R65. Reranker swap, rewrite count, loss buckets redefined, Decide and retrieval audits (21 Nov, dev, $0 OpenAI)
+
+- Cross-encoder swap (Modal test app `customs-rag-reranker-test`, live reranker untouched; raw best-window scores saved per question, blends scored offline against bge-reranker-v2-m3 at blend 0.3). Qwen3-Reranker-0.6B (seq-cls copy, official yes/no template), 53 dev questions: worse at every blend weight, @12 -0.10 to -0.18, @30 -0.07 to -0.14, all beyond noise; median gold rank 10.5 vs 5.0. Input checked: the pair tokenizes exactly as the official joined string, so the loss is the model, not the setup. Qwen3-Reranker-4B: its copy ships a chat template that drops (query, document) pairs in sentence-transformers 6.3; with a join template it ran at 1 to 2 minutes per question (about 380 пункты), too slow to ship whatever its ranking. Stopped after 1 question (gold rank 147 vs bge 5, a rewrite case below). bge stays; the test-only code change was reverted.
+- Rewrite, all 27 dev multi-turn items (score-dev-decide-strict-mini): 1 loses the earlier turn's subject and misses gold (s3-a02: certification testing of a batch became customs inspection, gold пункт never in the pool). 2 more have small flaws with gold still found (s3-c01 payment question became "is insurance mandatory"; s2-b23 added "в налоговом и таможенном законодательстве", against the prompt's own rule). At most 1 of 217 dev items to gain: no paid test.
+- Loss buckets redefined (`loss_buckets.py` in the session scratchpad; definition kept here). Per item: wrong status takes the whole loss. Otherwise a ladder on F1: 1 - F1(gold shown) = never shown; F1(gold shown) - F1(gold picked) = shown not picked; F1(gold picked) - F1(gold cited) = picked not cited; F1(gold cited) - F1(cited) = extra citations. Buckets are exclusive and sum to 1 - mean F1. The R56 numbers do not reproduce and their method was not saved; they are replaced:
+
+| F1 lost | val, gpt-4.1 (F1 0.702) | dev, mini (F1 0.565) | R56 (old) |
+|---|---|---|---|
+| Gold never among the 12 shown | 0.138 | 0.138 | 0.129 |
+| Wrong status | 0.058 | 0.161 | 0.058 |
+| Shown not picked by Decide | 0.056 | 0.054 | 0.044 |
+| Extra citations | 0.025 | 0.055 | 0.054 |
+| Picked not cited | 0.021 | 0.026 | 0.013 |
+
+  On val, Decide dropping shown gold costs twice the extra citations; search stays the largest bucket.
+- Diagram (reports/workflow-2026-11-21.png) fixed: the gold funnel now shows one run only (test R58: top 30 0.811, shown with gap 0.816, picked 0.683, cited 0.647); the dev search share 0.903 is out of the chart; the table uses the ladder above.
+- Decide audit (dev, mini Decide, decisions from the LLM cache, 31 of 40 matched; read by hand): 51 shown gold пункты not picked in 40 questions.
+  - 19 answer part of the question directly. Typical: Decide takes the base rule and skips the пункт that changes it for the user's case (s3-d03 +0.1% per 50 km beyond 100 km; s2-a24 raising the investment; s2-d06 no repeat check, rank 1; s3-b16 exception for securities; s0-04 third-country carriage; s3-a25 who issues the transit permit; s3-b17 who checks baggage).
+  - 17 context пункты: definitions, the decree that approves a list, general rate types. The prompt excludes these on purpose ("a general rule that does not name the asked thing does not count"); including them is a gold-policy question.
+  - 11 in questions with a wrong status: Decide asked back or stopped although the case was given (s2-d05 says "летаю": air travel stated). Same as R59: confident wrong verdicts.
+  - 4 looked like doubtful gold; checked against the DB text, none is wrong, gold unchanged. s2-d07: the user asks about ДТС, the rewrite changed it to ДТ (rewrite error, R64). s4-f06 and s1-b19: amending act 7387486 part-2/p-2 states the same p-13 and p-19 wording as the consolidated act 4966540, so it is a redundant gold пункт, not a wrong one.
+  - Caveat: mini, not the gpt-4.1 Decide used in production. A Decide fix needs a gpt-4.1 Decide-only dev run; R60 "cover" (ask for every needed пункт) already failed, so an exception or condition line must beat it.
+- Retrieval audit (105 dev questions with saved scores, today's search and cross-encoder, gold counted per пункт; per-question averages match R64: 0.903 in hits, 0.842 in top 30). The dev run's own top 30 came from the 15 Nov context (score-dev-k12), so it is not used for these stages.
+
+| Gold пункты (269) | all | single-act (83) | multi-act (186) |
+|---|---|---|---|
+| Fused top 12 | 0.636 | 0.819 | 0.554 |
+| 13 to 30 (LLM reranker chooses from these) | 0.130 | 0.072 | 0.156 |
+| Searched, ranked below 30 | 0.086 | 0.048 | 0.102 |
+| Never returned by search | 0.149 | 0.060 | 0.188 |
+
+  Ranked below 30: 20 of 23 are in an act already in the top 30 (ranks 31 to 50: 4, 51 to 100: 12, over 100: 7). Never returned: R64's split holds (28 act in the hit list but not searched inside, 9 act never found, 3 deep in huge acts).
+- Conclusion: one pattern runs through search, rerank and Decide. The system finds the main пункт of a question and loses its companions: the condition or exception пункт in the same act, and the second act of multi-act questions (54 of 186 multi-act gold lost before the top 30, against 9 of 83 single-act). Bigger rerankers and rewrite wording do not address it. Earlier neighbour expansion (R54, R59: +0.01 to +0.02) and "cover" (R60) did not either.
+
+## R66. Companion пункты by content rules (21 Nov, dev, $0), dropped
+
+Question: can a content rule point Decide to the shown пункты it skipped (the 19 direct misses of R65)? Saved dev run score-dev-decide-strict-mini (mini Decide), 166 answered questions with picks, all 19 direct misses among them. Candidates = shown пункты not picked; each rule proposes some of them. Keep rule set before the run: at least 8 of 19 recovered with at most 1 non-gold пункт added per question.
+
+| Rule | Direct misses recovered (of 19) | All gold recovered | Non-gold added per question |
+|---|---|---|---|
+| Same act as a pick (ceiling for same-act rules) | 12 | 25 | 4.16 |
+| Neighbour within 2 numbers (R59 baseline) | 4 | 9 | 1.02 |
+| Cross-reference: one names the other's пункт or статья number | 1 | 2 | 0.14 |
+| Exception wording, same act ("за исключением", "не применяется", "не распространяется", "не допускается", "кроме") | 1 | 3 | 0.66 |
+| Any condition wording, same act (adds "в случае", "если", "при этом", "увеличивается", "свыше", "сверх"...) | 4 | 11 | 1.71 |
+| Cross-reference or exception wording | 2 | 5 | 0.76 |
+
+- Parser checked on known cases: s2-d08 p-3 cites статья 318 (the pick) and fires; s3-d03 p-3 carries "увеличивается", "свыше".
+- 7 of the 19 sit in an act Decide did not pick from, so no same-act rule can reach them. Cross-references are rare in the misses (the R40 finding again: 3% of missed gold reachable by references).
+- Verdict: dropped. No content rule beats neighbours by number, and none passes the keep rule. Telling the companion from the noise needs reading the text against the question, which is Decide's own job; the remaining lever there is the model, not a pre-filter. Script: session scratchpad companion.py.
