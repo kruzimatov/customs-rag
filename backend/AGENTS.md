@@ -12,6 +12,27 @@ RAG over Uzbekistan customs law (Russian text). Stack: FastAPI, LangGraph, LangC
 - `app/` logs with `logging`, no `print`. `eval/` command-line reports may print.
 - Non-trivial logic leaves one runnable offline check (unit test in `tests/` or `selftest()`), no API calls in tests.
 
+## Experiments in code (keeps the code from piling up)
+- New ideas are built in `eval/` first. They enter `app/` only to run on the real graph, as a switch whose comment names the R-number, the date and the keep rule set before the run.
+- Each switch is decided in its own round. Kept: it becomes the default and the switch is deleted. Dropped: its code is deleted the same day and the R-note names the commit it can be recovered from.
+- At most 3 open switches in `app/config.py`. A switch adds at most one `if`, in one place.
+
+## Logic
+- Only the `after_*` routers in `app/graph.py` choose a status. Nodes return data. Routers make no LLM or DB calls.
+- Each pipeline step exists once (e.g. `retrieval.candidates()`). Never copy a chain of calls.
+- The model proposes, code decides: every LLM output is parsed into a Pydantic model and checked by code (cited IDs must have been shown).
+- One prompt per step, in `app/prompts.py`, no variant dicts. Eval-only prompts in `eval/prompts.py`. A prompt change gets an R-note.
+
+## Schemas and API
+- Pydantic for every shape that crosses a boundary: API request and response, LLM output, JSONL rows, answer sentences. Graph state stays a typed TypedDict.
+- API contract: status is one of answered, not_found, clarification_needed; every sentence has at least one citation; citations come only from shown пункты. A test guards it.
+- `app/config.py` holds only what the running app needs; eval settings in `eval/settings.py`. `app/` never imports from `eval/`.
+- Query vectors and the stored column come from the same embedding model; check at startup. Text cut for length is logged, never cut silently.
+
+## Proof and size
+- A refactor must pass replay: `python -m eval.replay` reruns a saved run from caches only (invalid API key, cached query vectors) and must give identical rows with 0 new tokens.
+- Functions under about 40 lines, files under 300; bigger means split.
+
 ## Layout (target; move files there only as their own change)
 ```
 app/core/      config, logging, exceptions
