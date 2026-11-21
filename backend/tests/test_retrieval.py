@@ -106,3 +106,41 @@ def test_answer_prompt_variants():
 
     for rule in prompts.CITE_RULES.values():
         assert rule in prompts.ANSWER.format(cite_rule=rule, found_rule=prompts.FOUND_RULES["found"])
+
+
+def test_fuse_hits_rrf_by_punkt():
+    from app.retrieval import Hit, fuse_hits
+    h = lambda i: Hit(id=i, lex_id="l", path="p", text=i)
+    a = [h("x"), h("y#1"), h("y#2"), h("z")]
+    b = [h("y#2"), h("w"), h("x")]
+    fused = fuse_hits([a, b])
+    assert [x.citation for x in fused][:2] == ["y", "x"]  # y: ranks 2 and 1, x: ranks 1 and 3
+    assert [x.id for x in fused if x.citation == "y"] == ["y#2"]  # rows from the list that ranked y best
+    assert {x.citation for x in fused} == {"x", "y", "z", "w"}
+
+
+def test_round_robin_shares_slots():
+    from langchain_core.documents import Document
+    from app.retrieval import round_robin
+    d = lambda i: Document(page_content=i, metadata={"id": i})
+    out = round_robin([[d("a"), d("b"), d("c")], [d("b"), d("x")]], 3)
+    assert [x.metadata["id"] for x in out] == ["a", "b", "x"]
+
+
+def test_status_flips_count_both_directions():
+    from eval.models import RunRow
+    from eval.stages import status_flips, wrong_status
+    row = lambda i, exp, got: RunRow(id=i, type="B", expected_status=exp, gold=[], status=got, cited=[], retrieved=[], answer="", seconds=0)
+    base = [row("a", "answered", "answered"), row("b", "not_found", "answered"), row("c", "answered", "answered")]
+    new = [row("a", "answered", "not_found"), row("b", "not_found", "not_found"), row("c", "answered", "answered")]
+    assert status_flips(new, base) == {"broke": 1, "fixed": 1}
+    assert wrong_status(new) == {"answered->not_found": 1}
+
+
+def test_stage_noise_and_multi_act():
+    from eval.models import RunRow
+    from eval.stages import multi_act, noise
+    r = RunRow(id="q", type="B", expected_status="answered", gold=["a/p-1", "b/p-2"], status="answered",
+               cited=["a/p-1", "a/p-9"], retrieved=["a/p-1", "a/p-9", "c/p-1"], answer="", seconds=0)
+    assert multi_act(r) and not multi_act(r.model_copy(update={"gold": ["a/p-1", "a/p-2"]}))
+    assert noise([r], "top") == 2 and noise([r], "cited") == 1

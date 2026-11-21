@@ -1210,6 +1210,36 @@ of eval/score-dev-k12.jsonl; 20 questions per arm were not in that run and used 
   failed quote checks (24 verify retries). The verify rejection, not necessarily the idea, caused the loss.
 - ANSWER_NEIGHBOURS=1 as context only: -0.036 ±0.022. Model cited context-only пункты, 14 answers lost the same way.
 
+## R27 Research round: why citation precision is low, and what can still raise F1 (16 Nov, free)
+
+Papers read:
+- LaborBench / STARA (2026, arXiv 2603.03300): statute questions across 50 states. STARA classifies each candidate
+  provision with an LLM, then answers with direct citations. F1 0.67 (generic RAG) to 0.81. After correcting provisions
+  missing from the official ground truth: 0.91. Lessons: per-provision relevance judgement beats similarity ranking;
+  the gold itself was incomplete.
+- Generation-time vs post-hoc citation (NeurIPS 2025 workshop, arXiv 2509.21557): post-hoc citing (answer first, attach
+  citations with retrieval and a cross-encoder) gave more coverage; generation-time gave higher precision.
+- SetR (ACL 2025, R24-1): set selection by listing information needs; gains on multi-hop sets.
+
+Free checks on saved runs:
+- Post-hoc citing with our cross-encoder (score every answer part against the 12 shown пункты), dev K=12 run, 217 items,
+  paired against the model's own citations: top-1 only -0.036 ±0.011; model cites + top-1 -0.006 ±0.002; model cites
+  inside cross-encoder top 3 0.000 ±0.004. The cross-encoder is no better than gpt-4.1-mini at attaching citations.
+- Citation count (fixed-context baseline): 1 citation precision 0.85; 2 citations 0.55; 5+ citations 0.35. The loss is
+  in multi-пункт questions.
+- Gold completeness: the earlier blind review of all 204 extra citations of the dev baseline (equivalents-dev.jsonl)
+  judged 41 extra-valid and 3 equivalent (22%). Counting them: baseline F1 0.462 to 0.506. On the K=12 run only 91 of
+  235 extras are judged; counting those: 0.519 to 0.549. Part of the low precision is incomplete gold, as in STARA.
+
+Ranked next steps:
+1. Finish judging the 144 unjudged extra citations of the K=12 run and decide whether dev gold takes judged-valid
+   extras (pooled judging, standard in IR evaluation). Free. This changes the measurement, not the system, and must be
+   reported as such; test gold stays frozen.
+2. ANSWER_CHECK: keep; one prompt line to separate "not in documents" from "ask back" (2 F items lost). Fixed context,
+   about $0.34.
+3. Per-пункт legal relevance judgement for multi-пункт questions (STARA-style classification or SetR). Needs a run
+   through the LLM reranker, about $0.85 on 100 items.
+
 ## Experiment ledger, 15-16 Nov (what was tried, what worked, what did not)
 
 | Experiment | Cost | Result | Kept? |
@@ -1242,3 +1272,380 @@ of eval/score-dev-k12.jsonl; 20 questions per arm were not in that run and used 
 | Neighbours as context only | paid, fixed context | F1 -0.036 ±0.022, 14 answers lost in verify | no |
 | Gentler quote check (ellipsis, 80% words, exact numbers, bracketed IDs) | free, cache replay | quote arm -0.052 to +0.009 ±0.013 vs baseline (87 items) | fix kept, quotes stay off |
 | Pool 250 + in-act 5x50 as default | free | +0.025 ±0.011 gold @12; search + rerank 2.9s to 5.8s median | yes (default) |
+| Focused citing rule (one пункт per fact) | paid, fixed context ($0.34) | F1 -0.024 ±0.022; precision 0.49 to 0.53, recall 0.50 to 0.44 | no |
+| Focused citing + sufficiency check | paid, fixed context ($0.34) | F1 +0.006 ±0.039 (check alone +0.034) | no |
+| Number boost (questions with digits) | free | 20 of 175 questions; 0 helped, 1 hurt | no |
+| Keep only the main act's citations | free, on saved runs | F1 -0.033 ±0.010 (74 dev items need several acts) | no |
+| Pool 200 + in-act 5x30 | free | vs 250 + 5x50: @12 -0.013, @30 -0.022 | no |
+| Post-hoc citing with the cross-encoder (7 rules) | free, saved K=12 run | best 0.000 ±0.004, top-1 only -0.036 | no |
+| Count judged-valid extra citations (pooled gold) | free | baseline 0.462 to 0.506; K=12 0.519 to 0.549 (91 of 235 judged) | measurement question, pending decision |
+| Citation judge, gpt-4.1-mini, per answer ($0.16) | paid | keep/drop agreement 69%, F1 -0.003 to -0.011 | no |
+| Answer decision "decide" wording, fixed context, 94 dev items (about $0.32, credits ran out at 94) | paid | +0.063 ±0.028 vs base, but the wording held details from dev questions (leak), so the number is void | rerun clean wording |
+| HyDE search, mix of question and made-up пункт vectors (175 dev, search only, $0.07) | paid | top 30 +0.019 ±0.009 (low +0.0003), found +0.027 ±0.012 | borderline pass; dropped by user decision (16 Nov) |
+| Free retrieval/citing probes (dedupe, act-first, split ceiling, rank filters) | free | all at or below 0 except split ceiling +0.011 | no |
+| Hand-judged acceptable citations, all dev extras judged (precision only) | free | K=12 0.519 to 0.553 (+0.034 ±0.007); check arm vs base +0.042 ±0.035 | scoring option `--acceptable`, 11 gold questions flagged |
+
+## R28. Golden fix: every dev extra citation judged (16 Nov)
+
+Every пункт any dev run cited outside the gold (answers with the right status) now has a hand label with a reason in `eval/golden/equivalents-dev.jsonl`. New today: 204 citations in 93 questions, from the K=12 run and the paid fixed-context arms. Labels: extra-valid 42, partial 63, no 99 (earlier batch: extra-valid 41, same 3, partial 1, no 159). Bar for extra-valid: a lawyer would accept it as support for the answer (same rule restated in another act, an amendment that changes the gold text, the other half of a two-part question).
+
+Scoring: `python -m eval.score report RUN.jsonl --acceptable eval/golden/equivalents-dev.jsonl` adds a `valid` line. extra-valid counts as a hit for precision only; recall stays on the original gold; `same` also covers the gold id it stands for. Partial and no count as wrong. This differs from R27 pooled gold, which added valid extras to the gold set (that moved recall too), so the numbers are not comparable.
+
+| run | n | F1 strict | F1 valid | F1 if partial also counted | precision strict to valid |
+| --- | --- | --- | --- | --- | --- |
+| baseline | 217 | 0.462 | 0.486 | 0.487 | 0.51 to 0.57 |
+| K=12 (current default) | 217 | 0.519 | 0.553 | 0.571 | 0.53 to 0.61 |
+| fixed base | 100 | 0.511 | 0.543 | 0.559 | 0.52 to 0.60 |
+| fixed check | 100 | 0.545 | 0.584 | 0.598 | 0.55 to 0.64 |
+| fixed strict | 100 | 0.521 | 0.544 | 0.555 | 0.57 to 0.65 |
+| fixed focused+check | 100 | 0.517 | 0.548 | 0.562 | 0.56 to 0.64 |
+
+K=12 valid minus strict: +0.034 ±0.007 (217 items, 122 groups). Check vs base: strict +0.034 ±0.034, valid +0.042 ±0.035. The ranking of arms does not change; the scoring fix lifts every arm by about 0.02 to 0.04. Even counting partial citations, K=12 stays under 0.6.
+
+Flag check (same day, owner said: fix gold as we find problems, no API calls). 6 flags were wrong: s0-14, s1-a15, s2-b24, s2-c25, s2-d24, s3-a11 are type H, and score.py scores only the last turn, so gold for the last turn alone is right. s2-a16 is right (lex-6334883/main/p-3 holds the 90-day car fee in its 3¹ part). s2-b14 is right (st-95 backs labeling in a customs warehouse). s3-a20 is right (the 2023 amendment changes the vet certificate stage, not the pedigree certificate). s1-b10 is right (the 2022 list has no autoclave line). 4 labels that counted a turn-1 answer on type H were moved to partial.
+
+Fixed: s1-b12. The gold answer said the pharma exemption ended on 1 Jan 2022, but decree 519 of 21 Sep 2022 (lex-6201435) extends duty exemption to 1 Jan 2028, including retail pharmacies importing for in-pharmacy preparation. Gold is now lex-6201435/main/p-1, main/p-2, pril-1, reference answer rewritten.
+
+`report --golden eval/golden/dev.jsonl` rescores old runs against the current gold. K=12: strict 0.519, gold fixed 0.522, gold fixed + valid 0.557. Baseline: 0.462, 0.460, 0.484.
+
+## R29 Free retrieval and citing ideas after the golden fix (16 Nov, dev, $0)
+
+Scored against the fixed gold (K=12 run 217 items, saved 30-pool of the current default 175 items), paired by group.
+- Collapse near-identical пункты from different acts (3-word shingle containment), keep the best ranked copy: F1 -0.001 (0.8) to -0.007 (0.5); only 1 to 7 wrong citations are copies of a gold пункт. On the pool: @12 -0.004 (0.8), -0.022 ±0.011 (0.6); @30 -0.008 to -0.027 (copies of gold get dropped). No.
+- Act-first order (top 1, 2 or 3 acts' пункты moved to the front): @12 -0.029, -0.025, -0.010; @30 unchanged. No.
+- Cross-references: already measured in R26 (at most about 15 of 173 misses reachable). Not built.
+- Split пункты: gold shown whole is cited 85% (243 of 285), shown split 33% (4 of 12). Ceiling if every shown split gold were cited: +0.011 ±0.005. Too small for a paid test.
+- Rank filters on saved citations: keep cites within top 3/5/8 shown -0.012/-0.007/-0.004; cap at 1/2/3 cites by rank -0.072/-0.019/-0.004. No.
+Conclusion: shown gold is already cited 85% of the time; the loss is extra wrong cites, and rank or text overlap cannot tell them apart. Next step needs a meaning check per cited пункт (paid).
+
+
+## R30 Citation judge, built offline (16 Nov, not run)
+
+`eval/cite_judge.py`: one gpt-4.1-mini call per answered item labels every cited пункт NECESSARY, REDUNDANT, PARTIAL or WRONG (user's question, rewritten question, the answer split at its citation markers, cited пункт text up to 3,000 chars). `report` compares with hand labels (gold cited = NECESSARY, equivalents-dev extra-valid = NECESSARY, same = REDUNDANT, partial = PARTIAL, no = WRONG) and scores F1 after dropping WRONG, WRONG+PARTIAL, or all but NECESSARY. Offline test in tests/test_cite_judge.py.
+Dry run on the K=12 dev run: 173 calls, 480 citations, 255,568 input tokens, about $0.13. Hand labels cover all 480: NECESSARY 308, WRONG 126, PARTIAL 45, REDUNDANT 1 (hand labels hardly mark redundancy, so REDUNDANT agreement cannot be measured).
+Side finding while building it: the rewrite step can drop a key detail. s3-a01 asks about a shipment abroad ("отгрузку за рубеж"); the rewritten question has no export word, and the answer cites the import instruction. To check: how often the rewrite loses direction, regime or goods type.
+Result (run 16 Nov, measured $0.158, 173 calls): the judge does not separate wrong citations. Hand WRONG 126: judge says NECESSARY 80, REDUNDANT 6, PARTIAL 35, WRONG 5. Hand NECESSARY 308: judge keeps 272, drops 36. Keep/drop agreement 69%. F1 (fixed gold, 217): drop WRONG -0.009 ±0.006, drop WRONG+PARTIAL -0.003 ±0.009, keep NECESSARY only -0.011 ±0.010. Spot check of 10 disagreements: the judge checks whether the пункт matches the answer sentence and explains it away ("пункт объясняет цель..."), while the hand label checks it against the question (other procedure, other act, general term instead of the asked one). The same model that cited the пункт agrees with itself. One hand label was wrong (s2-a25 lex-5980252/pril-1/p-5 is valid; the review had shown it cut at 500 chars) and was fixed.
+
+## R31 Where the F1 goes (16 Nov, dev, K=12 run, fixed gold, $0)
+
+Dev F1 0.522 (217 items). Split:
+- Status: 34 wrong-status items score 0. Of 42 F/G items (not in documents, ambiguous) only 10 are right: 17 G answered, 1 G not_found, 14 F answered. About 0.15 of F1, the largest single leak. Answerable with wrong status: 2.
+- Answerable items with the right status (173): F1 0.597, precision 0.62, recall 0.64.
+- Citing: shown gold is cited 85%; the loss is extra wrong citations (R29, R30: rank filters and a gpt-4.1-mini judge do not separate them).
+- Search: about 27% of gold пункты never reach the 12 shown.
+Model question (web check 16 Nov): no trusted citation leaderboard; Legal RAG Bench (arXiv 2603.01710) finds retrieval dominates and the LLM has a moderate effect. Translating the corpus to English: not recommended (Russian is high-resource; legal term errors; citations must map back).
+Order of work: answer / clarify / not-found decision, then citation precision, then search.
+
+## R32 Answer decision rewritten: is the fact stated, then does it depend on the case (16 Nov, dev, fixed context, paid)
+
+Why: in the R26 check run, 3 F items got a clarification although no case had the asked fee or date, and 6 of 10 G items were answered by guessing the usual case. New wording `FOUND_RULES["decide"]` (switch `CHECK_RULE=decide` with `ANSWER_CHECK=1`): a) is the exact thing asked stated for at least one case? no: not_in_context, never ask; b) does the answer differ by a case the user did not give? ask, do not guess or list every case; c) otherwise answer. Examples are generic, not dev items. Citation rule unchanged (minimal).
+Run: 100 fixed-context dev items; OpenAI credits ran out after 94 (429 "no credits remaining"), so all arms are compared on the same 94 items, 57 groups.
+- base F1 0.528, old check 0.551, decide 0.590.
+- decide vs base +0.063 ±0.028 (95% CI 0.007 to 0.118): beats noise. decide vs old check +0.040 ±0.022 (CI -0.004 to 0.084): likely better, not yet proven.
+- By type vs base: F 0.62 to 0.75, G 0.00 to 0.40, B 0.59 to 0.61, H 0.61 to 0.63, A 0.78 to 0.75, others within 0.03.
+- Status: not_found right 6 of 8 (base 5, check 4); no F item asked back (check 3); G still 6 of 10 answered; answerable items wrongly stopped 3 (base 1, check 3).
+Next: the remaining 6 answered G items; confirm on val before making it the default.
+Leak found after the run (16 Nov): the wording held details taken from dev questions ("amount invested", "aircraft type", "who the person is", and a permit-fee example close to an F item). Removed; the parameter list is now generic (use, goods type, import/export/transit, regime, value or weight) and the only examples are the import/transit deadline and the giraffe duty, which match no golden question. The +0.063 above is on the leaky wording; the clean wording must be re-run on dev and confirmed on val.
+Rule from now on: nothing from a golden question (words, details, examples) goes into a prompt.
+
+## R33 HyDE: search with a made-up пункт in legal wording (16 Nov, dev 175 questions with gold, search only)
+
+Why: gold пункты that search misses share fewer words with the question (median 0.18 of question stems) than found ones (0.29); 58% vs 27% share under 20%. Prompt `HYDE` (no examples, no golden details): one пункт in official Russian legal style, the law's terms, 2 to 4 sentences, no numbers, dates or act names. Script eval/hyde.py; the keyword side always gets the question; cross-encoder on Modal (batch 64 after the first 100 questions; scores unchanged by batch size). Cost: $0.06 chat + under $0.01 embeddings.
+Per-question gold recall, paired vs base, clustered by group (107 groups):
+- Found by search at all: base 0.915; hyde +0.024 ±0.013 (low -0.002); mix +0.027 ±0.012 (low +0.004).
+- Top 30 after the cross-encoder: base 0.851; hyde +0.016 ±0.012 (low -0.006); mix +0.019 ±0.009 (low +0.0003). Gold пункты in the top 30: 352, 364, 363 of 462.
+Verdict: mix (question vector plus made-up пункт vector, normalised) passes the agreed rule by a hair; the gain is small (+11 of 462 gold пункты in the top 30). Not wired into the app. Decision (16 Nov, user): not needed; dropped. Prompt and eval/hyde.py stay for the record, the app is unchanged.
+
+
+## R34 Clean decide rerun (17 Nov, dev, fixed context, paid $0.37)
+
+Why: the R32 gain (+0.063) was void because the prompt held dev details. Leak check before the run: the two prompt examples ("Какие сроки?" import vs transit; giraffe duty) match no dev or val question; test not read. User decision: vague questions get one clarifying question (ask back), not an answer for every case.
+Rule set before the run: dev paired 95% CI above zero AND answerable items wrongly stopped at most base + 2; then val gain >= 0 and wrongly stopped at most base + 1.
+Run: first 100 dev items, contexts from score-dev-k12.jsonl (about 20 rewritten questions not found there used real search in both arms). Files: eval/score-dev-fixed-base.jsonl ($0.06), eval/score-dev-fixed-decide-clean.jsonl ($0.31).
+- F1 base 0.527, decide 0.591: +0.064 ±0.033 (95% CI 0.0005 to 0.128). Passes the first condition, only just.
+- Status right 86 to 89 of 100. Vague (G) asked back 0 to 5 of 10, F1 0.00 to 0.50; not in documents (F) right 5 to 7 of 8, F1 0.62 to 0.88.
+- Answerable items wrongly stopped 1 to 5 (3 asked back, 2 not found). Fails the second condition (allowed 3). A 0.78 to 0.72, H 0.63 to 0.56.
+Verdict: dropped by the pre-set rule, val not run. The wording trades wrong answers on F/G for stopped answerable questions. Not re-tuned on dev.
+
+## R35 decide2: use a case the question already gives (17 Nov, dev items 101-217, fixed context, paid $0.73)
+
+Why: in R34 the 3 answerable items stopped by the prompt were false ask-backs (case already stated, same answer for every case, or invented cases). decide2 adds to rule b): use a stated or implied case, answer when every case has the same answer, never ask about cases the пункты do not distinguish; plus an invented contrast example ("Какие сроки при транзите?": sufficient). Tested on the 117 dev items the R34 analysis did not look at; same pre-set rule.
+Files: eval/score-dev2-fixed-base.jsonl ($0.29, cache missed), eval/score-dev2-fixed-decide2.jsonl ($0.44). About 25 items used real search in both arms.
+- F1 base 0.540, decide2 0.558: +0.018 ±0.017 (95% CI -0.015 to 0.051). Fails the first condition.
+- Answerable items wrongly stopped 1 and 1 (same item s1-b08, not_found): passes the second.
+- Status right 97 to 98 of 117. G asked back 0 to 1 of 8 (2 now not_found). F not found 5 of 16 in both: 11 F items still answered.
+Verdict: not proven, dropped, val not run. The fix removed the false ask-backs but the model now almost never asks back, and not-in-documents questions are untouched on this half. Wording alone swings between asking too much (R34) and too little (R35).
+
+## R36 Not-found questions the model answers (17 Nov, dev, $0)
+
+14 of 24 dev F items are answered in the fixed-context base. Read all 14: in 12 the model gives a neighbouring fact (another procedure's deadline, another fee, a general rule) instead of the asked one; 1 says "not stated" but still answers (s3-m11); 1 is a gold error (s2-a17, fixed, see eval/golden/LOG.md). All-dev base F1 with the fixed gold: 0.536 ±0.026.
+Four prompt wordings (F rule v1-v4, check, decide, decide2) have not fixed this without stopping answerable questions.
+
+## R37 Cosine similarity vs F1 (17 Nov, dev, $0)
+
+Question: where do failures sit by similarity score, and does the 0.45 gate (MIN_SIMILARITY, best cosine among retrieved hits) work? Raw-question vectors from eval/.query-vectors.json (the app gates on the rewritten question), text-embedding-3-large, F1 from score-dev-k12.jsonl with current gold. 175 answerable dev items; the 41 F and G items have no cached vector, so the gate on them is not measured here.
+- Similarities are compressed: best match over the corpus 0.38 to 0.72 (median 0.56); best gold пункт median 0.533; no question reaches 0.75.
+- F1 by gold similarity: below 0.45 n=20, F1 0.335 (13 below 0.5); 0.45-0.50 n=44, 0.517; 0.50-0.55 n=40, 0.594; 0.55-0.60 n=40, 0.685; 0.60-0.65 n=26, 0.716; 0.65+ n=5, 0.82. Questions whose gold is under 0.50 (64 of 175) hold 30 of the 52 failures (F1 < 0.5).
+- Best-match similarity barely separates failures (median 0.551) from successes (0.565), so one threshold on it cannot flag a failing answer.
+- Gate: 6 answerable questions have raw best similarity under 0.45, yet only 2 answerable items were stopped as not_found in the run (the rewrite lifts similarity).
+Verdict: the loss is gold пункты worded unlike the question (low cosine), not the gate. Next: measure the gate on F/G (needs 41 question embeddings, under $0.001).
+Superseded by R39 (same setup, 171 items after the gold filter; use R39's table).
+
+## R38 "Name, then quote" check: offline count of judge traffic (17 Nov, dev, $0)
+
+Saved fixed-context base answers (all 217 dev, current gold), 204 answered. For each, the best answer sentence's share of words found in the пункт it cites (the quoted() idea, applied to the paraphrased sentences as a proxy):
+- Wrong answers to F and G are copied almost word for word from real пункты: median share 1.0, the same as correct answers. A quote-exists check flags them poorly: at cut 0.8 it sends 2 of 13 answered F and 4 of 17 answered G to a judge, but 27 of 174 answerable items.
+- So the trigger must be "does the quote state the asked item", not "is the quote real". Questions asking a number, deadline, fee or amount (word list): 12 of 13 answered F, 7 of 17 answered G, 70 of 174 answerable. Routing only those to a judge means about 89 of 204 answered questions.
+Plan, not built: the answer step first names the asked item and quotes the words that state it (one ID); code checks the quote with quoted(); a stronger judge model sees only number-asking questions: question, named item, quote, act title; it answers yes or no to "does this quote state the asked item for the user's case". No: not_found.
+
+## R39 Failures by gold cosine, split into search and answer failures (17 Nov, dev, $0)
+
+Same setup as R37 (raw-question vectors, text-embedding-3-large, best gold пункт cosine, F1 from score-dev-k12.jsonl with current gold), 171 answerable items with a cached vector. Failure = F1 < 0.5. Search failure = no gold пункт among the 12 shown; answer failure = gold shown, answer still fails.
+
+| gold cosine | n | F1 | failures | rate | search | answer |
+|---|---|---|---|---|---|---|
+| under 0.45 | 24 | 0.34 | 15 | 62% | 9 | 6 |
+| 0.45-0.50 | 40 | 0.56 | 13 | 32% | 6 | 7 |
+| 0.50-0.55 | 39 | 0.56 | 11 | 28% | 1 | 10 |
+| 0.55-0.60 | 38 | 0.71 | 7 | 18% | 0 | 7 |
+| 0.60-0.65 | 25 | 0.72 | 3 | 12% | 0 | 3 |
+| 0.65 and up | 5 | 0.82 | 0 | 0% | 0 | 0 |
+
+49 failures: 16 search, 33 answer. Search failures sit only under 0.55 (15 of 16 under 0.50). From 0.50 up, 20 of 21 failures happen with the gold пункт in front of the model. The answer step is the larger lever; a better embedding model can reach at most the 16 search failures (and bge-m3 already tied 3-large, R21).
+Gold per question (176 answerable dev): 1 пункт 61, 2: 48, 3: 29, 4 or more: 38. Hit@k (at least one gold пункт in the first k of the cross-encoder's 30, same 171 items): top 1 60%, top 3 75%, top 5 83%, top 12 89%, top 30 92%. By gold cosine, top 1 rises from 33% (under 0.45) to 80% (0.60 and up); top 5 from 58% to 97%.
+Correction (same day): "answer failure" above counted a question as shown if any one gold пункт was shown. Split by how much gold reached the 12: of the 49 failures, 16 no gold shown, 25 some gold shown (search lost the rest; most questions need 2 or more пункты), 8 all gold shown (5 skipped a shown gold пункт, 2 cited it but added wrong extras, 1 wrong status). By cosine (no / some / all): under 0.45 9/5/1, 0.45-0.50 6/6/1, 0.50-0.55 1/7/3, 0.55-0.60 0/5/2, 0.60-0.65 0/2/1. Search, mostly incomplete gold for multi-пункт questions, is behind 41 of 49 failures; a larger answer model can reach at most 8. The gpt-4.1 answer-model test is not supported by this evidence.
+
+## R40 Why gold пункты are not shown (17 Nov, dev, saved K=12 run, $0)
+
+176 answerable dev items, 463 gold пункты, 165 not among the 12 shown. Each classified once, in this order:
+| reason | missed | share | tried before |
+|---|---|---|---|
+| neighbour ±1 of a shown пункт (same article or annex) | 27 | 16% | twice; recall up, F1 not (model cited the extras) |
+| neighbour ±2 | 14 | 8% | same |
+| cross-referenced by a shown пункт (пункт / статья / приложение N in the same act) | 5 | 3% | |
+| ranked 13 to 30 by the cross-encoder | 10 | 6% | |
+| same act as a shown пункт, further away | 48 | 29% | deeper in-act search: @30 +0.019, @12 0 |
+| other act | 61 | 37% | rule-based multi-part split: no gain |
+74 of 176 items need пункты from 2+ acts (F1 0.531 vs 0.633 for one act); 52 of the 61 other-act misses are in them, and 32 of them miss a whole act. Next: LLM question decomposition, search only (eval/decompose.py).
+
+## R41 LLM question decomposition, search only (17 Nov, dev 176 questions with gold, at most $0.05)
+
+eval/decompose.py, prompt DECOMPOSE (general rules, no examples). gpt-4.1-mini splits the rewritten question into 1 to 3 search questions; each gets today's search and cross-encoder (Modal); lists merged round-robin to 30. 115 of 176 questions were split (the model splits most questions, as in the literature).
+- Gold in top 12: base 0.776, decomp 0.754, -0.022 ±0.015 (CI -0.050 to 0.007).
+- Gold in top 30: -0.005 ±0.009.
+- Gold acts with no пункт in the top 30: 28 to 22.
+Verdict: fails the pre-set rule (top 12 must rise). It does recover 6 missed acts, but round-robin pushes out gold the single search had found. Dropped as a replacement. The recovered acts point to an additive variant (mentor's two-hop "what is missing" lookup, 16 Nov): keep today's list and fill only free slots from a follow-up search.
+
+## R42 Missed-act gold: in the pool or not, and a per-act cap (17 Nov, dev, $0)
+
+Of the 61 "other act" misses (R40), checked against the HyDE base arm's search pool (eval/hyde-dev.json, median 348 rows): 18 gold пункты are in the pool but ranked out by the cross-encoder, 27 are in an act that is in the pool (пункт not), 16 are in acts search never finds.
+Per-act cap on the 12 (at most 4, 6 or 8 пункты per act, filled from the cross-encoder's 30): -0.021, -0.007, -0.002 gold @12, multi-act items within noise. The missing-act gold is mostly below the 30, so a cap on the 30 cannot reach it; diversity would have to act on the full pool, which round-robin decomposition already approximated (R41).
+
+## R43 Does messy chunk text hurt, and what would K=15 add (17 Nov, dev, $0)
+
+Gold shown in the 12 (saved K=12 run): acts with an Uzbek title 67% (208 gold) vs Russian title 62% (255); gold whose path has a heading segment over 160 characters (6,695 chunks in 103 acts, mostly long official titles) 64% (149) vs 64% (314); пункты with Uzbek words in the text 168 of 17,207 chunks, 6 dev gold. The Russian title added to paths (R19) already covers the Uzbek-title acts; cleaning text is not worth a re-embed for retrieval.
+Gold share by K in the cross-encoder order (176 items): 8 0.733, 12 0.776, 15 0.792, 20 0.819, 30 0.852. 15 vs 12: +0.017 ±0.005 (real, about 40% of the 8 to 12 step, which gave F1 +0.056). F1 effect needs a paid run; precision risk grows with K.
+
+## R44 Share of gold пункты reached, per stage (18 Nov, dev 463 gold пункты, $0)
+
+LLM reranker's 12 (live K=12 run) 64.4%; cross-encoder top 12 65.4%, 15 67.8%, 20 71.5%, 25 75.2%, 30 76.2%; whole search pool (about 350 rows, HyDE base arm) 86.8%. Reaching 75% by K alone needs K=25, which doubles the answer context (neighbour and K tests: more context raises recall, not F1). The 22-point gap between pool and top 12 is ranking: the cross-encoder does not rate those gold пункты relevant. Candidate fix: adapt the cross-encoder to this corpus with synthetic question-пункт pairs (no golden questions, golden gold пункты excluded).
+
+## R45 Review W1 and W5, free checks (18 Nov, dev, $0)
+
+W1 fact-set metric: already in eval/score.py. f1() with an equivalents file treats a "same" citation as covering its gold пункт (a fact with two acceptable IDs) and an "extra-valid" one as correct for precision; report prints strict and valid lines. K=12 run with current gold: strict 0.52, valid 0.56. No code needed. Limits: the 83 counted labels (80 extra-valid, 3 same) were judged by Claude, not by hand; they cover only extras cited in the K=12 run, so other runs' new extras count as wrong.
+W5 number check (every number in a cited segment must be in its cited пункты, path included), K=12 run: 204 answered, 480 segments, 15 flagged. By hand: 4 numbers come from the user's question, 4 are written as words in the пункт (пяти, тридцати, десяти), 1 is 18.00 written as 18:00, 2 are arithmetic the question asked for; 2 are in a shown but uncited пункт; 2 to 3 (s2-d20 tariff figures, s4-f08 a ТН ВЭД code, s2-d25 one code) are not in any shown пункт. Most flags are not errors and real ones are about 1% of segments: not a gate, dropped.
+
+## R46 Context embedding: previous пункт inside the vector (18 Nov, dev, $0, Modal GPU)
+
+Each пункт re-embedded with bge-m3 as path + "…" + last 500 characters of the previous пункт + its text (eval/context_embed.py, column embedding_bge_ctx, HNSW index like the base). Same search, cross-encoder and question vectors for both arms, 176 dev questions, 108 groups. Gold share @12: base 0.751, context 0.751, -0.000 ±0.009. @30: 0.839 vs 0.854, +0.015 ±0.009 (95% CI -0.003 to 0.034, not beyond noise). Gold next to a shown пункт but not in the 12: 52 vs 51. Fails both keep conditions: dropped. The cross-encoder, not the vector side, decides the 12, and it still scores the пункт text alone. Column embedding_bge_ctx and its index stay until the user decides to drop them.
+
+## R47 Cross-encoder fine-tuned on made-up questions (18 Nov, dev, $0.60 OpenAI + Modal GPU)
+
+Data (eval/ce_data.py): 3,000 random пункты of at least 120 characters, golden citations and seeds of all splits skipped (852 IDs; only those fields read); gpt-4.1-mini wrote one user-style question per пункт; 7 negatives per question from our own search top 30, skipping the source, its ±2 neighbours and golden пункты. 2,972 rows kept. A first build used golden пункты as negatives (1,017 rows, 510 golden пункты); that model (v1) was discarded unevaluated and the rows rebuilt.
+Training (modal_ce_train.py): bge-reranker-v2-m3, one epoch, softmax over positive + 7 negatives, lr 5e-6 (1e-5 was unsteady), 4 questions per step, 150 rows held out. Held-out positive ranked first: 0.760 to 0.867.
+Dev, same search and cached vectors, only the cross-encoder changed (176 questions, 108 groups): gold @12 0.777 to 0.769, -0.008 ±0.011; @30 0.852 to 0.834, -0.018 ±0.009 (95% CI -0.036 to -0.001); neighbour misses 46 to 48. Dropped. The model learned the made-up task, not ours: questions written from one пункт share its words and point to one act, while real gold is missed for other reasons (R44, R46). Model kept on the Modal volume at /cache/tuned/v2, unused.
+
+## R48 K=15 shown пункты vs K=12 (18 Nov, dev 217, paid about $1.75)
+
+Pair on today's search: TOP_K=15 full run (eval/score-dev-k15.jsonl), K=12 answer step on the same search (eval/score-dev-k15-fixed12.jsonl, first 12 of the same candidates). The saved K=12 run (15 Nov) predates three search changes, so it was not reused. Run stopped twice on network drops and resumed from saved rows.
+Rule set before the run: keep only if F1 rises by more than twice its paired SE; then val.
+- Strict F1 0.556 to 0.561: +0.004 ±0.017 (95% CI -0.030 to 0.038). Precision 0.572 both, recall +0.011 ±0.016, status 0.834 both.
+- With valid extras: F1 0.590 to 0.596, +0.006 ±0.017.
+Verdict: dropped, TOP_K stays 12. Three more пункты add a little recall and no precision. New dev reference on today's search: strict 0.556, valid 0.590 (the 0.536 / 0.553 of R34 used the 15 Nov search).
+
+## R49 Citations decided by code, word 3-gram overlap (18 Nov, dev 217, $0)
+
+Idea from a reviewer's production chatbot: the model writes, code attaches sources. eval/cite_by_code.py on the saved K=12 answers (score-dev-k15-fixed12.jsonl): each cited segment scored against each shown пункт (path + text) by word 3-grams, words cut to 5 letters. Arms: code = every shown пункт with support >= t (best one if none); filter = the model's citations with support >= t (its best one if none).
+Strict F1 vs the model's own citations (0.556), paired: code -0.225 (t 0.05) to -0.028 ±0.010 (t 0.5), -0.044 at best-only; filter -0.002 ±0.004 (t 0.2) to -0.031 (best-only). Valid F1 the same picture. No threshold beats the model; val not run. Dropped: the model's citations are already better than text overlap, which misses paraphrase and Russian word order. Same lesson as the cross-encoder citation filter.
+
+## R50 Reviewer's search: vector top 15, keyword re-pick inside (18 Nov, dev 175, $0)
+
+Cached question vectors, local SQL (scratchpad script, not in repo). Share of gold пункты shown: ours K=12 0.811; vector top 12 0.572; vector 15 re-picked by keyword to 12 0.583 (-0.228 ±0.027 vs ours), to 8 0.536 (-0.275 ±0.029). Their search uses the raw question, ours the rewrite; the gap is far beyond that. Dropped: with 17,207 пункты (theirs 698 chunks) a 15-row vector cut loses a quarter of the gold that hybrid search plus the cross-encoder find.
+
+## R51 Status decided by code, review W2 (18 Nov, dev 217, fixed K=12 context, paid about $0.64)
+
+eval/status_check.py, prompt STATUS_ITEMS (invented examples only: giraffe duty, "Какие сроки?" vs "... при транзите?"). gpt-4.1-mini lists what the question asks and, per item, the shown пункт that states it, or null, plus specific true/false. Code: not specific -> clarification_needed; no item backed by a shown ID -> not_found; else answered, reusing the saved K=12 answer (3 questions code answered had no saved answer and scored with no citations).
+Rule set before the run: F1 gain > 2 SE and answerable wrongly stopped <= 5; then val.
+- Strict F1 0.556 to 0.566: +0.009 ±0.018 (95% CI -0.026 to 0.045). Valid the same (+0.009).
+- Wrong status 36 to 36: not-in-documents answered 16 to 12, vague answered 17 to 15, but answerable stopped 2 to 8.
+- specific=false for 2 of 18 vague questions and 0 others: the model almost never sees a question as open.
+Verdict: dropped (fails both conditions), val not run. The narrower question finds 4 more not-found cases but stops 6 answerable ones: the same trade as R34. Neither the decision prompt nor this structured check moves status on gpt-4.1-mini.
+
+## R52 New structure: decide step after search + answer cites only selected пункты (18 Nov, dev 217, fixed K=12, gpt-4.1-mini, $0.99 OpenAI)
+
+Built from the user's 18 Nov action plan and diagram plus the review's "model proposes, code decides": app/graph.py decide (prompt DECIDE, invented examples only) returns a verdict and every shown пункт stating each asked item; code turns "sufficient" with no shown пункт into not found, routes ambiguous to ask back; generate reads and cites only the selected пункты. ANSWER_MODEL=gpt-4.1-mini for this run (both arms mini). Fixed context from score-dev-k15.jsonl; 44 earlier turns of multi-turn items are not in that file and used real search (Modal), as in the base arm.
+Rule set before the run: paired F1 95% CI above 0 and answerable wrongly stopped <= 5.
+- Strict F1 0.556 to 0.598: +0.041 ±0.019 (95% CI 0.004 to 0.078). Valid F1 0.590 to 0.627, +0.037 (CI -0.000 to 0.074).
+- Precision 0.572 to 0.640 (+0.068 ±0.020); recall +0.009 (noise). Select-then-write is the gain.
+- Status 0.834 to 0.839 (noise): not in documents answered 16 to 11, vague answered 17 to 13 (4 asked back, first time), but answerable stopped 2 to 10 (6 not found, 4 asked back). Those 10 had base F1 summing to 4.86, about 0.022 of F1.
+- Wrongly stopped by hand: s2-d05 asked "personal or commercial" though the question says личных вещей (stated case ignored); s3-c01, s1-b08, s1-b10, s2-b18 had all gold shown and were still called not found.
+Verdict: fails the second condition (10 > 5), so not kept as is. The precision gain is real and beyond noise; the status part trades as before. Next: same structure with gpt-4.1 (the plan's Step 1 model) to see if the stronger model stops fewer answerable questions.
+
+## R53 Code fixes in Decide, stage report, inside-act grid (18 Nov, dev, all free)
+
+- Decide code fixes: named shown пункты decide the route outside an ask-back (not_in_context with IDs now answers);
+  IDs with words appended ("p-2 п. 2 е)") match the shown ID; generate cannot refuse after Decide picked пункты
+  (it is asked again without the refusal rule). Replay of the new rule on all 217 cached Decide outputs: 2 answerable
+  questions move from not_found to generate (s1-b08, s2-c04), 0 not-found questions newly answered.
+- Stage report (eval/stages.py) on R52 vs base: gold shown 0.815, picked by Decide 0.696, cited 0.658
+  (cited vs base -0.041, CI -0.068 to -0.013). Status vs base: 8 broke, 9 fixed. Decide is a narrow filter.
+- Citing audit: no citation outside shown or picked пункты, no piece IDs, every gold ID in the DB. Code citing rules on
+  saved answers: cite picks -0.015 (CI -0.028 to -0.002), cited+picks -0.015, cited within picks 0.000. Dropped.
+- Search audit (104 questions with cached vectors): 61 gold miss the pool; 21 are in SQL hits but ranked out by the
+  cross-encoder, 40 never found (31 in an act already found).
+- Inside-act grid at the same 250-row budget, gold in SQL hits: 5x50 (today) 0.902; 10x25 -0.020; 25x10 -0.021;
+  50x5 -0.030 (CI -0.054 to -0.005). Today's setting kept.
+- New: eval/verify.py (tests, selftests, stage report in one command); invariant test over 500 random Decide outputs.
+
+## R54 Cross-encoder blend and pool sweep, keyword inside acts, stage split by acts (18 Nov, dev, Modal about 25 min, $0 OpenAI)
+
+- Keyword search added inside the 5 best acts (top 10 or 20 per act): gold in SQL hits +0.000 both (6.1 and 14.8 new
+  пункты per question, none gold). Search already holds 0.902 of gold (104 questions with cached vectors).
+- Cross-encoder best-window scores saved for every hit (104 questions), blend and pool swept offline.
+  Gold @30: today (blend 0.3) 0.845; other blends 0 to -0.066. @50: +0.024 (CI 0.006 to 0.042) but about 20 more
+  non-gold пункты per question for the LLM reranker. Kept today's setting.
+- Stage report now prints non-gold per item and a 1-act / 2+-act split (R52 run, 176): pool 0.945 vs 0.733,
+  top 12 0.922 vs 0.667, picked 0.808 vs 0.541, cited 0.779 vs 0.492. Non-gold per item: pool 28.0, top 10.1,
+  picked 1.3, cited 0.8. Multi-act questions lose about a quarter of gold before any LLM step.
+- DECIDE_NEIGHBOURS switch (off): shown пункты within N numbers of a Decide pick in the same act also go to generate.
+  Offline gold kept: ±1 +0.009, ±2 +0.018 (CI 0.006 to 0.030) for about 1 more non-gold пункт per question.
+- Additive multi-act fill (free, from R41's saved base and decomp lists, 176): swap the last N of today's 30 for
+  пункты from acts the base list misses. Swap 5: all +0.010 (CI 0.002 to 0.018), 2+ acts +0.024 (CI 0.006 to 0.042),
+  1 act 0.000. Not built: gain at the pool is far below what dev can detect at F1, and it costs 2 to 3 searches per split question.
+
+## R55 Val confirmation: new structure and gpt-4.1 (18 Nov, val 69, fixed 12 from score-val-k12, $1.89 OpenAI, Modal about 30 min)
+
+| Arm | F1 | Cost |
+|---|---|---|
+| 1 old flow, mini | 0.533 | $0.32 |
+| 2 Decide + fixes, mini | 0.558 | $0.27 |
+| 3 Decide + fixes, gpt-4.1 | 0.702 | $1.30 |
+
+- 2 vs 1: +0.025 ±0.031 (CI -0.036 to 0.086); 2 wrong stops. Dev and val pooled (286): +0.037 (CI 0.006 to 0.069).
+- 3 vs 2: +0.144 ±0.039 (CI 0.069 to 0.220). 3 vs 1: +0.170 (CI 0.082 to 0.258). Status 0.86 to 0.94; F 5 of 10
+  right to 10 of 10; G 0 to 1 of 3; precision 0.64 to 0.82; non-gold cited per item 0.8 to 0.4; cited gold +0.022 (noise).
+  Status changes vs arm 2: 7 fixed, 1 broke. Wrongly stopped answerable: 2.
+- Cost per question: gpt-4.1 $0.0188 vs mini $0.0039.
+Verdict: the model is the big lever for status and precision; gpt-4.1 stays the ANSWER_MODEL default.
+
+## R56 Multi-act search: literature round and a free dev check (18 Nov, $0)
+
+Remaining loss on the gpt-4.1 val run (F1 0.702): gold never in the 12 0.129, wrong status 0.058, extra citations
+0.054, shown but not picked 0.044, picked but not cited 0.013. One act F1 0.81, 2+ acts 0.51.
+Literature: gap-driven iterative retrieval fits best (S2G-RAG 2604.23783: judge names missing items, they become the
+next query; HotpotQA F1 56.5 vs 43.3 best prior; judge is a trained 3B model; about 4x latency). Also PAR2-RAG
+2603.29085, PRISM 2510.14278. Set or coverage selection (SetR 2507.06838, 2606.29328): SetR already lost as
+RERANK_MODE=set. Legal cross-reference graphs (2610.13695, 2505.00039): only 3% of missed gold reachable (R40).
+Free dev check (saved mini Decide outputs, 176): gold missing from the 12 in 60 questions, a whole gold act in 34;
+Decide left an item without пункт in only 5 (1 with gold missing). Decide does not notice gaps, so a gap loop needs
+its own judge prompt. Not tested: a dev run with gpt-4.1 costs $3 to $9 and the remaining budget (about $4.10) must
+cover the test run (about $2.30). Left as the next step for the report.
+
+## R57. Gap search built as a switch (19 Nov, code only)
+
+- `app/rag/gaps.py`: a mini judge reads the question and the shown пункты and returns 0 to 3 Russian queries, one per asked thing no shown пункт states. Each query runs the normal search and cross-encoder; from each, 2 of its first 5 new пункты are kept, unseen acts first, queries taking turns, at most 4 added. Additive: the shown 12 are never replaced.
+- Graph: `retrieve` adds them when `GAP_SEARCH=1` (off by default) and the question passes the off-topic gate. Decide then sees up to 16.
+- Check: `python -m eval.gap_search run eval/score-dev-k12.jsonl OUT --embed` on 74 multi-act dev questions plus 30 single-act controls. Dry run: 356,900 input tokens, at most $0.17 OpenAI, plus the cross-encoder on Modal.
+- Keep rule, set before the run: multi-act gold kept rises by at least +0.05 with a 95% interval above 0, and the control gets under 1 added пункт per question on average.
+- Offline: 60 unit tests and every selftest pass. Not run yet.
+
+## R48 K=15 vs K=12 on today's pipeline (18 Nov, dev, paid)
+
+Fair pair: one end-to-end dev run with TOP_K=15 (LLM reranker picks 15 of 30), then K=12 in fixed-context mode on the first 12 of those 15, so only the number of пункты shown differs (217 items, 122 groups). Strict F1 K12 0.556, K15 0.561, +0.004 ±0.017 (95% CI -0.030 to 0.038); with valid extras 0.590 vs 0.596, +0.006 ±0.017. Recall +0.011 ±0.016, precision -0.000, status unchanged (0.834). Not beyond noise: K stays 12 (shorter prompt, cheaper). The +0.017 gold share of R43 shows as about +0.01 recall, half of which the answer step does not cite. Also measured: today's pipeline at K=12 scores 0.556 strict on dev, against 0.519 for the 15 Nov K=12 run (windows, blend, wider pool and gold fixes since; not a paired comparison).
+- Result (19 Nov, OpenAI $0.16, `eval/gap-dev.json`): multi-act gold kept 0.595 to 0.673, +0.078 (CI 0.043 to 0.113). Against simply adding the same number of next пункты from the 30 pool: +0.067 (CI 0.030 to 0.105), so the gain comes from the gap queries, not from a bigger context. 14 gold acts newly reached; 15 of 20 added gold were outside the 30 pool.
+- Control (30 single-act): the judge flagged gaps in 28 of 30, added 3.2 пункты (3.07 not gold), gold kept +0.083 (CI 0.003 to 0.164). The noise part of the keep rule fails: the judge almost always finds a gap.
+- Free re-fill from saved lists: gain and noise move together (1 per query cap 2: +0.041, 1.7 noise; 2 per query cap 4: +0.078, 3.4 noise; 3 per query cap 6: +0.119, 5.1 noise). Whether Decide skips the noise needs an F1 run.
+- F1 check (19 Nov, mini Decide and answer, fixed 12 from score-dev-k12 where the rewrite matched, same fresh search otherwise; 104 items; OpenAI $0.83 for both arms): F1 0.560 to 0.580, +0.020 (CI -0.018 to 0.058). Precision +0.013, recall +0.029, status 99 = 99. Multi-act +0.023 (CI -0.021 to 0.066), single-act +0.014.
+- Stages: gold in context 0.701 to 0.757, picked 0.582 to 0.607, cited 0.550 to 0.579. Non-gold cited unchanged (1.06 to 1.06): Decide filtered the added noise. But mini picked only about half the added gold.
+- Verdict: harmless and positive, not beyond noise. Stays a switch, off. Not for the test run under the rule that only a change beating noise goes forward. Files: eval/score-dev-gap-base-mini.jsonl, eval/score-dev-gap-mini.jsonl.
+
+## R58. Final test run (19 Nov, test 114, gpt-4.1 Decide and answer, GAP_SEARCH=1, fresh search, OpenAI $3.57 + $0.21 smoke)
+
+- Smoke first: 10 dev questions, no errors, all statuses right. Its $0.0205 per item underestimated the test ($0.0313) because the dev rewrite and rerank calls were cached.
+- Strict F1 0.637 ±0.033 (95% CI 0.573 to 0.702; 87 groups). Status 0.87, precision 0.72, recall 0.62.
+- By type: A 0.85, B 0.55, C 0.50, D 0.64, E 0.58, F 0.60 (9 of 15), G 0.29 (2 of 7), H 0.67.
+- Gold kept by stage (92 with gold): pool 0.811, shown 0.816 (gap search adds gold from outside the pool), picked 0.683, cited 0.647. Multi-act (42): 0.722, 0.756, 0.557, 0.509. Single-act (50): 0.885, 0.866, 0.789, 0.762.
+- Non-gold per item: shown 13.6, picked 1.0, cited 0.6.
+- Wrong status (15): ask-back expected but answered 5, not_found expected but answered 3 or asked back 3, answerable but asked back 2 or refused 2.
+- Largest remaining loss: Decide drops shown gold (0.816 to 0.683), most on multi-act (0.756 to 0.557).
+- Not comparable item by item with val 0.702 (different questions, val used fixed context and no gap search).
+
+## R59. Why the test lost F1 and where Decide drops gold (19 Nov, dev, $0)
+
+- Test vs val: almost all of the 0.065 gap is F and G (val about 0.85 on 13 items, test 0.50 on 22). Answerable items: single-act 0.81 to 0.755, multi-act 0.51 to 0.57.
+- Decide's raw verdicts from the LLM cache (dev, mini, 217): F (23) got sufficient with IDs 14 times, not_in_context 9; G (18) got sufficient 13, ambiguous 4. Answerable items with not_in_context plus IDs (the case the 18 Nov rule changed): 1, and it held gold. So the rule is not the cause; Decide is confidently wrong, and no verdict rule can catch it.
+- Shown gold Decide dropped (dev decide-mini, 34 answered items, 43 gold пункты): 14 within 3 numbers of a pick, 16 elsewhere in a picked act, 13 in an act Decide did not pick from (21 of the 34 items multi-act).
+- Neighbours of picks among the shown (DECIDE_NEIGHBOURS): picked recall +0.009 / +0.018 / +0.022 for ±1/2/3, with 0.6 / 1.0 / 1.3 extra non-gold. Same as R54; small.
+
+## R60. Decide wording: cover and quote (19 Nov, dev 217, mini, fixed 12 from score-dev-k12, about $2.05 OpenAI)
+
+Switch DECIDE_RULE (strict default, prompt unchanged). Base rerun with current code: eval/score-dev-decide-strict-mini.jsonl ($0.64).
+- quote (each named пункт with copied words; code keeps it only if the words are in it, `graph.proven`): F1 0.565 to 0.574, +0.009 (CI -0.017 to 0.035). Precision +0.015, recall 0.000, status -0.005. F right 11 to 9, G 5 to 6, answerable wrongly stopped 10 = 10. Cited non-gold 0.89 to 0.77. Dropped: Decide quotes real words from related пункты, so the check passes on F questions.
+- cover (name every пункт a complete answer needs, other acts included): stopped at 107 of 217 on the user's OK. F1 -0.029 (CI -0.078 to 0.020), precision -0.037 (breaks the keep rule), recall -0.024, picked gold 0.626 to 0.592, answerable wrongly stopped 5 to 8. Dropped: asking for more пункты added wrong ones and did not recover the dropped gold.
+- Conclusion: neither wording moves Decide's misses. With R59 (confident wrong verdicts), the remaining Decide loss looks like model judgment, not prompt wording. Files: eval/score-dev-decide-quote-mini.jsonl, eval/score-dev-decide-cover-mini.jsonl (partial).
+
+## R61. Decide confidence gate (20 Nov), dropped
+
+Idea: hold a "sufficient" verdict when the probability Decide gives the verdict's first token is low. Script `eval/decide_confidence.py`, gpt-4.1-mini, same 12 пункты as `score-dev-k12`, Decide only, all 217 dev questions, $0.57.
+
+- Decide said "sufficient" on 22 of 42 F/G questions (F 13 of 24, G 9 of 18) and 164 of 175 answerable ones.
+- AUC of doubt, F/G vs answerable: 0.811 overall, but 0.713 among "sufficient" verdicts, which is the only place a gate acts. Below the 0.75 bar.
+- Best threshold t=0.999: catches 12 of 22 wrong "sufficient", holds 27 of 164 answerable. Upper-bound net F1 on dev: +0.009 (t=0.995: +0.006), tuned on the same data. Noise level.
+- Side finding: answerable questions with low confidence score F1 about 0.40 against the run's usual level, so the probability marks weak answers. Usable as a "low confidence" flag in the UI, not as a gate.
+
+## R62. Hand review of F/G questions Decide called sufficient (20 Nov, dev, $0)
+
+22 items from R61. One (s2-a17) was a stale label: gold was fixed to answerable on 17 Nov but `score-dev-k12` still carries the old expected_status, so R61 counts are 21 real (12 F, 9 G).
+- F (12): the gold is right on all 12 (s3-b25 borderline). Pattern: the question asks one specific thing (a price, a deadline, a rate, a VAT exemption, a refund) and Decide answers with a neighbouring general rule that does not state it. 8 of 12 ask a number or date (сколько, срок, до какого числа, минимальная сумма); the cited пункты hold no such value for that case.
+- G (9): gold is ask-back with no citations, so any answer scores 0. In 6 or 7 of the 9 the 12 shown пункты contain every branch (e.g. s3-a14 p-65/66/67, s3-c09 the full time table, s2-d21 the full norms list) and Decide's answer cites exactly them. These are policy cases (17 Nov ask-back decision), not model errors.
+
+## R63. "Asked value" code check on Decide quotes (20 Nov, dev, $0), dropped
+
+Rule: question asks a number or date (сколько, срок, до какого числа, минимальн, по какому курсу) and no quote holds a number, so the verdict becomes not_found. Offline on the cached quote-run decisions (R60, mini, 217 matched).
+- Answerable said sufficient 168, of which 46 ask a value: 0 stopped. F said sufficient 14, 10 ask a value: 1 stopped (s2-c19). G: 0.
+- Why it misses: Decide's quotes do hold numbers, for a different subject. s3-a16 (annual statistics report) quotes "не позднее 25 числа" from a quarterly narcotics report; s3-g11 (connection fee) quotes the 68 sum price per code; s0-11 quotes "в течение одного рабочего дня" for customs clearance, not the transport-type check. The miss is subject mismatch, which only a semantic check can see.
+
+## R64. Rewrite check, gpt-5-mini Decide sample, missed gold inside acts, next options (21 Nov, dev, $0)
+
+Test score stays 0.637 (R58). The test loss analysis (R58, R59) now steers fixes, so a second test run would overstate the system; new fixes are confirmed on dev and val only, and any later test run is reported as a second run influenced by the first.
+
+- Rewrite vs user's words, 76 failed dev items (score-dev-decide-strict-mini): about 72 faithful. Real errors: s2-d07 ДТС became ДТ; s2-b05 ГТД expanded as "Государственной таможенной декларации"; s2-c08 days for delivery became transit storage period; s2-a13 the benefit moved from the company to the foreign partner. Fix candidate: keep abbreviations and terms as written (one prompt line). s2-d05 kept "личных вещей", so that ask-back is the model's.
+- gpt-5-mini Decide (decide-dev-gpt5mini, all 41 F/G plus a seeded random 17 answerable, same 12 пункты): F right 19 of 23, G asked back 13 of 18 (gpt-4.1-mini about 9 and 4), but answerable stopped 9 of 17 (gpt-4.1-mini 2 of the same 17). It moves the stop line, it does not separate better. Not used.
+- Loss on val, gpt-4.1 (R56): gold never shown 0.129, status 0.058, extra citations 0.054, shown not picked 0.044, picked not cited 0.013. Search is the largest bucket.
+- Missed gold inside acts (105 dev questions with cached vectors, SQL search only, 40 gold пункты never returned): act among the 5 searched inside 3 (gold ranks 111, 132, 443 in big acts); act in the hit list but not among the 5 searched 28; act never found 9. For the 28 the act vector search ranks the gold high: 19 of 28 in the act's top 20. Act rank in the hit list for those 28: 6 to 12 for 10 (gold mostly deep), 13 to 21 for 10 (gold all in act top 20), 26 to 59 for 8 (gold in act top 20). The 5 acts come only from the top 30 citations, so these acts are never searched inside.
+- Conclusion: a bigger embedder can help at most the 3 deep cases. The lever is which acts get the inside search.
+- More acts searched inside (same 105 questions, 75 groups; today's 5 acts x 50 kept, next K acts of the wide list add M rows each; gold share in SQL hits, today 0.903; paired 95% CI clustered by group):
+
+| Extra acts x rows | Gold in hits | Diff | 95% CI | New пункты per question |
+|---|---|---|---|---|
+| 5 x 10 | 0.904 | +0.001 | -0.001 to +0.003 | 20.5 |
+| 10 x 10 | 0.913 | +0.009 | +0.000 to +0.019 | 48.6 |
+| 15 x 10 | 0.926 | +0.023 | +0.006 to +0.040 | 82.4 |
+| 15 x 20 | 0.926 | +0.023 | +0.006 to +0.040 | 202.0 |
+| 25 x 10 | 0.929 | +0.026 | +0.008 to +0.044 | 155.5 |
+| 25 x 20 | 0.931 | +0.028 | +0.010 to +0.046 | 356.9 |
+
+  15 x 10 is the knee: +0.023 beyond noise for about 82 more пункты per question for the cross-encoder; 20 rows add nothing over 10.
+- Cross-encoder on Modal, today vs 15 x 10 (same 105 questions, 85.6 more candidates per question, scores cached per text): gold @30 0.842 to 0.850, +0.008 (CI -0.002 to +0.019), 3 questions better, 0 worse; gold @12 (cross-encoder order) 0.762 to 0.763, +0.001 (CI -0.012 to +0.015). The cross-encoder ranks most of the newly found gold below 30. Dropped: search-stage gain does not survive reranking, same pattern as BM25 and keyword-inside-acts (R25, R54). The retrieval loss now sits in the cross-encoder step, not the act choice.
+
+Options, in order: (1) inside search over more acts from the wide list with fewer rows each, measured offline as gold in SQL hits and gold @30 after the cross-encoder (Modal, $0 OpenAI); (2) newer cross-encoder for the 250 to 30 step; (3) act-first search for the 9 never-found; (4) rewrite prompt fix; (5) stack the small positives once on dev and val with the pass rule set first. If none beats noise, stop and report.

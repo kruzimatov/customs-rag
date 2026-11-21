@@ -7,12 +7,13 @@
                                                                   same, but each question gets the пункты BASE gave it
                                                                   (no search, no LLM reranker): prompt changes only pay
                                                                   for the answer step and are compared on equal context
-  python -m eval.score report RUN.jsonl                           offline: status accuracy, citation F1, retrieval recall
+  python -m eval.score report RUN.jsonl [--acceptable EQUIV.jsonl] [--golden dev.jsonl] offline: status accuracy, citation F1, retrieval recall
   python -m eval.score retrieval FINAL.jsonl...                   retrieval only, no chat model: gold in top 8 / top 30
   python -m eval.score test                                       offline self-check
 """
 import sqlite3
 import sys
+import threading
 import time
 import uuid
 from collections import defaultdict
@@ -25,7 +26,7 @@ from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration
 
 from app import config
-from eval.models import FinalItem, RunRow, dump, load
+from eval.models import Equivalent, FinalItem, RunRow, dump, load
 
 CACHE = Path(__file__).parent / ".llm-cache.sqlite"
 
@@ -39,27 +40,41 @@ class TokenUsage(BaseCallbackHandler):
 
     def __init__(self):
         self.input = self.output = 0
+        self.by_model: dict[str, list[int]] = {}
 
     def on_llm_end(self, response, **kwargs):
         for generation in (g for gens in response.generations for g in gens):
-            usage = getattr(getattr(generation, "message", None), "usage_metadata", None) or {}
+            message = getattr(generation, "message", None)
+            usage = getattr(message, "usage_metadata", None) or {}
+            model = (getattr(message, "response_metadata", None) or {}).get("model_name", config.CHAT_MODEL)
+            tokens = self.by_model.setdefault(model, [0, 0])
+            tokens[0] += usage.get("input_tokens", 0)
+            tokens[1] += usage.get("output_tokens", 0)
             self.input += usage.get("input_tokens", 0)
             self.output += usage.get("output_tokens", 0)
 
+    @staticmethod
+    def price(model: str) -> tuple[float, float]:
+        """Dated names like gpt-4.1-2025-04-14 match their base name; the longest match wins."""
+        names = sorted((n for n in config.MODEL_PRICES if model.startswith(n)), key=len, reverse=True)
+        return config.MODEL_PRICES[names[0]] if names else (config.CHAT_PRICE_INPUT, config.CHAT_PRICE_OUTPUT)
+
     @property
     def cost(self):
-        return (self.input * config.CHAT_PRICE_INPUT + self.output * config.CHAT_PRICE_OUTPUT) / 1e6
+        return sum(i * self.price(m)[0] + o * self.price(m)[1] for m, (i, o) in self.by_model.items()) / 1e6
 
 
 class SqliteCache(BaseCache):
     """LLM answers keyed by exact prompt and model settings. Temperature 0, so a repeated prompt needs no new call."""
 
     def __init__(self, path):
-        self.db = sqlite3.connect(path)
+        self.db = sqlite3.connect(path, check_same_thread=False)  # llm.batch calls from worker threads; the lock serialises use
+        self.lock = threading.Lock()
         self.db.execute("CREATE TABLE IF NOT EXISTS llm (prompt TEXT, model TEXT, answer TEXT, PRIMARY KEY (prompt, model))")
 
     def lookup(self, prompt, llm_string):
-        row = self.db.execute("SELECT answer FROM llm WHERE prompt = ? AND model = ?", (prompt, llm_string)).fetchone()
+        with self.lock:
+            row = self.db.execute("SELECT answer FROM llm WHERE prompt = ? AND model = ?", (prompt, llm_string)).fetchone()
         if row is None:
             return None
         generations = loads(row[0], allowed_objects=[ChatGeneration, AIMessage])
@@ -73,8 +88,9 @@ class SqliteCache(BaseCache):
             parsed = g.message.additional_kwargs.get("parsed")
             if hasattr(parsed, "model_dump"):  # structured output: the parser also accepts a plain dict
                 g.message.additional_kwargs["parsed"] = parsed.model_dump()
-        self.db.execute("INSERT OR REPLACE INTO llm VALUES (?, ?, ?)", (prompt, llm_string, dumps(stored)))
-        self.db.commit()
+        with self.lock:
+            self.db.execute("INSERT OR REPLACE INTO llm VALUES (?, ?, ?)", (prompt, llm_string, dumps(stored)))
+            self.db.commit()
 
     def clear(self, **kwargs):
         self.db.execute("DELETE FROM llm")
@@ -96,7 +112,9 @@ def _ask(graph, item, usage) -> RunRow:
         retrieved=[_citation(d.metadata["id"]) for d in state.get("docs", [])],
         answer=state["messages"][-1].content, seconds=round(time.time() - start, 1),
         question=state.get("question"), route=route, candidates=state.get("candidates", []) if "retrieve" in route else [],
-        best_similarity=max((d.metadata["best_similarity"] for d in docs), default=None) if "retrieve" in route else None)
+        best_similarity=max((d.metadata["best_similarity"] for d in docs), default=None) if "retrieve" in route else None,
+        selected=[_citation(i) for i in state.get("selected") or []],
+        pieces=[d.metadata["piece"] for d in docs if "#" in d.metadata.get("piece", "")])
 
 
 def _trace(chunks):
@@ -117,15 +135,15 @@ class FixedContext:
         self.rows = {r.question: r for r in load(base, RunRow) if r.question and r.retrieved}
         self.real, self.missed = real, 0
 
-    def __call__(self, question):
+    def __call__(self, question, user=None, parts=()):
         from app.retrieval import fetch_documents
 
         row = self.rows.get(question)
         if row is None:
             self.missed += 1
-            return self.real(question)
+            return self.real(question, user, parts)
         docs = [d.model_copy(update={"metadata": {**d.metadata, "best_similarity": row.best_similarity or 0}})
-                for d in fetch_documents(row.retrieved[:config.TOP_K])]
+                for d in fetch_documents(row.retrieved[:config.TOP_K], row.pieces)]
         return docs, [d.metadata["id"] for d in docs], row.candidates
 
 
@@ -175,20 +193,29 @@ def retrieval(*files):
         print(f"  top {k}: gold пункт {point} ({point / len(items):.0%}), gold document {doc} ({doc / len(items):.0%})")
 
 
-def f1(gold, cited):
-    gold, cited = set(gold), set(cited)
+def f1(gold, cited, valid: dict[str, str | None] | None = None):
+    """valid: hand-judged cited ids outside the gold; they count for precision, and for recall only when they stand for a gold id."""
+    gold, cited, valid = set(gold), set(cited), valid or {}
     if not gold and not cited:
         return 1.0, 1.0, 1.0
-    hit = len(gold & cited)
-    precision = hit / len(cited) if cited else 0.0
-    recall = hit / len(gold) if gold else 0.0
-    return precision, recall, (2 * precision * recall / (precision + recall) if hit else 0.0)
+    precision = len(cited & (gold | valid.keys())) / len(cited) if cited else 0.0
+    recall = len(gold & (cited | {valid[c] for c in cited & valid.keys()})) / len(gold) if gold else 0.0
+    return precision, recall, (2 * precision * recall / (precision + recall) if precision and recall else 0.0)
 
 
-def _scores(row):
+def accepted(path) -> dict[str, dict[str, str | None]]:
+    """Per item: cited id to the gold id it stands for (None when it is extra-valid), from an equivalents file."""
+    out = defaultdict(dict)
+    for e in load(path, Equivalent):
+        if e.label in ("same", "extra-valid"):
+            out[e.item][e.cited] = e.gold
+    return out
+
+
+def _scores(row, valid=None):
     """(status right, precision, recall, F1, retrieval recall or None). Citation scores are 0 when the status is wrong."""
     right = row.status == row.expected_status
-    precision, recall, f = f1(row.gold, row.cited) if right else (0.0, 0.0, 0.0)
+    precision, recall, f = f1(row.gold, row.cited, valid) if right else (0.0, 0.0, 0.0)
     retrieved = len(set(row.gold) & set(row.retrieved)) / len(row.gold) if row.gold else None
     return right, precision, recall, f, retrieved
 
@@ -200,14 +227,22 @@ def _line(name, scores):
     return f"{name:<6}{len(scores):>4}{mean(0):>8.2f}{mean(1):>7.2f}{mean(2):>8.2f}{mean(3):>7.2f}{retr:>8.2f}"
 
 
-def report(path):
-    by_type = defaultdict(list)
-    for row in load(path, RunRow):
+def report(path, acceptable=None, golden=None):
+    """With an equivalents file, a last line rescores counting hand-judged valid extra citations.
+    With a golden file, rows are scored against its current citations (gold fixed after the run)."""
+    rows, by_type = load(path, RunRow), defaultdict(list)
+    if golden:
+        gold = {item.id: item.citations for item in load(golden, FinalItem)}
+        rows = [row.model_copy(update={"gold": gold.get(row.id, row.gold)}) for row in rows]
+    for row in rows:
         by_type[row.type].append(_scores(row))
     print(f"{'type':<6}{'n':>4}{'status':>8}{'prec':>7}{'recall':>8}{'F1':>7}{'retr@8':>8}")
     for name in sorted(by_type):
         print(_line(name, by_type[name]))
     print(_line("all", [s for scores in by_type.values() for s in scores]))
+    if acceptable:
+        valid = accepted(acceptable)
+        print(_line("valid", [_scores(row, valid.get(row.id)) for row in rows]))
 
 
 def selftest():
@@ -216,6 +251,8 @@ def selftest():
     assert f1(["a", "b"], ["a"]) == (1.0, 0.5, 2 / 3)
     assert f1([], []) == (1.0, 1.0, 1.0)
     assert f1(["a"], []) == (0.0, 0.0, 0.0)
+    assert f1(["a", "b"], ["a", "x"], {"x": None}) == (1.0, 0.5, 2 / 3)
+    assert f1(["a", "b"], ["y", "z"], {"y": "b"}) == (0.5, 0.5, 0.5)
     assert _citation("lex-1/main/p-2#3") == "lex-1/main/p-2"
     import tempfile
 
@@ -235,9 +272,9 @@ def selftest():
 if __name__ == "__main__":
     cmd, *args = sys.argv[1:] or ["help"]
     options = {}
-    for name in ("--limit", "--fixed"):
+    for name in ("--limit", "--fixed", "--acceptable", "--golden"):
         if name in args:
             at = args.index(name)
             options[name[2:]], args = args[at + 1], args[:at] + args[at + 2:]
-    commands = {"run": lambda *a: run(*a, **options), "report": report, "retrieval": retrieval, "test": selftest}
+    commands = {"run": lambda *a: run(*a, **options), "report": lambda *a: report(*a, **options), "retrieval": retrieval, "test": selftest}
     commands[cmd](*args) if cmd in commands else print(__doc__)
