@@ -1,204 +1,408 @@
-{"item": "s3-a01", "cited": "lex-3133239/pril-1/p-2", "label": "no", "why": "same text, but the instruction for imported goods; the question is an export"}
-{"item": "s3-a01", "cited": "lex--7853169/pril-1/p-5", "label": "no", "why": "structure of the two sheets; text cut before the multi-goods rule"}
-{"item": "s3-a02", "cited": "lex-4294054/pril-1/p-17", "label": "no", "why": "customs inspection steps, not certification of a batch"}
-{"item": "s3-a02", "cited": "lex-7816457/pril-1/p-45", "label": "no", "why": "risk-based inspection, not certification"}
-{"item": "s3-a02", "cited": "lex-7816457/pril-1/p-70", "label": "no", "why": "inspection duties, not certification"}
-{"item": "s4-g01", "cited": "lex-1155329/pril-1/p-55", "label": "no", "why": "seizure order left to other law; does not say what happens"}
-{"item": "s3-a04", "cited": "lex-279301/pril-1/p-9", "label": "no", "why": "older certificate procedure; gold is the current permit passport"}
-{"item": "s3-a04", "cited": "lex-279301/pril-1/p-12", "label": "no", "why": "ownership documents, not the asked permit or its term"}
-{"item": "s3-a04", "cited": "lex-279301/pril-1/p-25", "label": "no", "why": "agency may request expert opinion"}
-{"item": "s3-a09", "cited": "lex-4812424/pril-1/p-16", "label": "extra-valid", "why": "settlements only through own account in an Uzbek bank: answers where the money must come from"}
-{"item": "s1-a05", "cited": "lex-2109331/main/p-3", "label": "extra-valid", "why": "illegal transit of liquefied gas is confiscated: same subject, settles the question"}
-{"item": "s2-b14", "cited": "lex-2336047/pril-1/p-6", "label": "extra-valid", "why": "state-language marking must be full and accurate"}
-{"item": "s2-b14", "cited": "lex-2336047/pril-1/p-7", "label": "extra-valid", "why": "what the marking must contain"}
-{"item": "s2-b14", "cited": "lex-2336047/pril-1/p-8", "label": "extra-valid", "why": "no sticker over the maker's marking"}
-{"item": "s2-b14", "cited": "lex-2166788/main/p-5", "label": "no", "why": "general content of tare marking, older act"}
-{"item": "s2-b08", "cited": "lex-6266709/pril-5/p-4", "label": "same", "gold": "lex-6266709/main/p-4", "why": "both: importers get marking codes from the operator on request"}
-{"item": "s2-b08", "cited": "lex-6266709/pril-5/p-14", "label": "extra-valid", "why": "where imported drinks get the identification mark"}
-{"item": "s2-b08", "cited": "lex-6266709/pril-5/p-26", "label": "no", "why": "aggregation detail"}
-{"item": "s2-b08", "cited": "lex-6266709/pril-5/p-27", "label": "no", "why": "code format detail"}
-{"item": "s2-b08", "cited": "lex-6266709/pril-5/p-29", "label": "no", "why": "aggregation detail"}
-{"item": "s3-a12", "cited": "lex-5313465/pril-1/p-17", "label": "no", "why": "three days for a customs notice; question is a tax request"}
-{"item": "s3-a13", "cited": "lex-2275605/pril-1/p-5", "label": "extra-valid", "why": "kerosene goes under re-export: a step of the asked procedure"}
-{"item": "s3-a13", "cited": "lex-2275605/pril-1/p-17", "label": "extra-valid", "why": "one declaration per aircraft batch"}
-{"item": "s3-a13", "cited": "lex-2275605/pril-1/p-18", "label": "extra-valid", "why": "how to declare it under re-export after refuelling"}
-{"item": "s3-a13", "cited": "lex-2275605/pril-1/p-10", "label": "no", "why": "legal status in the truck, not a step"}
-{"item": "s3-a13", "cited": "lex-2275605/pril-1/p-12", "label": "no", "why": "who controls, not a step for the company"}
-{"item": "s2-b21", "cited": "lex-4784923/pril-1/p-30", "label": "no", "why": "warehouse licensee duties"}
-{"item": "s2-b21", "cited": "lex-5936145/pril-6/p-7", "label": "no", "why": "digital marking of medicines, not state-language labels"}
-{"item": "s3-a18", "cited": "lex-2441652/pril-6/p-9", "label": "extra-valid", "why": "coefficient K limits: the asked main indicator"}
-{"item": "s4-g04", "cited": "lex-2441652/pril-6/p-31", "label": "no", "why": "owner duties; text cut before any term"}
-{"item": "s3-a20", "cited": "lex-6427764/pril-1/p-42", "label": "no", "why": "veterinary permit application, other procedure"}
-{"item": "s3-a20", "cited": "lex-6427764/pril-1/p-44", "label": "no", "why": "six working days for a veterinary permit, not the breeding certificate"}
-{"item": "s3-a25", "cited": "lex-31497/main/st-8", "label": "extra-valid", "why": "transit of special goods needs a permit from the Cabinet or its body"}
-{"item": "s3-a11", "cited": "lex-5205248/pril-2/p-2", "label": "no", "why": "samples exemption is from the digital marking rules, not state-language labels"}
-{"item": "s3-b10", "cited": "lex-249633/pril-4", "label": "extra-valid", "why": "stage scheme for the dangerous-goods transit permit: the asked steps"}
-{"item": "s3-b10", "cited": "lex-1912510/pril-1", "label": "no", "why": "general transit routes for foreign carriers"}
-{"item": "s3-b10", "cited": "lex-249633/pril-1/p-23", "label": "no", "why": "one list entry, cadmium cyanide"}
-{"item": "s3-b10", "cited": "lex-249633/pril-1/p-29", "label": "no", "why": "one list entry, copper cyanide"}
-{"item": "s3-b01", "cited": "lex-7080176/pril-10/p-14", "label": "no", "why": "manufacturer quality control, not export internal control"}
-{"item": "s2-c07", "cited": "lex-2815342/pril-15/p-15", "label": "no", "why": "refusal grounds for another permit in the same act, not the transit permit"}
-{"item": "s1-a01", "cited": "lex-2876352/main/st-61", "label": "no", "why": "definition of temporary import; does not settle processing materials"}
-{"item": "s1-a01", "cited": "lex-2876352/main/st-64", "label": "no", "why": "two-year term, not asked"}
-{"item": "s1-a04", "cited": "lex-2876352/main/st-64", "label": "no", "why": "temporary import term, wrong regime"}
-{"item": "s1-a09", "cited": "lex-2316398/pril-1/p-176", "label": "no", "why": "general: all cargo is cleared"}
-{"item": "s1-a09", "cited": "lex-2441652/pril-1/p-3", "label": "no", "why": "general: follow customs law"}
-{"item": "s1-a09", "cited": "lex-31497/main/st-16", "label": "no", "why": "special goods only"}
-{"item": "s1-a09", "cited": "lex-451458/pril-2/p-3", "label": "no", "why": "cargo document list, not transit steps"}
-{"item": "s2-a01", "cited": "lex-2876352/main/st-160", "label": "no", "why": "Uzbek residents taking goods out"}
-{"item": "s2-a01", "cited": "lex-451458/pril-2/p-2", "label": "no", "why": "carrier vehicle documents"}
-{"item": "s2-a01", "cited": "lex-7357259/pril-3/p-11", "label": "no", "why": "website registration for a service"}
-{"item": "s2-a08", "cited": "lex-2876352/main/st-158", "label": "no", "why": "foreign individuals; the club is an organisation"}
-{"item": "s2-a08", "cited": "lex-2876352/main/st-61", "label": "no", "why": "definition only"}
-{"item": "s2-a08", "cited": "lex-2924953/pril-16", "label": "no", "why": "payment code list"}
-{"item": "s3-b13", "cited": "lex-5756525/pril-1/p-49", "label": "partial", "gold": "lex-2876352/main/st-224", "why": "same duty to notify customs, but from the TIR carnet rules; the question does not say TIR"}
-{"item": "s3-b13", "cited": "lex-5756525/pril-1/p-50", "label": "extra-valid", "why": "what customs does next: explanation note, checks"}
-{"item": "s3-b13", "cited": "lex-5756525/pril-1/p-52", "label": "extra-valid", "why": "later operations under customs control"}
-{"item": "s3-b13", "cited": "lex-5179291/pril-1/p-28", "label": "no", "why": "escort officers' duties"}
-{"item": "s1-a02", "cited": "lex-5408754/pril-1/p-15", "label": "no", "why": "transit declaration registration"}
-{"item": "s3-c07", "cited": "lex-5408754/pril-1/p-11", "label": "no", "why": "30 minutes rule is for transit declarations"}
-{"item": "s3-h09", "cited": "lex-2876352/main/st-18/p-1", "label": "no", "why": "documents at the border, not prior information"}
-{"item": "s3-h09", "cited": "lex-451458/pril-2/p-2", "label": "no", "why": "vehicle documents"}
-{"item": "s3-h09", "cited": "lex-451458/pril-2/p-3", "label": "no", "why": "cargo documents"}
-{"item": "s3-h09", "cited": "lex-4587239/pril-1/p-7", "label": "no", "why": "driver presents permit and waybill"}
-{"item": "s3-h09", "cited": "lex-6524632/pril-1/p-10", "label": "no", "why": "documents for road transport"}
-{"item": "s0-06", "cited": "lex-5871129/pril-25", "label": "no", "why": "oversize cargo permit"}
-{"item": "s1-b18", "cited": "lex-5408754/pril-1/p-41", "label": "no", "why": "60 days after a provisional declaration, other mechanism"}
-{"item": "s1-b19", "cited": "lex-2876352/main/st-329", "label": "no", "why": "general deferral rule, not the AEO term"}
-{"item": "s1-b19", "cited": "lex-4966540/pril-1/p-20", "label": "no", "why": "security AEO certificate; question is customs AEO"}
-{"item": "s2-b09", "cited": "lex-5936141/pril-5/p-24", "label": "extra-valid", "why": "import aggregated code for home appliances ordered before clearance"}
-{"item": "s2-b09", "cited": "lex-4784923/pril-1/p-30", "label": "no", "why": "warehouse licensee duties"}
-{"item": "s2-d14", "cited": "lex-5592820/pril-1/p-13", "label": "no", "why": "warehouse owner notices discrepancies"}
-{"item": "s2-d14", "cited": "lex-5592820/pril-1/p-45", "label": "no", "why": "warehouse owner duties"}
-{"item": "s2-d13", "cited": "lex-5941961/pril-1/p-111", "label": "extra-valid", "why": "extra time for value documents and its maximum: the asked limit"}
-{"item": "s2-d13", "cited": "lex-5740092/pril-1/p-19", "label": "no", "why": "60 days after release, other act"}
-{"item": "s2-d24", "cited": "lex-5941961/pril-1/p-81", "label": "extra-valid", "why": "what customs does when buyer and seller are related: the follow-up case"}
-{"item": "s2-a09", "cited": "lex-2876352/main/st-297/p-16", "label": "no", "why": "general tariff privileges"}
-{"item": "s2-a09", "cited": "lex-2876352/main/st-81", "label": "no", "why": "exported waste is exempt; question is waste kept in Uzbekistan"}
-{"item": "s2-a09", "cited": "lex-7711036/pril-1/p-56", "label": "no", "why": "exported waste is exempt; question is waste kept in Uzbekistan"}
-{"item": "s2-c08", "cited": "lex-2316398/pril-1/p-105", "label": "no", "why": "carrier storage of unclaimed air cargo"}
-{"item": "s2-c08", "cited": "lex-2316398/pril-1/p-106", "label": "no", "why": "unclaimed cargo"}
-{"item": "s2-c08", "cited": "lex-2316398/pril-1/p-107", "label": "no", "why": "return costs"}
-{"item": "s2-c08", "cited": "lex-2876352/main/st-85", "label": "no", "why": "temporary storage term, not transit"}
-{"item": "s2-c08", "cited": "lex-2924953/pril-1/p-22", "label": "no", "why": "declaration box filling"}
-{"item": "s2-c08", "cited": "lex-55599/main/st-106", "label": "no", "why": "unclaimed cargo, air code"}
-{"item": "s2-d09", "cited": "lex-2876352/main/st-63", "label": "extra-valid", "why": "documents filed for temporary import: the asked attachments"}
-{"item": "s2-d09", "cited": "lex-2924953/part-3/p-32", "label": "no", "why": "which boxes to fill"}
-{"item": "s2-d09", "cited": "lex-7912456/pril-1/p-14", "label": "no", "why": "box filling of the payment schedule"}
-{"item": "s3-b04", "cited": "lex-6605259/main/st-58", "label": "extra-valid", "why": "passes for anyone doing business at a checkpoint, from the Border troops"}
-{"item": "s3-b04", "cited": "lex-2920911/pril-1/p-10", "label": "no", "why": "opening a new checkpoint"}
-{"item": "s3-b04", "cited": "lex-2920911/pril-1/p-14", "label": "no", "why": "opening a new checkpoint"}
-{"item": "s3-b04", "cited": "lex-2920911/pril-1/p-15", "label": "no", "why": "opening a new checkpoint"}
-{"item": "s2-a07", "cited": "lex-2876352/main/st-61", "label": "no", "why": "definition only"}
-{"item": "s2-a07", "cited": "lex-2876352/main/st-64", "label": "no", "why": "general two-year term, not the exhibition exemption term"}
-{"item": "s2-a07", "cited": "lex-2876352/main/st-65", "label": "no", "why": "points to the list; the list is the gold"}
-{"item": "s2-a11", "cited": "lex-7484114/pril-1", "label": "no", "why": "norms for individuals' personal goods"}
-{"item": "s2-a11", "cited": "lex-7484114/pril-3/p-9", "label": "no", "why": "criteria for personal goods"}
-{"item": "s2-a23", "cited": "lex-4674893/main/st-246/p-7", "label": "no", "why": "library exchange and state film imports"}
-{"item": "s2-a13", "cited": "lex-3056981/main/p-4", "label": "no", "why": "SEZ decree terms, not the foreign-investment benefit"}
-{"item": "s2-a13", "cited": "lex-3160012/pril-5/p-3", "label": "no", "why": "SEZ terms"}
-{"item": "s2-a24", "cited": "lex-3160012/pril-5/p-6", "label": "same", "gold": "lex-4674893/main/st-474", "why": "both: benefit term counts from the SEZ participant certificate date"}
-{"item": "s2-a24", "cited": "lex-3160012/pril-5/p-2", "label": "extra-valid", "why": "SEZ participants are exempt from land and property tax"}
-{"item": "s2-d03", "cited": "lex--7853169/pril-1/p-7", "label": "extra-valid", "why": "no erasures on a paper ДТС; unclear ones are not accepted: the answer"}
-{"item": "s2-d03", "cited": "lex-5756525/pril-1/p-38", "label": "no", "why": "TIR carnet corrections"}
-{"item": "s2-d07", "cited": "lex-2924953/pril-1/p-17", "label": "no", "why": "extra sheets of the ГТД, not the ДТС"}
-{"item": "s2-d07", "cited": "lex-2924953/pril-1/p-19", "label": "no", "why": "four copies of the ГТД, not the ДТС"}
-{"item": "s3-b16", "cited": "lex-1498818/pril-1/p-25", "label": "no", "why": "treasury bonds accounting; not abandoned goods"}
-{"item": "s3-b17", "cited": "lex-2876352/main/st-196", "label": "extra-valid", "why": "customs may search a person in the airport customs zone"}
-{"item": "s3-b17", "cited": "lex-55599/main/st-92", "label": "no", "why": "general flight security checks"}
-{"item": "s3-b17", "cited": "lex-7816457/pril-1/p-103", "label": "no", "why": "room conditions of a personal search"}
-{"item": "s3-b18", "cited": "lex-7080176/pril-1/p-91", "label": "extra-valid", "why": "if the regulation is silent, keep at least one year: the answer"}
-{"item": "s3-b18", "cited": "lex-7080176/pril-1/p-90", "label": "extra-valid", "why": "terms are set in technical regulations"}
-{"item": "s3-b18", "cited": "lex-7080176/pril-10/p-58", "label": "no", "why": "same rule in another appendix"}
-{"item": "s3-b18", "cited": "lex-7080176/pril-15/p-66", "label": "no", "why": "management system certification records"}
-{"item": "s3-l14", "cited": "lex-7080176/part-26/p-47", "label": "extra-valid", "why": "what the applicant does when the certificate is suspended"}
-{"item": "s3-l14", "cited": "lex-7080176/pril-1/p-21", "label": "extra-valid", "why": "failed tests: work suspended until defects are fixed"}
-{"item": "s3-b22", "cited": "lex-3500042/pril-5", "label": "no", "why": "banned list; R-22 is on the permit list"}
-{"item": "s3-b23", "cited": "lex-3540097/pril-1/p-30", "label": "extra-valid", "why": "quarantine goods in transit are controlled: answers the first turn"}
-{"item": "s3-b23", "cited": "lex-2316398/pril-1/p-176", "label": "no", "why": "general"}
-{"item": "s3-c03", "cited": "lex-5788310/pril-1/p-23", "label": "no", "why": "customs payments for parcels"}
-{"item": "s3-c03", "cited": "lex-5788310/pril-1/p-26", "label": "no", "why": "parcel clearance"}
-{"item": "s3-c03", "cited": "lex-5788310/pril-1/p-31", "label": "no", "why": "outgoing parcels"}
-{"item": "s2-a03", "cited": "lex-2876352/main/st-297/p-13", "label": "no", "why": "general tariff privileges"}
-{"item": "s2-a03", "cited": "lex-5131865/main/p-2", "label": "no", "why": "procedure for another list"}
-{"item": "s2-a03", "cited": "lex-5131865/pril-1/p-1", "label": "no", "why": "procedure for another list"}
-{"item": "s2-a03", "cited": "lex-5131865/pril-1/p-15", "label": "no", "why": "procedure for another list"}
-{"item": "s2-a03", "cited": "lex-5131865/pril-1/p-16", "label": "no", "why": "procedure for another list"}
-{"item": "s2-a03", "cited": "lex-5131865/pril-1/p-17", "label": "no", "why": "procedure for another list"}
-{"item": "s3-c04", "cited": "lex-3841963/main/st-14", "label": "no", "why": "how a court recognises extremism"}
-{"item": "s3-c08", "cited": "lex-3916470/pril-15/p-3", "label": "no", "why": "same wording in the form for another transport"}
-{"item": "s3-c08", "cited": "lex-3916470/pril-3/p-3", "label": "no", "why": "same wording in the form for another transport"}
-{"item": "s3-d10", "cited": "lex-7080176/part-26/p-22", "label": "extra-valid", "why": "applicant may submit reports from labs accredited in the national system: answers the first turn"}
-{"item": "s3-d10", "cited": "lex-6194223/pril-1/p-16", "label": "extra-valid", "why": "for medicines the applicant may submit test reports: the follow-up"}
-{"item": "s3-d10", "cited": "lex-337775/pril-1/p-6", "label": "no", "why": "mutual recognition between labs, older act"}
-{"item": "s3-d10", "cited": "lex-7080176/part-26/p-6", "label": "no", "why": "mutual recognition between labs"}
-{"item": "s3-d10", "cited": "lex-7080176/pril-20/p-11", "label": "no", "why": "foreign labs when none exist locally"}
-{"item": "s0-02", "cited": "lex-4806558/pril-1/p-9", "label": "no", "why": "passenger baggage declaration"}
-{"item": "s0-03", "cited": "lex-2316398/pril-1/p-3", "label": "no", "why": "air carriage rules"}
-{"item": "s0-03", "cited": "lex-2441652/pril-1/p-4", "label": "no", "why": "does not say which rules win"}
-{"item": "s0-01", "cited": "lex-5563048/main/st-28", "label": "no", "why": "general state control at checkpoints"}
-{"item": "s0-01", "cited": "lex-7357259/pril-3/p-19", "label": "no", "why": "order of checks for a paid service"}
-{"item": "s0-09", "cited": "lex-6524632/pril-1/p-10", "label": "extra-valid", "why": "permits and waybill the driver must have: answers what the driver shows"}
-{"item": "s0-09", "cited": "lex-451458/pril-2/p-3", "label": "no", "why": "cargo document list from another act"}
-{"item": "s0-15", "cited": "lex-5563048/main/st-24", "label": "extra-valid", "why": "definition of transit carriage: answers the first turn"}
-{"item": "s1-b12", "cited": "lex-6201435/pril-1", "label": "no", "why": "another list; gold is a different act (see remap)"}
-{"item": "s1-b13", "cited": "lex-6201435/pril-3", "label": "no", "why": "another list; gold is a different act (see remap)"}
-{"item": "s3-b11", "cited": "lex-3160012/pril-9/p-11", "label": "same", "gold": "lex-4737514/main/st-24", "why": "both list what the SEZ directorate does; the cited one is the Urgut rule itself"}
-{"item": "s1-b15", "cited": "lex-7387486/part-2/p-2", "label": "no", "why": "AEO amendments, not transfer of the certificate"}
-{"item": "s2-b05", "cited": "lex-5205248/pril-8/p-10", "label": "no", "why": "local production ban, not import"}
-{"item": "s2-b05", "cited": "lex-5205248/pril-8/p-28", "label": "no", "why": "aggregation date, not the declaration rule"}
-{"item": "s2-b05", "cited": "lex-5205248/pril-8/p-29", "label": "no", "why": "aggregation efficiency"}
-{"item": "s2-b05", "cited": "lex-5936141/pril-7/p-6", "label": "no", "why": "amendment about warehouse marking"}
-{"item": "s2-b11", "cited": "lex-7048763/pril-6/p-22", "label": "no", "why": "fertilisers must be marked; no start date"}
-{"item": "s2-b11", "cited": "lex-7468249/pril-6/p-22", "label": "no", "why": "fertilisers must be marked; no start date"}
-{"item": "s2-b11", "cited": "lex-7468249/pril-6/p-3", "label": "no", "why": "licensing amendment"}
-{"item": "s2-b18", "cited": "lex-5205248/main/p-3", "label": "no", "why": "operator's code fee, not the service provider price"}
-{"item": "s3-g10", "cited": "lex-5205248/pril-2/p-56", "label": "extra-valid", "why": "how the operator forms the aggregated import code"}
-{"item": "s3-g10", "cited": "lex-5205248/pril-8/p-28", "label": "no", "why": "aggregation date"}
-{"item": "s2-b02", "cited": "lex-5936141/pril-5/p-28", "label": "extra-valid", "why": "code goes on consumer packaging, on the unit optional"}
-{"item": "s2-b02", "cited": "lex-5936141/pril-5/p-27", "label": "no", "why": "place of application"}
-{"item": "s2-b24", "cited": "lex-5936141/pril-5/p-30", "label": "no", "why": "size of the code field"}
-{"item": "s2-a02", "cited": "lex-4643161/pril-1/p-35", "label": "no", "why": "origin ruling"}
-{"item": "s2-a02", "cited": "lex-6392314/main/st-27", "label": "no", "why": "definition of certificate"}
-{"item": "s2-a02", "cited": "lex-6392314/main/st-29", "label": "no", "why": "applicant rights"}
-{"item": "s2-a02", "cited": "lex-7840540/pril-1/p-7", "label": "no", "why": "general scope of sanitary conclusions"}
-{"item": "s2-a25", "cited": "lex-5980252/main/p-7", "label": "no", "why": "ministry task"}
-{"item": "s2-a25", "cited": "lex-5980252/pril-1/p-5", "label": "no", "why": "amendment text cut; support for re-export not shown"}
-{"item": "s2-c14", "cited": "lex-6334883/pril-1/p-20", "label": "extra-valid", "why": "control bodies at departure check and mark: a step before acceptance"}
-{"item": "s2-c14", "cited": "lex-6334883/pril-1/p-15", "label": "no", "why": "legal status of the declaration"}
-{"item": "s2-c04", "cited": "lex-7357259/pril-3/p-16", "label": "no", "why": "payment for a checkpoint service"}
-{"item": "s1-b01", "cited": "lex-7556615/pril-1/p-12", "label": "no", "why": "rules for rulings on benefits; the question is an origin ruling"}
-{"item": "s1-b02", "cited": "lex-7556615/pril-1/p-2", "label": "no", "why": "rules for rulings on benefits; the question is an origin ruling"}
-{"item": "s1-b05", "cited": "lex-6845307/pril-1/p-14", "label": "extra-valid", "why": "a website application goes into the customs system: a step"}
-{"item": "s1-b07", "cited": "lex-6845307/pril-1/p-29", "label": "no", "why": "refusal of the ruling itself; question is refusal to consider"}
-{"item": "s1-b07", "cited": "lex-7080176/part-26/p-18", "label": "no", "why": "certification body review"}
-{"item": "s1-b03", "cited": "lex-7556615/pril-1/p-21", "label": "no", "why": "same text, but the rules for rulings on benefits; the question is an origin ruling"}
-{"item": "s1-b06", "cited": "lex-6845307/pril-1/p-25", "label": "extra-valid", "why": "invoice for the ruling fee after it is taken"}
-{"item": "s1-b06", "cited": "lex-6845307/pril-1/p-23", "label": "no", "why": "no fee for considering; question is the ruling fee"}
-{"item": "s2-b23", "cited": "lex-4674893/main/st-227¹", "label": "no", "why": "fiscal integration offence, not selling without a scanner"}
-{"item": "s2-c02", "cited": "lex-1912510/pril-1", "label": "no", "why": "general routes for foreign carriers"}
-{"item": "s2-c02", "cited": "lex-7180781/pril-1/p-3", "label": "no", "why": "tobacco transit permit request, not crossing points"}
-{"item": "s2-c15", "cited": "lex-6951640/main/p-9", "label": "extra-valid", "why": "tobacco transit requirements from 1 Sep 2024"}
-{"item": "s2-c15", "cited": "lex-6334883/pril-1/p-13", "label": "no", "why": "general transit declaration documents"}
-{"item": "s2-d01", "cited": "lex-4966540/pril-1/p-39", "label": "no", "why": "appeal clause of the AEO rules"}
-{"item": "s2-d01", "cited": "lex-5796669/pril-1/p-48", "label": "no", "why": "appeal clause of other rules"}
-{"item": "s2-d01", "cited": "lex-6845307/pril-1/p-46", "label": "no", "why": "appeal clause of the origin ruling rules"}
-{"item": "s2-d01", "cited": "lex-7556615/pril-1/p-46", "label": "no", "why": "appeal clause of the origin ruling rules"}
-{"item": "s2-d11", "cited": "lex-7484114/pril-3/p-11", "label": "no", "why": "rule for trips under two days; this trip is a week"}
-{"item": "s2-d04", "cited": "lex-7912456/pril-1/p-7", "label": "no", "why": "when to change the schedule, not the fee"}
-{"item": "s2-d15", "cited": "lex-7912456/pril-1/p-14", "label": "extra-valid", "why": "how the declarant fills the schedule boxes"}
-{"item": "s2-d15", "cited": "lex-7912456/pril-1/p-3", "label": "extra-valid", "why": "when the schedule is submitted"}
-{"item": "s4-c17", "cited": "lex-2876352/main/st-62", "label": "extra-valid", "why": "conditions for temporary import; no separate customs permit"}
-{"item": "s4-c17", "cited": "lex-7556615/pril-1/p-3", "label": "no", "why": "origin ruling timing"}
-{"item": "s4-d15", "cited": "lex-5429990/pril-18", "label": "extra-valid", "why": "stage scheme for prior information: the asked steps"}
-{"item": "s4-d15", "cited": "lex-2876352/main/st-267", "label": "no", "why": "short declaration"}
-{"item": "s4-d15", "cited": "lex-3844565/pril-1/p-8", "label": "no", "why": "short declaration"}
-{"item": "s4-d15", "cited": "lex-5408754/pril-1/p-11", "label": "no", "why": "transit declaration arrival"}
-{"item": "s4-d15", "cited": "lex-5592820/part-5/p-8", "label": "no", "why": "short declaration"}
-{"item": "s3-o06", "cited": "lex-2815342/pril-15/p-2", "label": "no", "why": "closed customs warehouse permit; question is own warehouse"}
-{"item": "s3-o06", "cited": "lex-2815342/pril-15/p-5", "label": "no", "why": "closed customs warehouse"}
-{"item": "s3-o06", "cited": "lex-2815342/pril-18", "label": "no", "why": "form"}
-{"item": "s3-o06", "cited": "lex-4784923/pril-1/p-30", "label": "no", "why": "warehouse licensee duties"}
-{"item": "s4-c07", "cited": "lex-196032/pril-1/p-2", "label": "no", "why": "proceeds credited to accounts; not mandatory sale"}
-{"item": "s4-c07", "cited": "lex-196032/pril-1/p-9", "label": "no", "why": "responsibility for proceeds"}
-{"item": "s3-h01", "cited": "lex-5308718/pril-1/p-26", "label": "no", "why": "export of goods, other case"}
+{"item":"s3-a01","cited":"lex-3133239/pril-1/p-2","label":"no","why":"same text, but the instruction for imported goods; the question is an export"}
+{"item":"s3-a01","cited":"lex--7853169/pril-1/p-5","label":"no","why":"structure of the two sheets; text cut before the multi-goods rule"}
+{"item":"s3-a02","cited":"lex-4294054/pril-1/p-17","label":"no","why":"customs inspection steps, not certification of a batch"}
+{"item":"s3-a02","cited":"lex-7816457/pril-1/p-45","label":"no","why":"risk-based inspection, not certification"}
+{"item":"s3-a02","cited":"lex-7816457/pril-1/p-70","label":"no","why":"inspection duties, not certification"}
+{"item":"s4-g01","cited":"lex-1155329/pril-1/p-55","label":"no","why":"seizure order left to other law; does not say what happens"}
+{"item":"s3-a04","cited":"lex-279301/pril-1/p-9","label":"no","why":"older certificate procedure; gold is the current permit passport"}
+{"item":"s3-a04","cited":"lex-279301/pril-1/p-12","label":"no","why":"ownership documents, not the asked permit or its term"}
+{"item":"s3-a04","cited":"lex-279301/pril-1/p-25","label":"no","why":"agency may request expert opinion"}
+{"item":"s3-a09","cited":"lex-4812424/pril-1/p-16","label":"extra-valid","why":"settlements only through own account in an Uzbek bank: answers where the money must come from"}
+{"item":"s1-a05","cited":"lex-2109331/main/p-3","label":"extra-valid","why":"illegal transit of liquefied gas is confiscated: same subject, settles the question"}
+{"item":"s2-b14","cited":"lex-2336047/pril-1/p-6","label":"extra-valid","why":"state-language marking must be full and accurate"}
+{"item":"s2-b14","cited":"lex-2336047/pril-1/p-7","label":"extra-valid","why":"what the marking must contain"}
+{"item":"s2-b14","cited":"lex-2336047/pril-1/p-8","label":"extra-valid","why":"no sticker over the maker's marking"}
+{"item":"s2-b14","cited":"lex-2166788/main/p-5","label":"no","why":"general content of tare marking, older act"}
+{"item":"s2-b08","cited":"lex-6266709/pril-5/p-4","label":"same","why":"both: importers get marking codes from the operator on request","gold":"lex-6266709/main/p-4"}
+{"item":"s2-b08","cited":"lex-6266709/pril-5/p-14","label":"extra-valid","why":"where imported drinks get the identification mark"}
+{"item":"s2-b08","cited":"lex-6266709/pril-5/p-26","label":"no","why":"aggregation detail"}
+{"item":"s2-b08","cited":"lex-6266709/pril-5/p-27","label":"no","why":"code format detail"}
+{"item":"s2-b08","cited":"lex-6266709/pril-5/p-29","label":"no","why":"aggregation detail"}
+{"item":"s3-a12","cited":"lex-5313465/pril-1/p-17","label":"no","why":"three days for a customs notice; question is a tax request"}
+{"item":"s3-a13","cited":"lex-2275605/pril-1/p-5","label":"extra-valid","why":"kerosene goes under re-export: a step of the asked procedure"}
+{"item":"s3-a13","cited":"lex-2275605/pril-1/p-17","label":"extra-valid","why":"one declaration per aircraft batch"}
+{"item":"s3-a13","cited":"lex-2275605/pril-1/p-18","label":"extra-valid","why":"how to declare it under re-export after refuelling"}
+{"item":"s3-a13","cited":"lex-2275605/pril-1/p-10","label":"no","why":"legal status in the truck, not a step"}
+{"item":"s3-a13","cited":"lex-2275605/pril-1/p-12","label":"no","why":"who controls, not a step for the company"}
+{"item":"s2-b21","cited":"lex-4784923/pril-1/p-30","label":"no","why":"warehouse licensee duties"}
+{"item":"s2-b21","cited":"lex-5936145/pril-6/p-7","label":"no","why":"digital marking of medicines, not state-language labels"}
+{"item":"s3-a18","cited":"lex-2441652/pril-6/p-9","label":"extra-valid","why":"coefficient K limits: the asked main indicator"}
+{"item":"s4-g04","cited":"lex-2441652/pril-6/p-31","label":"no","why":"owner duties; text cut before any term"}
+{"item":"s3-a20","cited":"lex-6427764/pril-1/p-42","label":"no","why":"veterinary permit application, other procedure"}
+{"item":"s3-a20","cited":"lex-6427764/pril-1/p-44","label":"no","why":"six working days for a veterinary permit, not the breeding certificate"}
+{"item":"s3-a25","cited":"lex-31497/main/st-8","label":"extra-valid","why":"transit of special goods needs a permit from the Cabinet or its body"}
+{"item":"s3-a11","cited":"lex-5205248/pril-2/p-2","label":"no","why":"samples exemption is from the digital marking rules, not state-language labels"}
+{"item":"s3-b10","cited":"lex-249633/pril-4","label":"extra-valid","why":"stage scheme for the dangerous-goods transit permit: the asked steps"}
+{"item":"s3-b10","cited":"lex-1912510/pril-1","label":"no","why":"general transit routes for foreign carriers"}
+{"item":"s3-b10","cited":"lex-249633/pril-1/p-23","label":"no","why":"one list entry, cadmium cyanide"}
+{"item":"s3-b10","cited":"lex-249633/pril-1/p-29","label":"no","why":"one list entry, copper cyanide"}
+{"item":"s3-b01","cited":"lex-7080176/pril-10/p-14","label":"no","why":"manufacturer quality control, not export internal control"}
+{"item":"s2-c07","cited":"lex-2815342/pril-15/p-15","label":"no","why":"refusal grounds for another permit in the same act, not the transit permit"}
+{"item":"s1-a01","cited":"lex-2876352/main/st-61","label":"no","why":"definition of temporary import; does not settle processing materials"}
+{"item":"s1-a01","cited":"lex-2876352/main/st-64","label":"no","why":"two-year term, not asked"}
+{"item":"s1-a04","cited":"lex-2876352/main/st-64","label":"no","why":"temporary import term, wrong regime"}
+{"item":"s1-a09","cited":"lex-2316398/pril-1/p-176","label":"no","why":"general: all cargo is cleared"}
+{"item":"s1-a09","cited":"lex-2441652/pril-1/p-3","label":"no","why":"general: follow customs law"}
+{"item":"s1-a09","cited":"lex-31497/main/st-16","label":"no","why":"special goods only"}
+{"item":"s1-a09","cited":"lex-451458/pril-2/p-3","label":"no","why":"cargo document list, not transit steps"}
+{"item":"s2-a01","cited":"lex-2876352/main/st-160","label":"no","why":"Uzbek residents taking goods out"}
+{"item":"s2-a01","cited":"lex-451458/pril-2/p-2","label":"no","why":"carrier vehicle documents"}
+{"item":"s2-a01","cited":"lex-7357259/pril-3/p-11","label":"no","why":"website registration for a service"}
+{"item":"s2-a08","cited":"lex-2876352/main/st-158","label":"no","why":"foreign individuals; the club is an organisation"}
+{"item":"s2-a08","cited":"lex-2876352/main/st-61","label":"no","why":"definition only"}
+{"item":"s2-a08","cited":"lex-2924953/pril-16","label":"no","why":"payment code list"}
+{"item":"s3-b13","cited":"lex-5756525/pril-1/p-49","label":"partial","why":"same duty to notify customs, but from the TIR carnet rules; the question does not say TIR","gold":"lex-2876352/main/st-224"}
+{"item":"s3-b13","cited":"lex-5756525/pril-1/p-50","label":"extra-valid","why":"what customs does next: explanation note, checks"}
+{"item":"s3-b13","cited":"lex-5756525/pril-1/p-52","label":"extra-valid","why":"later operations under customs control"}
+{"item":"s3-b13","cited":"lex-5179291/pril-1/p-28","label":"no","why":"escort officers' duties"}
+{"item":"s1-a02","cited":"lex-5408754/pril-1/p-15","label":"no","why":"transit declaration registration"}
+{"item":"s3-c07","cited":"lex-5408754/pril-1/p-11","label":"no","why":"30 minutes rule is for transit declarations"}
+{"item":"s3-h09","cited":"lex-2876352/main/st-18/p-1","label":"no","why":"documents at the border, not prior information"}
+{"item":"s3-h09","cited":"lex-451458/pril-2/p-2","label":"no","why":"vehicle documents"}
+{"item":"s3-h09","cited":"lex-451458/pril-2/p-3","label":"no","why":"cargo documents"}
+{"item":"s3-h09","cited":"lex-4587239/pril-1/p-7","label":"no","why":"driver presents permit and waybill"}
+{"item":"s3-h09","cited":"lex-6524632/pril-1/p-10","label":"no","why":"documents for road transport"}
+{"item":"s0-06","cited":"lex-5871129/pril-25","label":"no","why":"oversize cargo permit"}
+{"item":"s1-b18","cited":"lex-5408754/pril-1/p-41","label":"no","why":"60 days after a provisional declaration, other mechanism"}
+{"item":"s1-b19","cited":"lex-2876352/main/st-329","label":"no","why":"general deferral rule, not the AEO term"}
+{"item":"s1-b19","cited":"lex-4966540/pril-1/p-20","label":"no","why":"security AEO certificate; question is customs AEO"}
+{"item":"s2-b09","cited":"lex-5936141/pril-5/p-24","label":"extra-valid","why":"import aggregated code for home appliances ordered before clearance"}
+{"item":"s2-b09","cited":"lex-4784923/pril-1/p-30","label":"no","why":"warehouse licensee duties"}
+{"item":"s2-d14","cited":"lex-5592820/pril-1/p-13","label":"no","why":"warehouse owner notices discrepancies"}
+{"item":"s2-d14","cited":"lex-5592820/pril-1/p-45","label":"no","why":"warehouse owner duties"}
+{"item":"s2-d13","cited":"lex-5941961/pril-1/p-111","label":"extra-valid","why":"extra time for value documents and its maximum: the asked limit"}
+{"item":"s2-d13","cited":"lex-5740092/pril-1/p-19","label":"no","why":"60 days after release, other act"}
+{"item":"s2-d24","cited":"lex-5941961/pril-1/p-81","label":"extra-valid","why":"what customs does when buyer and seller are related: the follow-up case"}
+{"item":"s2-a09","cited":"lex-2876352/main/st-297/p-16","label":"no","why":"general tariff privileges"}
+{"item":"s2-a09","cited":"lex-2876352/main/st-81","label":"no","why":"exported waste is exempt; question is waste kept in Uzbekistan"}
+{"item":"s2-a09","cited":"lex-7711036/pril-1/p-56","label":"no","why":"exported waste is exempt; question is waste kept in Uzbekistan"}
+{"item":"s2-c08","cited":"lex-2316398/pril-1/p-105","label":"no","why":"carrier storage of unclaimed air cargo"}
+{"item":"s2-c08","cited":"lex-2316398/pril-1/p-106","label":"no","why":"unclaimed cargo"}
+{"item":"s2-c08","cited":"lex-2316398/pril-1/p-107","label":"no","why":"return costs"}
+{"item":"s2-c08","cited":"lex-2876352/main/st-85","label":"no","why":"temporary storage term, not transit"}
+{"item":"s2-c08","cited":"lex-2924953/pril-1/p-22","label":"no","why":"declaration box filling"}
+{"item":"s2-c08","cited":"lex-55599/main/st-106","label":"no","why":"unclaimed cargo, air code"}
+{"item":"s2-d09","cited":"lex-2876352/main/st-63","label":"extra-valid","why":"documents filed for temporary import: the asked attachments"}
+{"item":"s2-d09","cited":"lex-2924953/part-3/p-32","label":"no","why":"which boxes to fill"}
+{"item":"s2-d09","cited":"lex-7912456/pril-1/p-14","label":"no","why":"box filling of the payment schedule"}
+{"item":"s3-b04","cited":"lex-6605259/main/st-58","label":"extra-valid","why":"passes for anyone doing business at a checkpoint, from the Border troops"}
+{"item":"s3-b04","cited":"lex-2920911/pril-1/p-10","label":"no","why":"opening a new checkpoint"}
+{"item":"s3-b04","cited":"lex-2920911/pril-1/p-14","label":"no","why":"opening a new checkpoint"}
+{"item":"s3-b04","cited":"lex-2920911/pril-1/p-15","label":"no","why":"opening a new checkpoint"}
+{"item":"s2-a07","cited":"lex-2876352/main/st-61","label":"no","why":"definition only"}
+{"item":"s2-a07","cited":"lex-2876352/main/st-64","label":"no","why":"general two-year term, not the exhibition exemption term"}
+{"item":"s2-a07","cited":"lex-2876352/main/st-65","label":"no","why":"points to the list; the list is the gold"}
+{"item":"s2-a11","cited":"lex-7484114/pril-1","label":"no","why":"norms for individuals' personal goods"}
+{"item":"s2-a11","cited":"lex-7484114/pril-3/p-9","label":"no","why":"criteria for personal goods"}
+{"item":"s2-a23","cited":"lex-4674893/main/st-246/p-7","label":"no","why":"library exchange and state film imports"}
+{"item":"s2-a13","cited":"lex-3056981/main/p-4","label":"no","why":"SEZ decree terms, not the foreign-investment benefit"}
+{"item":"s2-a13","cited":"lex-3160012/pril-5/p-3","label":"no","why":"SEZ terms"}
+{"item":"s2-a24","cited":"lex-3160012/pril-5/p-6","label":"same","why":"both: benefit term counts from the SEZ participant certificate date","gold":"lex-4674893/main/st-474"}
+{"item":"s2-a24","cited":"lex-3160012/pril-5/p-2","label":"extra-valid","why":"SEZ participants are exempt from land and property tax"}
+{"item":"s2-d03","cited":"lex--7853169/pril-1/p-7","label":"extra-valid","why":"no erasures on a paper ДТС; unclear ones are not accepted: the answer"}
+{"item":"s2-d03","cited":"lex-5756525/pril-1/p-38","label":"no","why":"TIR carnet corrections"}
+{"item":"s2-d07","cited":"lex-2924953/pril-1/p-17","label":"no","why":"extra sheets of the ГТД, not the ДТС"}
+{"item":"s2-d07","cited":"lex-2924953/pril-1/p-19","label":"no","why":"four copies of the ГТД, not the ДТС"}
+{"item":"s3-b16","cited":"lex-1498818/pril-1/p-25","label":"no","why":"treasury bonds accounting; not abandoned goods"}
+{"item":"s3-b17","cited":"lex-2876352/main/st-196","label":"extra-valid","why":"customs may search a person in the airport customs zone"}
+{"item":"s3-b17","cited":"lex-55599/main/st-92","label":"no","why":"general flight security checks"}
+{"item":"s3-b17","cited":"lex-7816457/pril-1/p-103","label":"no","why":"room conditions of a personal search"}
+{"item":"s3-b18","cited":"lex-7080176/pril-1/p-91","label":"extra-valid","why":"if the regulation is silent, keep at least one year: the answer"}
+{"item":"s3-b18","cited":"lex-7080176/pril-1/p-90","label":"extra-valid","why":"terms are set in technical regulations"}
+{"item":"s3-b18","cited":"lex-7080176/pril-10/p-58","label":"no","why":"same rule in another appendix"}
+{"item":"s3-b18","cited":"lex-7080176/pril-15/p-66","label":"no","why":"management system certification records"}
+{"item":"s3-l14","cited":"lex-7080176/part-26/p-47","label":"extra-valid","why":"what the applicant does when the certificate is suspended"}
+{"item":"s3-l14","cited":"lex-7080176/pril-1/p-21","label":"extra-valid","why":"failed tests: work suspended until defects are fixed"}
+{"item":"s3-b22","cited":"lex-3500042/pril-5","label":"no","why":"banned list; R-22 is on the permit list"}
+{"item":"s3-b23","cited":"lex-3540097/pril-1/p-30","label":"extra-valid","why":"quarantine goods in transit are controlled: answers the first turn"}
+{"item":"s3-b23","cited":"lex-2316398/pril-1/p-176","label":"no","why":"general"}
+{"item":"s3-c03","cited":"lex-5788310/pril-1/p-23","label":"no","why":"customs payments for parcels"}
+{"item":"s3-c03","cited":"lex-5788310/pril-1/p-26","label":"no","why":"parcel clearance"}
+{"item":"s3-c03","cited":"lex-5788310/pril-1/p-31","label":"no","why":"outgoing parcels"}
+{"item":"s2-a03","cited":"lex-2876352/main/st-297/p-13","label":"no","why":"general tariff privileges"}
+{"item":"s2-a03","cited":"lex-5131865/main/p-2","label":"no","why":"procedure for another list"}
+{"item":"s2-a03","cited":"lex-5131865/pril-1/p-1","label":"no","why":"procedure for another list"}
+{"item":"s2-a03","cited":"lex-5131865/pril-1/p-15","label":"no","why":"procedure for another list"}
+{"item":"s2-a03","cited":"lex-5131865/pril-1/p-16","label":"no","why":"procedure for another list"}
+{"item":"s2-a03","cited":"lex-5131865/pril-1/p-17","label":"no","why":"procedure for another list"}
+{"item":"s3-c04","cited":"lex-3841963/main/st-14","label":"no","why":"how a court recognises extremism"}
+{"item":"s3-c08","cited":"lex-3916470/pril-15/p-3","label":"no","why":"same wording in the form for another transport"}
+{"item":"s3-c08","cited":"lex-3916470/pril-3/p-3","label":"no","why":"same wording in the form for another transport"}
+{"item":"s3-d10","cited":"lex-7080176/part-26/p-22","label":"extra-valid","why":"applicant may submit reports from labs accredited in the national system: answers the first turn"}
+{"item":"s3-d10","cited":"lex-6194223/pril-1/p-16","label":"extra-valid","why":"for medicines the applicant may submit test reports: the follow-up"}
+{"item":"s3-d10","cited":"lex-337775/pril-1/p-6","label":"no","why":"mutual recognition between labs, older act"}
+{"item":"s3-d10","cited":"lex-7080176/part-26/p-6","label":"no","why":"mutual recognition between labs"}
+{"item":"s3-d10","cited":"lex-7080176/pril-20/p-11","label":"no","why":"foreign labs when none exist locally"}
+{"item":"s0-02","cited":"lex-4806558/pril-1/p-9","label":"no","why":"passenger baggage declaration"}
+{"item":"s0-03","cited":"lex-2316398/pril-1/p-3","label":"no","why":"air carriage rules"}
+{"item":"s0-03","cited":"lex-2441652/pril-1/p-4","label":"no","why":"does not say which rules win"}
+{"item":"s0-01","cited":"lex-5563048/main/st-28","label":"no","why":"general state control at checkpoints"}
+{"item":"s0-01","cited":"lex-7357259/pril-3/p-19","label":"no","why":"order of checks for a paid service"}
+{"item":"s0-09","cited":"lex-6524632/pril-1/p-10","label":"extra-valid","why":"permits and waybill the driver must have: answers what the driver shows"}
+{"item":"s0-09","cited":"lex-451458/pril-2/p-3","label":"no","why":"cargo document list from another act"}
+{"item":"s0-15","cited":"lex-5563048/main/st-24","label":"extra-valid","why":"definition of transit carriage: answers the first turn"}
+{"item":"s1-b12","cited":"lex-6201435/pril-1","label":"no","why":"another list; gold is a different act (see remap)"}
+{"item":"s1-b13","cited":"lex-6201435/pril-3","label":"no","why":"another list; gold is a different act (see remap)"}
+{"item":"s3-b11","cited":"lex-3160012/pril-9/p-11","label":"same","why":"both list what the SEZ directorate does; the cited one is the Urgut rule itself","gold":"lex-4737514/main/st-24"}
+{"item":"s1-b15","cited":"lex-7387486/part-2/p-2","label":"no","why":"AEO amendments, not transfer of the certificate"}
+{"item":"s2-b05","cited":"lex-5205248/pril-8/p-10","label":"no","why":"local production ban, not import"}
+{"item":"s2-b05","cited":"lex-5205248/pril-8/p-28","label":"no","why":"aggregation date, not the declaration rule"}
+{"item":"s2-b05","cited":"lex-5205248/pril-8/p-29","label":"no","why":"aggregation efficiency"}
+{"item":"s2-b05","cited":"lex-5936141/pril-7/p-6","label":"no","why":"amendment about warehouse marking"}
+{"item":"s2-b11","cited":"lex-7048763/pril-6/p-22","label":"no","why":"fertilisers must be marked; no start date"}
+{"item":"s2-b11","cited":"lex-7468249/pril-6/p-22","label":"no","why":"fertilisers must be marked; no start date"}
+{"item":"s2-b11","cited":"lex-7468249/pril-6/p-3","label":"no","why":"licensing amendment"}
+{"item":"s2-b18","cited":"lex-5205248/main/p-3","label":"no","why":"operator's code fee, not the service provider price"}
+{"item":"s3-g10","cited":"lex-5205248/pril-2/p-56","label":"extra-valid","why":"how the operator forms the aggregated import code"}
+{"item":"s3-g10","cited":"lex-5205248/pril-8/p-28","label":"no","why":"aggregation date"}
+{"item":"s2-b02","cited":"lex-5936141/pril-5/p-28","label":"extra-valid","why":"code goes on consumer packaging, on the unit optional"}
+{"item":"s2-b02","cited":"lex-5936141/pril-5/p-27","label":"no","why":"place of application"}
+{"item":"s2-b24","cited":"lex-5936141/pril-5/p-30","label":"no","why":"size of the code field"}
+{"item":"s2-a02","cited":"lex-4643161/pril-1/p-35","label":"no","why":"origin ruling"}
+{"item":"s2-a02","cited":"lex-6392314/main/st-27","label":"no","why":"definition of certificate"}
+{"item":"s2-a02","cited":"lex-6392314/main/st-29","label":"no","why":"applicant rights"}
+{"item":"s2-a02","cited":"lex-7840540/pril-1/p-7","label":"no","why":"general scope of sanitary conclusions"}
+{"item":"s2-a25","cited":"lex-5980252/main/p-7","label":"no","why":"ministry task"}
+{"item":"s2-a25","cited":"lex-5980252/pril-1/p-5","label":"extra-valid","why":"extends export finance and insurance support to re-export of processed products (full text read on 16 Nov)"}
+{"item":"s2-c14","cited":"lex-6334883/pril-1/p-20","label":"extra-valid","why":"control bodies at departure check and mark: a step before acceptance"}
+{"item":"s2-c14","cited":"lex-6334883/pril-1/p-15","label":"no","why":"legal status of the declaration"}
+{"item":"s2-c04","cited":"lex-7357259/pril-3/p-16","label":"no","why":"payment for a checkpoint service"}
+{"item":"s1-b01","cited":"lex-7556615/pril-1/p-12","label":"no","why":"rules for rulings on benefits; the question is an origin ruling"}
+{"item":"s1-b02","cited":"lex-7556615/pril-1/p-2","label":"no","why":"rules for rulings on benefits; the question is an origin ruling"}
+{"item":"s1-b05","cited":"lex-6845307/pril-1/p-14","label":"extra-valid","why":"a website application goes into the customs system: a step"}
+{"item":"s1-b07","cited":"lex-6845307/pril-1/p-29","label":"no","why":"refusal of the ruling itself; question is refusal to consider"}
+{"item":"s1-b07","cited":"lex-7080176/part-26/p-18","label":"no","why":"certification body review"}
+{"item":"s1-b03","cited":"lex-7556615/pril-1/p-21","label":"no","why":"same text, but the rules for rulings on benefits; the question is an origin ruling"}
+{"item":"s1-b06","cited":"lex-6845307/pril-1/p-25","label":"extra-valid","why":"invoice for the ruling fee after it is taken"}
+{"item":"s1-b06","cited":"lex-6845307/pril-1/p-23","label":"no","why":"no fee for considering; question is the ruling fee"}
+{"item":"s2-b23","cited":"lex-4674893/main/st-227¹","label":"no","why":"fiscal integration offence, not selling without a scanner"}
+{"item":"s2-c02","cited":"lex-1912510/pril-1","label":"no","why":"general routes for foreign carriers"}
+{"item":"s2-c02","cited":"lex-7180781/pril-1/p-3","label":"no","why":"tobacco transit permit request, not crossing points"}
+{"item":"s2-c15","cited":"lex-6951640/main/p-9","label":"extra-valid","why":"tobacco transit requirements from 1 Sep 2024"}
+{"item":"s2-c15","cited":"lex-6334883/pril-1/p-13","label":"no","why":"general transit declaration documents"}
+{"item":"s2-d01","cited":"lex-4966540/pril-1/p-39","label":"no","why":"appeal clause of the AEO rules"}
+{"item":"s2-d01","cited":"lex-5796669/pril-1/p-48","label":"no","why":"appeal clause of other rules"}
+{"item":"s2-d01","cited":"lex-6845307/pril-1/p-46","label":"no","why":"appeal clause of the origin ruling rules"}
+{"item":"s2-d01","cited":"lex-7556615/pril-1/p-46","label":"no","why":"appeal clause of the origin ruling rules"}
+{"item":"s2-d11","cited":"lex-7484114/pril-3/p-11","label":"no","why":"rule for trips under two days; this trip is a week"}
+{"item":"s2-d04","cited":"lex-7912456/pril-1/p-7","label":"no","why":"when to change the schedule, not the fee"}
+{"item":"s2-d15","cited":"lex-7912456/pril-1/p-14","label":"extra-valid","why":"how the declarant fills the schedule boxes"}
+{"item":"s2-d15","cited":"lex-7912456/pril-1/p-3","label":"extra-valid","why":"when the schedule is submitted"}
+{"item":"s4-c17","cited":"lex-2876352/main/st-62","label":"extra-valid","why":"conditions for temporary import; no separate customs permit"}
+{"item":"s4-c17","cited":"lex-7556615/pril-1/p-3","label":"no","why":"origin ruling timing"}
+{"item":"s4-d15","cited":"lex-5429990/pril-18","label":"extra-valid","why":"stage scheme for prior information: the asked steps"}
+{"item":"s4-d15","cited":"lex-2876352/main/st-267","label":"no","why":"short declaration"}
+{"item":"s4-d15","cited":"lex-3844565/pril-1/p-8","label":"no","why":"short declaration"}
+{"item":"s4-d15","cited":"lex-5408754/pril-1/p-11","label":"no","why":"transit declaration arrival"}
+{"item":"s4-d15","cited":"lex-5592820/part-5/p-8","label":"no","why":"short declaration"}
+{"item":"s3-o06","cited":"lex-2815342/pril-15/p-2","label":"no","why":"closed customs warehouse permit; question is own warehouse"}
+{"item":"s3-o06","cited":"lex-2815342/pril-15/p-5","label":"no","why":"closed customs warehouse"}
+{"item":"s3-o06","cited":"lex-2815342/pril-18","label":"no","why":"form"}
+{"item":"s3-o06","cited":"lex-4784923/pril-1/p-30","label":"no","why":"warehouse licensee duties"}
+{"item":"s4-c07","cited":"lex-196032/pril-1/p-2","label":"no","why":"proceeds credited to accounts; not mandatory sale"}
+{"item":"s4-c07","cited":"lex-196032/pril-1/p-9","label":"no","why":"responsibility for proceeds"}
+{"item":"s3-h01","cited":"lex-5308718/pril-1/p-26","label":"no","why":"export of goods, other case"}
+{"item":"s0-01","cited":"lex-451458/main/p-5","label":"no","why":"entry fees, not who determines the trip type"}
+{"item":"s0-01","cited":"lex-451458/main/p-7","label":"no","why":"who controls entry-exit, not who determines the trip type"}
+{"item":"s0-02","cited":"lex-5308718/pril-1/p-19","label":"no","why":"temporary storage of goods, not return of papers after type check"}
+{"item":"s0-02","cited":"lex-5308718/pril-1/p-20","label":"no","why":"temporary storage term"}
+{"item":"s0-02","cited":"lex-5308718/pril-1/p-21","label":"no","why":"liability for stored goods"}
+{"item":"s0-02","cited":"lex-5308718/pril-1/p-22","label":"no","why":"return of stored goods, different procedure"}
+{"item":"s0-03","cited":"lex-5563048/main/st-3","label":"extra-valid","why":"transport law states the same treaty-prevails rule for transport legislation"}
+{"item":"s0-06","cited":"lex-5563048/main/st-24","label":"extra-valid","why":"law definition of transit carriage answers how the trip is called"}
+{"item":"s0-08","cited":"lex-4587239/pril-1/p-6","label":"extra-valid","why":"same procedure: who determines the type at the border"}
+{"item":"s0-14","cited":"lex-4587239/pril-1/p-8","label":"extra-valid","why":"names the documents checked (накладная, разрешение) to determine the type"}
+{"item":"s0-14","cited":"lex-4587239/pril-1/p-9","label":"no","why":"return of documents, not asked"}
+{"item":"s1-a02","cited":"lex-2876352/main/st-190","label":"no","why":"what document checking covers, not refusal to accept the declaration"}
+{"item":"s1-a02","cited":"lex-3993006/pril-1/p-12","label":"partial","why":"missing document data is not ground to refuse clearance, but only for the Integrated tariff extract"}
+{"item":"s1-a02","cited":"lex-7816457/pril-1/p-9","label":"extra-valid","why":"customs may request extra info only to verify, with reason; parallels gold st-263"}
+{"item":"s1-a03","cited":"lex-7231754/pril-1/p-13","label":"no","why":"refusal of general security, not of deferral"}
+{"item":"s1-a04","cited":"lex-2441652/part-3/p-76","label":"no","why":"furniture packaging for carriage"}
+{"item":"s1-a05","cited":"lex-2109331/main/intro","label":"no","why":"preamble only; the ban itself is p-1"}
+{"item":"s1-a07","cited":"lex-3844565/pril-1/p-11","label":"extra-valid","why":"same 15-day filing rule restated in the declaration Положение"}
+{"item":"s1-a07","cited":"lex-5592820/part-5/p-11","label":"extra-valid","why":"same 15-day filing rule restated"}
+{"item":"s1-a09","cited":"lex-248041/main/p-4","label":"no","why":"road fee payment, not customs steps"}
+{"item":"s1-a09","cited":"lex-248041/main/p-6","label":"no","why":"one bridge checkpoint order"}
+{"item":"s1-a09","cited":"lex-5179291/pril-1/p-17","label":"no","why":"escort hand-over detail"}
+{"item":"s1-a09","cited":"lex-5179291/pril-1/p-3","label":"no","why":"purpose of customs escort"}
+{"item":"s1-a09","cited":"lex-5179291/pril-1/p-9","label":"partial","why":"when escort applies to transit trucks; side step only"}
+{"item":"s1-a09","cited":"lex-6334883/pril-1/p-13","label":"extra-valid","why":"documents filed with the transit declaration, a real step"}
+{"item":"s1-a09","cited":"lex-6334883/pril-1/p-16","label":"extra-valid","why":"arrival at departure office and acceptance of transit declaration, a real step"}
+{"item":"s1-a15","cited":"lex-2109331/main/p-1","label":"partial","why":"the ban answers turn 1; type H scores only the last turn"}
+{"item":"s1-b02","cited":"lex-2876352/main/st-366","label":"no","why":"certificate of origin, not a preliminary decision"}
+{"item":"s1-b02","cited":"lex-5796669/pril-1/p-2","label":"no","why":"same wording but for a different kind of preliminary decision"}
+{"item":"s1-b05","cited":"lex-6845307/pril-1/p-8","label":"extra-valid","why":"documents attached to the application, a step of the path"}
+{"item":"s1-b10","cited":"lex-6201435/pril-1","label":"no","why":"raw materials list, not equipment"}
+{"item":"s1-b10","cited":"lex-6201435/pril-2","label":"partial","why":"newer 2022 equipment list; valid only if it replaced the 2019 list"}
+{"item":"s1-b10","cited":"lex-6201435/pril-3","label":"no","why":"clean rooms list"}
+{"item":"s1-b12","cited":"lex-6201435/main/p-1","label":"partial","why":"2022 exemption statement for pharma imports; valid only if it replaced the 2019 act"}
+{"item":"s1-b12","cited":"lex-6201435/main/p-2","label":"partial","why":"2022 list names who is exempt (producers, wholesalers, institutes); valid only if it replaced the 2019 act"}
+{"item":"s1-b18","cited":"lex-2876352/main/st-261","label":"partial","why":"general 15-day deadline, not the release-before-declaration deadline"}
+{"item":"s1-b18","cited":"lex-3844565/pril-1/p-11","label":"partial","why":"general 15-day deadline restated"}
+{"item":"s1-b19","cited":"lex-4730935/pril-1/p-13","label":"no","why":"interest on VAT extension, not customs deferral for AEO"}
+{"item":"s2-a01","cited":"lex-2876352/main/st-158","label":"extra-valid","why":"code article on duty-free temporary import of a foreign tourist car"}
+{"item":"s2-a01","cited":"lex-451458/main/p-5","label":"no","why":"fees for foreign carriers"}
+{"item":"s2-a01","cited":"lex-451458/pril-2/p-1","label":"no","why":"driver documents for commercial carriers"}
+{"item":"s2-a01","cited":"lex-5756525/pril-1/p-29","label":"no","why":"TIR procedure"}
+{"item":"s2-a01","cited":"lex-5756525/pril-1/p-36","label":"no","why":"TIR procedure"}
+{"item":"s2-a02","cited":"lex-337775/pril-1/p-14","label":"no","why":"certification body procedure, not whether processing goods need certificates"}
+{"item":"s2-a02","cited":"lex-7080176/part-26/p-14","label":"no","why":"certification body procedure"}
+{"item":"s2-a02","cited":"lex-7080176/pril-20/p-53","label":"no","why":"resuming import after a ban"}
+{"item":"s2-a03","cited":"lex-5131865/pril-1/p-11","label":"no","why":"expertise for the equipment list, not who may grant privileges"}
+{"item":"s2-a03","cited":"lex-5131865/pril-1/p-12","label":"no","why":"expertise for the equipment list"}
+{"item":"s2-a03","cited":"lex-5131865/pril-1/p-4","label":"no","why":"expertise for the equipment list"}
+{"item":"s2-a07","cited":"lex-2876352/main/st-297/p-13","label":"no","why":"exemption for equipment by approved list, not temporary import for exhibition"}
+{"item":"s2-a07","cited":"lex-2876352/main/st-299/p-6","label":"no","why":"state museums exhibits"}
+{"item":"s2-a07","cited":"lex-5445287/pril-1","label":"no","why":"equipment list for import"}
+{"item":"s2-a08","cited":"lex-2876352/main/st-64","label":"partial","why":"term of temporary import, not what to pay after a year"}
+{"item":"s2-a09","cited":"lex-2876352/main/st-84","label":"no","why":"temporary storage regime"}
+{"item":"s2-a09","cited":"lex-5308718/pril-1/p-29","label":"no","why":"storage fee at border posts"}
+{"item":"s2-a09","cited":"lex-7711036/pril-1/p-57","label":"partial","why":"when duty obligation arises under processing, but not for waste left in the country"}
+{"item":"s2-a14","cited":"lex-3020219/pril-5","label":"extra-valid","why":"the loss-of-right notification form that gold p-13 refers to; mirrors gold pril-4"}
+{"item":"s2-a15","cited":"lex-7711036/pril-1/p-28","label":"partial","why":"what to put in the report if goods are destroyed; side case"}
+{"item":"s2-a16","cited":"lex-97661/main/st-225","label":"no","why":"fine for breaking stay rules, not the car overstay fee"}
+{"item":"s2-a23","cited":"lex-2336047/pril-1/p-4","label":"no","why":"language labeling exemption"}
+{"item":"s2-a23","cited":"lex-2876352/main/st-157","label":"no","why":"personal goods of individuals"}
+{"item":"s2-a23","cited":"lex-2876352/main/st-163","label":"no","why":"personal goods over the duty-free limit"}
+{"item":"s2-a23","cited":"lex-4585744/pril-1/p-9","label":"no","why":"demonstration devices of one HS heading, not catalogs or a video"}
+{"item":"s2-a25","cited":"lex-5980252/pril-1/p-2","label":"extra-valid","why":"extends an export support decree to re-export of processed products"}
+{"item":"s2-a25","cited":"lex-5980252/pril-1/p-3","label":"extra-valid","why":"extends export financial support to re-export"}
+{"item":"s2-a25","cited":"lex-5980252/pril-1/p-4","label":"extra-valid","why":"counts re-export in export volume for support"}
+{"item":"s2-a25","cited":"lex-5980252/pril-1/p-8","label":"extra-valid","why":"extends export credit support to re-export"}
+{"item":"s2-b04","cited":"lex-2166788/pril-1","label":"partial","why":"list of goods that need labeling; the answer is the own-use exemption"}
+{"item":"s2-b04","cited":"lex-2336047/pril-1/p-3","label":"partial","why":"general labeling duty; the answer is the exemption"}
+{"item":"s2-b05","cited":"lex-5936141/part-1/p-5","label":"no","why":"household appliances, not beer"}
+{"item":"s2-b06","cited":"lex-5205248/pril-2/p-36","label":"partial","why":"how codes are ordered and paid in general, not re-marking a returned fridge"}
+{"item":"s2-b07","cited":"lex-6266709/pril-1","label":"no","why":"list of product codes"}
+{"item":"s2-b08","cited":"lex-2166788/main/p-5","label":"partial","why":"content of language labeling, not what is needed for release"}
+{"item":"s2-b08","cited":"lex-5205248/pril-8/p-24","label":"no","why":"alcohol code materials"}
+{"item":"s2-b08","cited":"lex-5429990/pril-7/p-34","label":"partial","why":"experimental project import steps, not the current rule"}
+{"item":"s2-b08","cited":"lex-5429990/pril-7/p-6","label":"no","why":"experimental project participant conditions"}
+{"item":"s2-b08","cited":"lex-6266709/pril-5/p-18","label":"no","why":"materials of the service organization"}
+{"item":"s2-b08","cited":"lex-6266709/pril-5/p-2","label":"no","why":"definitions"}
+{"item":"s2-b09","cited":"lex-5592820/pril-1/p-9","label":"no","why":"warehouse owner inspects arriving trucks"}
+{"item":"s2-b09","cited":"lex-5936141/pril-3","label":"no","why":"rollout schedule"}
+{"item":"s2-b10","cited":"lex-5936141/pril-2","label":"partial","why":"shows vacuum cleaners are subject to marking, not the price per code"}
+{"item":"s2-b11","cited":"lex-5429990/pril-1","label":"partial","why":"older experimental-project list that includes 3104 with a date; gold is the 2025 list"}
+{"item":"s2-b14","cited":"lex-2166788/main/p-2","label":"no","why":"2013 transition rules"}
+{"item":"s2-b14","cited":"lex-2336047/pril-1/p-5","label":"partial","why":"who checks labeling conformity; side step"}
+{"item":"s2-b14","cited":"lex-2336047/pril-1/p-9","label":"extra-valid","why":"labeling must follow the annex on methods, a real step"}
+{"item":"s2-b15","cited":"lex-5205248/pril-2/p-73","label":"partial","why":"customs passes corrected declaration data; side case"}
+{"item":"s2-b18","cited":"lex-5205248/pril-8/p-5","label":"no","why":"alcohol code payments to the operator"}
+{"item":"s2-b21","cited":"lex-2336047/pril-1/p-10","label":"no","why":"import contract clause, before import"}
+{"item":"s2-b21","cited":"lex-5205248/pril-2/p-45","label":"partial","why":"digital codes may be applied in a customs warehouse; question is language labeling"}
+{"item":"s2-b24","cited":"lex-5936141/pril-5/p-20","label":"partial","why":"code goes on the package or another carrier; gold p-28 is more exact"}
+{"item":"s2-c02","cited":"lex-6951640/main/p-9","label":"extra-valid","why":"the decree that sets the tobacco transit requirements gold p-1 restates"}
+{"item":"s2-c02","cited":"lex-7180781/pril-1/p-14","label":"partial","why":"inspection at the entry post, not which crossings are allowed"}
+{"item":"s2-c02","cited":"lex-7180781/pril-1/p-7","label":"no","why":"deposit of payments"}
+{"item":"s2-c08","cited":"lex-2316398/pril-1/p-109","label":"no","why":"air carrier storage of unclaimed cargo"}
+{"item":"s2-c08","cited":"lex-2876352/main/st-218","label":"no","why":"general carriage under customs control"}
+{"item":"s2-c08","cited":"lex-5308718/pril-1/p-29","label":"no","why":"storage fee at border posts"}
+{"item":"s2-c09","cited":"lex-6334883/pril-1/p-27","label":"partial","why":"changes after clearance is completed; question is right after acceptance"}
+{"item":"s2-c11","cited":"lex-2699576/pril-1/p-2","label":"partial","why":"entry fees paid in national currency, general, not the tint fee"}
+{"item":"s2-c11","cited":"lex-4458723/pril-1/p-4","label":"no","why":"amends tint rules, not the fee"}
+{"item":"s2-c12","cited":"lex-2815342/pril-15/p-12","label":"no","why":"5 days for a different permit, not transit"}
+{"item":"s2-c15","cited":"lex-451458/pril-2/p-3","label":"no","why":"cargo documents for carriers, 1995"}
+{"item":"s2-c15","cited":"lex-7180781/pril-1/p-13","label":"partial","why":"clearance starts with pre-info and arrival; border of before and after entry"}
+{"item":"s2-c15","cited":"lex-7180781/pril-1/p-14","label":"no","why":"after entry, question asks before entry"}
+{"item":"s2-c15","cited":"lex-7180781/pril-1/p-15","label":"no","why":"after entry"}
+{"item":"s2-c15","cited":"lex-7180781/pril-1/p-16","label":"no","why":"exit post"}
+{"item":"s2-c15","cited":"lex-7180781/pril-1/p-17","label":"no","why":"exit post"}
+{"item":"s2-c25","cited":"lex-7761056/pril-1/p-18","label":"partial","why":"kinds of warehouses by activity, not categories"}
+{"item":"s2-d01","cited":"lex-7231754/pril-1/p-46","label":"partial","why":"appeal route (appeals council or court) but in the general security act, not for individuals"}
+{"item":"s2-d02","cited":"lex-5941961/pril-1/p-2","label":"no","why":"definitions"}
+{"item":"s2-d06","cited":"lex-7816457/pril-1/p-147","label":"extra-valid","why":"post-release control at most once per contract, same rule as gold p-95"}
+{"item":"s2-d07","cited":"lex-2924953/pril-1/p-18","label":"partial","why":"extra sheets for the paper ГТД, not the ДТС"}
+{"item":"s2-d07","cited":"lex-2924953/pril-1/p-22","label":"no","why":"filling an export ГТД"}
+{"item":"s2-d10","cited":"lex-2876352/main/st-322","label":"partial","why":"base for duty is value and/or quantity; general"}
+{"item":"s2-d10","cited":"lex-5941961/pril-3/p-1","label":"no","why":"method 6 coefficient example"}
+{"item":"s2-d11","cited":"lex-7484114/main/p-3","label":"extra-valid","why":"conditions for the duty-free norm (days abroad, frequency) that decide this trip"}
+{"item":"s2-d13","cited":"lex-7713685/pril-1/p-20","label":"no","why":"export valuation, question is import"}
+{"item":"s2-d14","cited":"lex-2924953/pril-16","label":"no","why":"payment codes classifier"}
+{"item":"s2-d14","cited":"lex-5343844/pril-1/p-2","label":"no","why":"definitions"}
+{"item":"s2-d19","cited":"lex-4284433/pril-1/p-6","label":"partial","why":"10 percent fund fee for wet-blue leather, not the export duty on raw hides"}
+{"item":"s2-d23","cited":"lex-462045/main/p-2","label":"partial","why":"excise-free alcohol for individuals, older act; gold is the current duty-free norm"}
+{"item":"s2-d24","cited":"lex-5941961/pril-1/p-13","label":"partial","why":"method 1 answers turn 1; type H scores only the last turn"}
+{"item":"s2-d24","cited":"lex-5941961/pril-1/p-19","label":"no","why":"documentary support of declared value"}
+{"item":"s3-a02","cited":"lex-1155329/pril-1/p-44","label":"no","why":"per-unit accounting in use"}
+{"item":"s3-a02","cited":"lex-1155329/pril-1/p-50","label":"partial","why":"list of devices allowed for import; not certification"}
+{"item":"s3-a02","cited":"lex-1155329/pril-1/p-54","label":"no","why":"seizure of unlisted devices"}
+{"item":"s3-a04","cited":"lex-13906/main/st-11","label":"no","why":"temporary export by museums"}
+{"item":"s3-a04","cited":"lex-279301/pril-1/p-15","label":"partial","why":"stamping at export, side step"}
+{"item":"s3-a09","cited":"lex-196032/main/p-1","label":"extra-valid","why":"ban on settling through foreign bank accounts answers where money must come from"}
+{"item":"s3-a09","cited":"lex-196032/pril-1/p-1","label":"partial","why":"currency accounts only in Uzbek banks; related"}
+{"item":"s3-a11","cited":"lex-2619560/pril-1","label":"no","why":"energy efficiency labeling"}
+{"item":"s3-a13","cited":"lex-2275605/pril-1/p-11","label":"partial","why":"who is responsible at each step, not the steps"}
+{"item":"s3-a20","cited":"lex-6427764/pril-1/p-48","label":"partial","why":"vet certificate in 4 hours; the pedigree certificate is a separate document"}
+{"item":"s3-a20","cited":"lex-6427764/pril-27/p-1","label":"partial","why":"2023 amendment cuts the vet certificate stage to 4 hours; question is the pedigree certificate"}
+{"item":"s3-a20","cited":"lex-6427764/pril-7","label":"partial","why":"vet certificate schema for export, not the pedigree certificate"}
+{"item":"s3-a25","cited":"lex-249633/pril-3/p-10","label":"extra-valid","why":"road transit needs an escort request to internal affairs; answers the escort part"}
+{"item":"s3-a25","cited":"lex-249633/pril-3/p-13","label":"partial","why":"decision term for the permit; not asked"}
+{"item":"s3-a25","cited":"lex-249633/pril-3/p-14","label":"no","why":"contents of the permit"}
+{"item":"s3-a25","cited":"lex-249633/pril-3/p-4","label":"no","why":"Ministry of Defence for weapons"}
+{"item":"s3-a25","cited":"lex-249633/pril-3/p-5","label":"partial","why":"bodies that give conclusions, not who issues the permit"}
+{"item":"s3-a25","cited":"lex-249633/pril-3/p-8","label":"extra-valid","why":"apply to the Ministry of Transport with listed documents; supports who issues it"}
+{"item":"s3-a25","cited":"lex-31497/main/st-14","label":"partial","why":"sealed transport under customs control; not permit or escort"}
+{"item":"s3-b02","cited":"lex-2699576/pril-1/p-3","label":"partial","why":"cash or non-cash, not where"}
+{"item":"s3-b02","cited":"lex-451458/main/p-5","label":"extra-valid","why":"entry fees are paid in commercial banks; answers where"}
+{"item":"s3-b02","cited":"lex-6626141/pril-1/p-1","label":"extra-valid","why":"current wording of the same rule: fees paid in commercial banks"}
+{"item":"s3-b04","cited":"lex-2920911/pril-1/p-11","label":"no","why":"opening a new checkpoint"}
+{"item":"s3-b04","cited":"lex-2920911/pril-1/p-12","label":"no","why":"opening a new checkpoint"}
+{"item":"s3-b04","cited":"lex-2920911/pril-1/p-17","label":"no","why":"building a new checkpoint"}
+{"item":"s3-b04","cited":"lex-2920911/pril-1/p-18","label":"no","why":"building a new checkpoint"}
+{"item":"s3-b04","cited":"lex-2920911/pril-1/p-20","label":"no","why":"building a new checkpoint"}
+{"item":"s3-b04","cited":"lex-2920911/pril-1/p-21","label":"no","why":"accepting a new checkpoint"}
+{"item":"s3-b06","cited":"lex-2924953/part-2/p-25","label":"partial","why":"filling an import ГТД in general, not graph 42 for processing"}
+{"item":"s3-b10","cited":"lex-249633/main/p-4","label":"extra-valid","why":"Ministry of Transport issues the dangerous goods transit permit after conclusions"}
+{"item":"s3-b10","cited":"lex-249633/pril-3/p-12","label":"extra-valid","why":"step: application sent to bodies for conclusions within 2 days"}
+{"item":"s3-b10","cited":"lex-249633/pril-3/p-14","label":"partial","why":"contents of the permit"}
+{"item":"s3-b10","cited":"lex-249633/pril-3/p-5","label":"partial","why":"list of bodies giving conclusions"}
+{"item":"s3-b10","cited":"lex-6832899/pril-1/p-20","label":"partial","why":"chemicals carried under police watch, domestic rules"}
+{"item":"s3-b10","cited":"lex-6832899/pril-1/p-22","label":"no","why":"general compliance line"}
+{"item":"s3-b15","cited":"lex-3916470/part-12/p-2","label":"no","why":"fragment, no rule"}
+{"item":"s3-b17","cited":"lex-7816457/pril-1/p-35","label":"no","why":"general baggage inspection"}
+{"item":"s3-b17","cited":"lex-7816457/pril-1/p-36","label":"no","why":"general baggage inspection place"}
+{"item":"s3-b17","cited":"lex-7816457/pril-1/p-37","label":"partial","why":"airport baggage exception in general inspection rules"}
+{"item":"s3-b17","cited":"lex-7816457/pril-1/p-38","label":"no","why":"refusal to take part in inspection"}
+{"item":"s3-b21","cited":"lex-5595534/main/st-29","label":"partial","why":"precious metals import per legislation; not the licence rule"}
+{"item":"s3-b22","cited":"lex-3500042/pril-4/p-6","label":"partial","why":"quota distribution and April 1 application date; not term or wait"}
+{"item":"s3-b23","cited":"lex-3540097/pril-1/p-19","label":"no","why":"import sampling, question is transit"}
+{"item":"s3-c04","cited":"lex-3841963/main/st-19","label":"no","why":"liquidation of extremist organizations"}
+{"item":"s3-c06","cited":"lex-3851125/pril-1/p-11","label":"partial","why":"what the check covers, not how often"}
+{"item":"s3-c07","cited":"lex-3844565/pril-1/p-6","label":"extra-valid","why":"carrier notifies destination customs within 30 minutes after delivery; answers after landing"}
+{"item":"s3-c07","cited":"lex-3844565/pril-1/p-7","label":"partial","why":"customs confirms delivery; customs side"}
+{"item":"s3-d10","cited":"lex-6194223/pril-1/p-21","label":"partial","why":"pharma certification test programs; touches the drugs sub-question only"}
+{"item":"s3-d10","cited":"lex-7080176/part-26/p-24","label":"partial","why":"accredited lab reports answer turn 1; type H scores only the last turn (drugs)"}
+{"item":"s3-g06","cited":"lex-2920911/pril-1/p-6","label":"extra-valid","why":"paid services listed in annex 1 are allowed at road checkpoints"}
+{"item":"s3-g06","cited":"lex-5170828/pril-1/p-1","label":"extra-valid","why":"amendment that allows the paid services at road checkpoints"}
+{"item":"s3-g06","cited":"lex-5170828/pril-1/p-2","label":"extra-valid","why":"who may provide the paid services and how"}
+{"item":"s3-g06","cited":"lex-5170828/pril-1/p-3","label":"partial","why":"header that adds the list, list items are elsewhere"}
+{"item":"s3-g06","cited":"lex-7357259/pril-1/p-15","label":"partial","why":"repair workshop in waiting zones, not at the checkpoint"}
+{"item":"s3-g10","cited":"lex-5205248/pril-2/p-54","label":"extra-valid","why":"operator forms the aggregated import code on the importer's request per p-55"}
+{"item":"s3-h09","cited":"lex-2876352/main/st-17","label":"extra-valid","why":"code article on notifying customs and giving pre-arrival information"}
+{"item":"s3-h09","cited":"lex-2876352/main/st-18/p-4","label":"no","why":"rail documents"}
+{"item":"s3-l13","cited":"lex-7080176/pril-15/p-36","label":"extra-valid","why":"3 years from registration in the register, same rule"}
+{"item":"s3-l14","cited":"lex-337775/pril-1/p-45","label":"partial","why":"suspension of a certificate in general"}
+{"item":"s3-l14","cited":"lex-337775/pril-1/p-47","label":"partial","why":"applicant duties during suspension"}
+{"item":"s3-l14","cited":"lex-337775/pril-1/p-74","label":"no","why":"periodic evaluation"}
+{"item":"s3-l14","cited":"lex-337775/pril-1/p-76","label":"partial","why":"termination grounds in periodic evaluation"}
+{"item":"s3-l14","cited":"lex-6194223/pril-1/p-72","label":"no","why":"pharma inspection control"}
+{"item":"s3-l14","cited":"lex-7080176/part-26/p-76","label":"partial","why":"termination grounds in periodic evaluation"}
+{"item":"s3-l14","cited":"lex-7080176/pril-1/p-20","label":"partial","why":"negative test results stop certification work"}
+{"item":"s3-l14","cited":"lex-7080176/pril-1/p-66","label":"extra-valid","why":"same rule as gold p-57 in the newer certification Положение (502)"}
+{"item":"s3-l14","cited":"lex-7080176/pril-1/p-67","label":"extra-valid","why":"same rule as gold p-58 in the newer certification Положение (502)"}
+{"item":"s3-o06","cited":"lex-2815342/pril-15/p-1","label":"partial","why":"scope of the closed customs warehouse permit"}
+{"item":"s3-o06","cited":"lex-2815342/pril-15/p-7","label":"partial","why":"conditions for the closed customs warehouse permit"}
+{"item":"s3-o06","cited":"lex-2815342/pril-17","label":"no","why":"permit form"}
+{"item":"s4-c07","cited":"lex-97661/main/st-171","label":"no","why":"fine for avoiding sale, does not say whether sale is required"}
+{"item":"s4-c17","cited":"lex-279301/pril-1/p-9","label":"no","why":"cultural values export"}
+{"item":"s4-c17","cited":"lex-2876352/main/st-299/p-6","label":"no","why":"state museums exhibits"}
+{"item":"s4-c17","cited":"lex-4912261/pril-1/p-2","label":"partial","why":"ATA carnet for exhibition goods; related, not the permit question"}
+{"item":"s4-d15","cited":"lex-3916470/main/p-2","label":"extra-valid","why":"who gives pre-arrival info and deadlines; earlier wording of gold 4673989 p-2"}
+{"item":"s4-d15","cited":"lex-3916470/pril-1/p-6","label":"partial","why":"language of pre-arrival info"}
+{"item":"s4-d15","cited":"lex-3916470/pril-1/p-8","label":"extra-valid","why":"pre-arrival info content per annexes; same text is gold in s3-h09"}
+{"item":"s4-g02","cited":"lex-1506110/pril-5/p-78","label":"no","why":"7 days for domestic transfer; import needs 15 days"}
+{"item":"s4-g07","cited":"lex-2876352/main/st-340","label":"partial","why":"return of security deposit, not advance payments"}
+{"item":"s4-g10","cited":"lex-2876352/main/st-261","label":"no","why":"declaration deadline"}
+{"item":"s4-g10","cited":"lex-3334128/pril-1/p-34","label":"no","why":"registration of temporarily imported cars"}
+{"item":"s4-g10","cited":"lex-3844565/pril-1/p-11","label":"no","why":"declaration deadline"}

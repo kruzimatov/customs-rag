@@ -680,3 +680,13 @@ The gold is not changed and score.py is not changed. "same" is close to mechanic
 Correction (same day): checking act titles showed 2 of the 6 "same" pairs cite the right text from the wrong act (ДТС instruction for imports on an export question; rules for rulings on benefits on an origin-ruling question). Downgraded to no, together with 2 duplicates from the same wrong act; 1 pair (TIR carnet rule) is now partial. Labels: same 3, partial 1, extra-valid 41, no 159.
 Corrected F1: official 0.462, with same 0.469, with same and partial 0.470. The extra-valid labels were judged by text only, without the act-scope check, so they are less reliable than first stated.
 Decision for reporting: the official score stays the reported number. The labels are judged by Claude on Claude-built output and only dev was reviewed, so a corrected dev score is not comparable with the test score.
+
+## 16 Nov: all dev extra citations judged, one gold fix (offline, $0, judged by Claude)
+
+204 more extra citations from the K=12 run and the paid fixed-context arms judged into equivalents-dev.jsonl (now 408 lines, none unjudged on any dev run). Rule for type H: only the last turn is scored, so a citation that answers turn 1 is partial.
+Gold fix: s1-b12 now cites decree 519 of 2022 (lex-6201435/main/p-1, main/p-2, pril-1); the old gold (decree 1008 of 2019) said the exemption ended in 2022, which decree 519 extended to 2028. Details and scores in RAG_RESEARCH.md R28.
+
+
+## 17 Nov: gold fix s2-a17 (offline, $0)
+
+s2-a17 asked how long the Center under the Ministry of Economic Development may review the list of exempt equipment. Gold said not found (the seed act lex-3765553 gives no term). lex-5131865/pril-1/p-8 states "Центр в двадцатидневный срок проводит экспертизу"; the Center is defined in pril-1/p-2 as the same ГУП. Now type A, answered, cites lex-5131865/pril-1/p-8. Found while reading the F items answered in R34/R35.

@@ -89,11 +89,30 @@ class FinalItem(Item):
     provenance: Provenance
 
 
+class Equivalent(Strict):
+    """A cited пункт outside the gold, read by hand: same (stands for the gold пункт), extra-valid, partial or no."""
+    item: str
+    cited: str
+    label: Literal["same", "extra-valid", "partial", "no"]
+    why: str
+    gold: str | None = None
+
+
 class PlanLine(Strict):
     batch: int
     lex_id: str
     seed: str
     type: Type
+
+
+class TrainRow(Strict):
+    """One cross-encoder training example: a made-up question, its source пункт and wrong пункты our search ranked high.
+    Texts are path + first window, the form the cross-encoder reads."""
+    source: str
+    question: str
+    positive: str
+    negatives: list[str] = Field(min_length=1)
+    negative_ids: list[str]
 
 
 class RunRow(Strict):
@@ -111,6 +130,8 @@ class RunRow(Strict):
     route: list[str] = []  # graph nodes in order, e.g. rewrite, retrieve, generate, verify, respond
     candidates: list[str] = []  # hybrid pool the reranker chose from, in hybrid order
     best_similarity: float | None = None  # gate value checked after retrieve
+    selected: list[str] = []  # пункты the decide step backed the answer with (DECIDE=1)
+    pieces: list[str] = []  # for long пункты split into id#n pieces: the piece the answer step was shown
 
 
 def load[M: BaseModel](path, model: type[M]) -> list[M]:

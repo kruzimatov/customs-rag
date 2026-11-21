@@ -54,7 +54,7 @@ ORDER BY {col} <=> %(v)s LIMIT %(n)s
 
 @lru_cache(maxsize=1)
 def _openai() -> OpenAIEmbeddings:
-    return OpenAIEmbeddings(model=config.EMBED_MODEL, dimensions=config.EMBED_DIMENSIONS)
+    return OpenAIEmbeddings(model=config.EMBED_MODEL, dimensions=config.EMBED_DIMENSIONS, request_timeout=config.EMBED_TIMEOUT)
 
 
 def query_vector(question: str) -> np.ndarray:
@@ -155,13 +155,15 @@ def documents(hits: list[Hit], k: int) -> list[Document]:
     best = max((h.similarity or 0 for h in hits), default=0)  # over all hits: keyword-only hits carry no similarity
     docs: dict[str, Document] = {}
     for h in hits:
-        meta = {"id": h.citation, "lex_id": h.lex_id, "path": h.path, "similarity": h.similarity, "best_similarity": best,
+        meta = {"id": h.citation, "piece": h.id, "lex_id": h.lex_id, "path": h.path, "similarity": h.similarity, "best_similarity": best,
                 "snippet": h.snippet or h.text}  # what the LLM reranker reads
         docs.setdefault(h.citation, Document(page_content=h.text, metadata=meta))
     return list(docs.values())[:k]
 
 
-BY_ID = "SELECT id, lex_id, path, text, NULL FROM chunks WHERE split_part(id, '#', 1) = ANY(%s) ORDER BY id"
+# pieces of a long пункт in number order (id#2 before id#10); exact piece IDs from a saved run come first
+BY_ID = """SELECT id, lex_id, path, text, NULL FROM chunks WHERE split_part(id, '#', 1) = ANY(%(ids)s)
+           ORDER BY id = ANY(%(pieces)s) DESC, split_part(id, '#', 1), coalesce(nullif(split_part(id, '#', 2), ''), '0')::int"""
 
 
 def neighbour_ids(citations: list[str], span: int, skip: set[str]) -> list[str]:
@@ -173,12 +175,13 @@ def neighbour_ids(citations: list[str], span: int, skip: set[str]) -> list[str]:
     return [i for i in out if i not in skip and i not in citations]
 
 
-def fetch_documents(ids: list[str]) -> list[Document]:
-    """The given пункты as documents, in the given order. IDs that do not exist are simply not returned."""
+def fetch_documents(ids: list[str], pieces: list[str] = ()) -> list[Document]:
+    """The given пункты as documents, in the given order. IDs that do not exist are simply not returned.
+    A long пункт is shown by its piece listed in `pieces` (the one a saved run showed), else by its first piece."""
     if not ids:
         return []
     with pool.connection() as conn:
-        found = documents(_hits(conn.execute(BY_ID, (ids,))), len(ids))
+        found = documents(_hits(conn.execute(BY_ID, {"ids": ids, "pieces": list(pieces)})), len(ids))
     order = {c: n for n, c in enumerate(ids)}
     return sorted(found, key=lambda d: order[d.metadata["id"]])
 
@@ -186,6 +189,37 @@ def fetch_documents(ids: list[str]) -> list[Document]:
 def neighbour_documents(citations: list[str], span: int, skip: set[str]) -> list[Document]:
     """The пункты next to the given ones, for the answer context."""
     return fetch_documents(neighbour_ids(citations, span, skip))
+
+
+def fuse_hits(lists: list[list[Hit]], k: int = config.RRF_K) -> list[Hit]:
+    """Reciprocal rank fusion of several hit lists by пункт; each пункт keeps its rows from the list that ranked it best."""
+    score: dict[str, float] = {}
+    rows: dict[str, tuple[int, list[Hit]]] = {}
+    for hits in lists:
+        order = list(dict.fromkeys(h.citation for h in hits))
+        for r, c in enumerate(order):
+            score[c] = score.get(c, 0.0) + 1 / (k + r + 1)
+            if c not in rows or r < rows[c][0]:
+                rows[c] = (r, [h for h in hits if h.citation == c])
+    return [h for c in sorted(score, key=lambda c: -score[c]) for h in rows[c][1]]
+
+
+def search_both(question: str, user: str | None) -> list[Hit]:
+    """Search with the rewrite and, when SEARCH_USER_WORDS is on and they differ, with the user's own words too."""
+    hits = search(question, query_vector(question))
+    if config.SEARCH_USER_WORDS and user and user.strip() != question.strip():
+        hits = fuse_hits([hits, search(user, query_vector(user))])
+    return hits
+
+
+def round_robin(lists: list[list[Document]], k: int) -> list[Document]:
+    """First of each list, then second of each, ..., skipping repeated пункты, until k: one strong topic cannot take every slot."""
+    out: dict[str, Document] = {}
+    for row in range(max(map(len, lists), default=0)):
+        for docs in lists:
+            if row < len(docs):
+                out.setdefault(docs[row].metadata["id"], docs[row])
+    return list(out.values())[:k]
 
 
 class HybridRetriever(BaseRetriever):

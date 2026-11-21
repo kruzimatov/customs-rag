@@ -75,14 +75,16 @@ md_files/*.md -> ingest/chunker.py   one chunk per пункт, citation ID like 
               -> ingest/load.py      OpenAI embeddings -> Postgres (pgvector + Russian full-text)
 
 question -> app/graph.py (LangGraph)
-            rewrite (typos, abbreviations, follow-ups, clarification)
+            rewrite (typos, abbreviations, follow-ups; asks back on one-word messages)
             -> app/retrieval.py: keyword + vector search merged with RRF (250 пункты),
                plus a vector search inside the 5 best acts
             -> cross-encoder (app/rag/rerank.py) scores each пункт by its best 1,500-char window,
                blended with the search rank
             -> LLM reranker picks the 12 пункты the answer sees, from the top 30
-            -> not found if evidence is weak
-            -> answer in Russian, each sentence cites пункт IDs
+            -> not found for off-topic questions (best similarity under 0.45)
+            -> decide (ANSWER_MODEL): verdict and the пункты that state each asked item;
+               code routes ambiguous -> ask back, not in context -> not found, sufficient -> answer
+            -> answer in Russian from the selected пункты only, each sentence cites пункт IDs
             -> verify IDs, retry once
          -> ui/streamlit_app.py
 ```
@@ -115,6 +117,9 @@ Golden questions live in `eval/golden/` (dev, val and a frozen test split). The 
 .venv/bin/python -m eval.score report OUT.jsonl
 ```
 
+Models: `CHAT_MODEL` (rewrite, LLM reranker, default gpt-4.1-mini) and `ANSWER_MODEL` (decide and answer, default gpt-4.1).
+`DECIDE` (on) adds the decide step. Search switches, off until measured: `SEARCH_USER_WORDS` (also search the user's
+own words, fused with the rewrite) and `SPLIT_SEARCH` (sub-questions searched separately, slots shared round-robin).
 Answer-step strategies are switches in `app/config.py`, all off by default (`ANSWER_CHECK`, `CITE_QUOTES`,
 `CITE_RULE`, `RERANK_MODE`, `ANSWER_NEIGHBOURS`). Results of every experiment: `RAG_RESEARCH.md`.
 
