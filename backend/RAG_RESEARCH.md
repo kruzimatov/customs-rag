@@ -1700,3 +1700,56 @@ Question: can a content rule point Decide to the shown пункты it skipped (
 - Parser checked on known cases: s2-d08 p-3 cites статья 318 (the pick) and fires; s3-d03 p-3 carries "увеличивается", "свыше".
 - 7 of the 19 sit in an act Decide did not pick from, so no same-act rule can reach them. Cross-references are rare in the misses (the R40 finding again: 3% of missed gold reachable by references).
 - Verdict: dropped. No content rule beats neighbours by number, and none passes the keep rule. Telling the companion from the noise needs reading the text against the question, which is Decide's own job; the remaining lever there is the model, not a pre-filter. Script: session scratchpad companion.py.
+
+## R67. gpt-4.1 Decide on the 40 dev questions mini failed (21 Nov, dev, OpenAI $0.61, 65 s)
+
+Same 12 пункты, same rewritten question and same prompt (DECIDE_RULE strict, `app.graph.decide`) as score-dev-decide-strict-mini; only ANSWER_MODEL changed to gpt-4.1. Questions: the 40 from the R65 audit with shown gold that mini did not pick.
+- Shown gold mini skipped (51): gpt-4.1 picks 20. Direct misses (19): gpt-4.1 picks 8 (s0-04, s2-b05, s2-c02, s3-a04 one of two, s3-a25, s3-b06, s3-b17 both). Still skipped: 11 direct, among them s3-d03 (citrus distance rule), s2-a24 (investment increase), s2-d06 (no repeat check), s3-b16 (securities exception).
+- Wrong ask-backs: mini 9 of these questions, gpt-4.1 2.
+- Shown gold picked in these 40: mini 44, gpt-4.1 61 (it drops 3 that mini picked). Non-gold picked: mini 45, gpt-4.1 36.
+- Caveat: the 40 were chosen because mini failed on them, so this overstates gpt-4.1's gain in general (regression to the mean); no all-dev rate is claimed.
+- Reading: the stronger model fixes about 4 in 10 of mini's Decide misses and most of its wrong ask-backs, consistent with the val jump (R55). About 6 in 10 remain, including the clearest condition and exception cases, so the companion loss is not a mini artefact.
+
+## R68. Whole sections instead of top пункты at the same text budget (21 Nov, dev, $0), dropped
+
+Idea: rank and show sections (the path minus the пункт: an article's chapter, an annex's part) so Decide sees a rule with its conditions and exceptions. Check on 105 dev questions with saved cross-encoder scores (raw-bge-w1500, blend 0.3): sections taken in the order of their best пункт, each filled with its пункты nearest that one in document order, up to a per-section cap; budget = characters of today's top 12 пункты. Gold share per question, paired, 95% CI clustered by group. Keep rule set before: +0.05 with CI above 0.
+
+| Budget | Top пункты | Whole sections | Diff (95% CI) | Single-act | Multi-act |
+|---|---|---|---|---|---|
+| x1, cap 1/2 | 0.762 | 0.735 | -0.026 (-0.081 to +0.028) | -0.019 | -0.034 |
+| x1, cap 1/3 | 0.762 | 0.734 | -0.028 (-0.084 to +0.028) | -0.019 | -0.038 |
+| x1.5, cap 1/2 | 0.830 | 0.795 | -0.035 (-0.074 to +0.004) | -0.020 | -0.051 |
+| x1.5, cap 1/3 | 0.830 | 0.797 | -0.033 (-0.072 to +0.007) | +0.002 | -0.069 |
+
+- Sections spend the budget on non-gold neighbours and crowd out other acts, so multi-act loses most. Baseline here 0.762, not R64's 0.743, because пункты missing from the chunks table are skipped when packing; the comparison is paired on the same lists.
+- Verdict: dropped. Section structure does not help coverage. Whether it helps Decide read the 12 it already gets (11 of 19 direct misses remain on gpt-4.1, R67) would need a paid run; with these numbers the expected gain is small. Script: session scratchpad sections.py.
+
+## R69. gpt-5.6-sol Decide, reranker score checks, gold roles (22 Nov, dev, OpenAI about $1.52 to $2.00)
+
+- gpt-5.6-sol Decide on the R67 questions (40, same 12 пункты, prompt and DECIDE_RULE strict; temperature not sent, reasoning model; 288,318 in + 18,512 out tokens; price $4/$20 or $5/$30 per 1M, sources disagree; 3 min 48 s). Output: eval/decide-dev-gpt56sol.jsonl.
+
+| | gpt-4.1 (R67) | gpt-5.6-sol |
+|---|---|---|
+| Shown gold mini skipped, now picked (of 51) | 20 | 22 |
+| Direct misses picked (of 19) | 8 | 8 |
+| Shown gold picked | 61 | 55 |
+| Non-gold picked | 36 | 17 |
+| Asked back on answerable questions | 2 | 8 |
+
+  Sol catches s2-d06, s3-c07, s3-d03 (citrus distance rule) and loses s3-a04, s3-a25, s3-b06. Same pattern as gpt-5-mini (R64): stricter stop line, not better separation. gpt-4.1 stays.
+- Reranker checks from a reviewer (saved bge scores, raw-bge-w1500, 105 questions, 75 groups, $0). The pool the cross-encoder sees is about 350 to 390 пункты per question, not 250.
+  - fp16 ties: 26 of 3,150 top-30 scores share an exact value, 5 at 0.999 or more. Not a problem.
+  - Smaller pool (first K search hits only), gold @30 vs full pool 0.842: K 200 -0.063 (CI -0.109 to -0.017), K 100 -0.069 (-0.117 to -0.020), K 50 -0.095 (-0.146 to -0.043). The big pool stays.
+  - Score threshold instead of top-k: at the same 12 пункты per question, score >= 0.2 keeps 0.608 of gold vs 0.762 for the fixed top 12; relative cuts (0.2 x top score) 0.733 at 15.5 пункты. bge scores are not comparable across questions; Decide is the precision gate. Dropped.
+- Gold roles (reviewer: are second acts mostly adopting decrees?). Text patterns on dev gold (176 answerable, local SQL): "Утвердить / Принять к сведению / Одобрить / Внести изменения" = adopting, "понимается / означает / понятия" = definition. 463 gold citations (386 distinct): 440 other, 12 adopting, 11 definition. Multi-act items 74, still multi-act without those 66; acts inside multi-act items 161 with an operative пункт, 12 adopting or definition only. Gold not among the 12 shown 159, of which 9 adopting or definition. The multi-act gap is not a labelling artefact. Heuristic, not a hand relabel.
+- How the 5 inside-searched acts are chosen: the first 5 distinct acts of the wide hybrid list (app/retrieval.py), so act choice is query-relative.
+- Grouped packet for Decide (act > section, document order, role tag per пункт from its own wording; same 12, prompt and gpt-4.1): built, not run. OpenAI returned 429, no credits; dry count 320,670 input tokens, about $0.64 + up to $0.10.
+- Max over sub-questions (reviewer: score each пункт against each sub-question, keep the best). R41's saved sub-questions (eval/decompose-dev.json), same hits and 1,500-char windows as raw-bge-w1500, bge on Modal, $0 OpenAI; 67 split questions scored (1 skipped, search hits differ), unsplit questions unchanged, blend 0.3. Paired vs today, 95% CI by group:
+
+| Arm | Gold @12, all 105 | Gold @30, all 105 | @12 multi-act split (34) |
+|---|---|---|---|
+| max(question, subs) | -0.011 (-0.037 to +0.015) | +0.002 (-0.013 to +0.017) | +0.025 (-0.034 to +0.083) |
+| max(subs only) | -0.019 (-0.051 to +0.013) | +0.005 (-0.008 to +0.019) | +0.010 (-0.057 to +0.077) |
+| mean(question, max subs) | -0.003 (-0.023 to +0.017) | +0.009 (-0.003 to +0.020) | +0.015 (-0.036 to +0.066) |
+
+  Dropped: nothing beyond noise at 12 or 30 overall; multi-act @30 +0.026 (CI +0.002 to +0.050) for the mean arm only, for one extra LLM call and 2 to 3x reranker work per question. Same pattern as R41 and R64: sub-questions find a little more, not enough to change what Decide sees.
