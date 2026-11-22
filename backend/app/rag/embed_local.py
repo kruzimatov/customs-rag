@@ -1,6 +1,6 @@
 """Open embedding model (e.g. BAAI/bge-m3), used when EMBED_PROVIDER=local: no OpenAI cost.
 
-Runs on a Modal GPU (modal_embedder.py) unless EMBED_BACKEND=machine, which loads it here (about 2 GB).
+Runs on a Modal GPU (gpu/embedder.py) unless EMBED_BACKEND=machine, which loads it here (about 2 GB).
 Vectors are normalised, so cosine distance works as with OpenAI.
 """
 import logging

@@ -12,7 +12,7 @@ EMBED_COLUMN = os.environ.get("EMBED_COLUMN", "embedding_large_v2")  # chunks co
 EMBED_PROVIDER = os.environ.get("EMBED_PROVIDER", "openai")
 EMBED_MAX_TOKENS = int(os.environ.get("EMBED_MAX_TOKENS", "1024"))  # local model: longer text is cut
 EMBED_BATCH = int(os.environ.get("EMBED_BATCH", "16"))  # local model: texts per forward pass
-EMBED_BACKEND = os.environ.get("EMBED_BACKEND", "modal")  # local model runs on: modal (modal_embedder.py) or machine (this computer)
+EMBED_BACKEND = os.environ.get("EMBED_BACKEND", "modal")  # local model runs on: modal (gpu/embedder.py) or machine (this computer)
 MODAL_EMBED_APP = os.environ.get("MODAL_EMBED_APP", "customs-rag-embedder")
 CHAT_MODEL = os.environ.get("CHAT_MODEL", "gpt-4.1-mini")  # rewrite, LLM reranker, gap judge
 ANSWER_MODEL = os.environ.get("ANSWER_MODEL", "gpt-4.1")  # decide and answer steps
@@ -20,7 +20,7 @@ HNSW_EF_SEARCH = int(os.environ.get("HNSW_EF_SEARCH", "100"))
 CHAT_TIMEOUT = float(os.environ.get("CHAT_TIMEOUT", "60"))  # seconds per chat call (app and eval tools)
 EMBED_TIMEOUT = float(os.environ.get("EMBED_TIMEOUT", "30"))  # seconds per OpenAI embedding call
 
-# Staged search (measured on dev, RAG_RESEARCH.md rounds 18 and 19)
+# Staged search (measured on dev, docs/RAG_RESEARCH.md rounds 18 and 19)
 KEYWORD_WEIGHT = float(os.environ.get("KEYWORD_WEIGHT", "1"))  # RRF weight of the full-text list
 VECTOR_WEIGHT = float(os.environ.get("VECTOR_WEIGHT", "3"))  # RRF weight of the vector list
 RRF_K = int(os.environ.get("RRF_K", "60"))
@@ -33,7 +33,7 @@ TOP_K = int(os.environ.get("TOP_K", "12"))  # пункты shown to the decide s
 RERANK_CHARS = int(os.environ.get("RERANK_CHARS", "1500"))  # text per candidate shown to the LLM reranker: its best window
 PATH_TAIL = int(os.environ.get("PATH_TAIL", "150"))  # end of the heading path shown to the LLM reranker
 
-# Small measured gains, off until a stacked run confirms them (RAG_RESEARCH.md R54, R57, R64)
+# Small measured gains, off until a stacked run confirms them (docs/RAG_RESEARCH.md R54, R57, R64)
 DECIDE_NEIGHBOURS = int(os.environ.get("DECIDE_NEIGHBOURS", "0"))  # shown пункты within this many numbers of a Decide pick also go to generate
 GAP_SEARCH = os.environ.get("GAP_SEARCH", "0") == "1"  # a judge names what the shown пункты miss; each gap is searched and its best new пункты are added
 GAP_QUERIES = int(os.environ.get("GAP_QUERIES", "3"))  # most gap queries per question
@@ -51,5 +51,5 @@ LOCAL_RERANK_MAX_LENGTH = int(os.environ.get("LOCAL_RERANK_MAX_LENGTH", "512")) 
 LOCAL_RERANK_BATCH = int(os.environ.get("LOCAL_RERANK_BATCH", "16"))
 RERANK_WINDOW_CHARS = int(os.environ.get("RERANK_WINDOW_CHARS", "1500"))  # long пункты scored in overlapping slices of this size, best slice wins; 0 = off
 RERANK_SEARCH_WEIGHT = float(os.environ.get("RERANK_SEARCH_WEIGHT", "0.3"))  # weight of the search rank next to the cross-encoder rank; 0 = cross-encoder only
-RERANK_BACKEND = os.environ.get("RERANK_BACKEND", "modal")  # modal: modal_reranker.py on a Modal GPU; local: this machine
+RERANK_BACKEND = os.environ.get("RERANK_BACKEND", "modal")  # modal: gpu/reranker.py on a Modal GPU; local: this machine
 MODAL_RERANK_APP = os.environ.get("MODAL_RERANK_APP", "customs-rag-reranker")

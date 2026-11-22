@@ -1462,7 +1462,7 @@ Each пункт re-embedded with bge-m3 as path + "…" + last 500 characters of
 ## R47 Cross-encoder fine-tuned on made-up questions (18 Nov, dev, $0.60 OpenAI + Modal GPU)
 
 Data (eval/ce_data.py): 3,000 random пункты of at least 120 characters, golden citations and seeds of all splits skipped (852 IDs; only those fields read); gpt-4.1-mini wrote one user-style question per пункт; 7 negatives per question from our own search top 30, skipping the source, its ±2 neighbours and golden пункты. 2,972 rows kept. A first build used golden пункты as negatives (1,017 rows, 510 golden пункты); that model (v1) was discarded unevaluated and the rows rebuilt.
-Training (modal_ce_train.py): bge-reranker-v2-m3, one epoch, softmax over positive + 7 negatives, lr 5e-6 (1e-5 was unsteady), 4 questions per step, 150 rows held out. Held-out positive ranked first: 0.760 to 0.867.
+Training (modal_ce_train.py, removed 22 Nov, in git history): bge-reranker-v2-m3, one epoch, softmax over positive + 7 negatives, lr 5e-6 (1e-5 was unsteady), 4 questions per step, 150 rows held out. Held-out positive ranked first: 0.760 to 0.867.
 Dev, same search and cached vectors, only the cross-encoder changed (176 questions, 108 groups): gold @12 0.777 to 0.769, -0.008 ±0.011; @30 0.852 to 0.834, -0.018 ±0.009 (95% CI -0.036 to -0.001); neighbour misses 46 to 48. Dropped. The model learned the made-up task, not ours: questions written from one пункт share its words and point to one act, while real gold is missed for other reasons (R44, R46). Model kept on the Modal volume at /cache/tuned/v2, unused.
 
 ## R48 K=15 shown пункты vs K=12 (18 Nov, dev 217, paid about $1.75)
