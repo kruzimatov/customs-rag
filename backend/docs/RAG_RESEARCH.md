@@ -1471,6 +1471,7 @@ Pair on today's search: TOP_K=15 full run (eval/score-dev-k15.jsonl), K=12 answe
 Rule set before the run: keep only if F1 rises by more than twice its paired SE; then val.
 - Strict F1 0.556 to 0.561: +0.004 ±0.017 (95% CI -0.030 to 0.038). Precision 0.572 both, recall +0.011 ±0.016, status 0.834 both.
 - With valid extras: F1 0.590 to 0.596, +0.006 ±0.017.
+- The +0.017 gold share of R43 shows as about +0.01 recall, half of which the answer step does not cite.
 Verdict: dropped, TOP_K stays 12. Three more пункты add a little recall and no precision. New dev reference on today's search: strict 0.556, valid 0.590 (the 0.536 / 0.553 of R34 used the 15 Nov search).
 
 ## R49 Citations decided by code, word 3-gram overlap (18 Nov, dev 217, $0)
@@ -1569,9 +1570,6 @@ cover the test run (about $2.30). Left as the next step for the report.
 - Keep rule, set before the run: multi-act gold kept rises by at least +0.05 with a 95% interval above 0, and the control gets under 1 added пункт per question on average.
 - Offline: 60 unit tests and every selftest pass. Not run yet.
 
-## R48 K=15 vs K=12 on today's pipeline (18 Nov, dev, paid)
-
-Fair pair: one end-to-end dev run with TOP_K=15 (LLM reranker picks 15 of 30), then K=12 in fixed-context mode on the first 12 of those 15, so only the number of пункты shown differs (217 items, 122 groups). Strict F1 K12 0.556, K15 0.561, +0.004 ±0.017 (95% CI -0.030 to 0.038); with valid extras 0.590 vs 0.596, +0.006 ±0.017. Recall +0.011 ±0.016, precision -0.000, status unchanged (0.834). Not beyond noise: K stays 12 (shorter prompt, cheaper). The +0.017 gold share of R43 shows as about +0.01 recall, half of which the answer step does not cite. Also measured: today's pipeline at K=12 scores 0.556 strict on dev, against 0.519 for the 15 Nov K=12 run (windows, blend, wider pool and gold fixes since; not a paired comparison).
 - Result (19 Nov, OpenAI $0.16, `eval/gap-dev.json`): multi-act gold kept 0.595 to 0.673, +0.078 (CI 0.043 to 0.113). Against simply adding the same number of next пункты from the 30 pool: +0.067 (CI 0.030 to 0.105), so the gain comes from the gap queries, not from a bigger context. 14 gold acts newly reached; 15 of 20 added gold were outside the 30 pool.
 - Control (30 single-act): the judge flagged gaps in 28 of 30, added 3.2 пункты (3.07 not gold), gold kept +0.083 (CI 0.003 to 0.164). The noise part of the keep rule fails: the judge almost always finds a gap.
 - Free re-fill from saved lists: gain and noise move together (1 per query cap 2: +0.041, 1.7 noise; 2 per query cap 4: +0.078, 3.4 noise; 3 per query cap 6: +0.119, 5.1 noise). Whether Decide skips the noise needs an F1 run.

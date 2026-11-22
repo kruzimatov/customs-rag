@@ -15,6 +15,8 @@ Held-out test set, 114 questions:
 | Citation F1 (cited пункты vs. the correct ones) | 0.64 (95% CI 0.57 to 0.70) |
 | Status accuracy (answer, not found, or ask back) | 0.87 |
 
+Measured with gap search on (`GAP_SEARCH=1`). The code default is off, because on dev its gain was within noise.
+
 Known limitation: when an answer needs a second пункт (a condition, an exception, or another act),
 the bot often misses it, because that пункт is worded differently from the question.
 
@@ -48,7 +50,7 @@ docker compose up -d
 .venv/bin/streamlit run ui/streamlit_app.py
 ```
 
-Open http://localhost:8501. Each question costs about 1 cent (gpt-4.1-mini).
+Open http://localhost:8501. Each question costs about 3 cents (gpt-4.1 for decide and answer; $0.031 per question measured on the test run).
 
 The first question downloads the cross-encoder `BAAI/bge-reranker-v2-m3` (about 2 GB) and runs it on this machine
 (`RERANK_BACKEND=local`). To run it on a GPU instead, set `RERANK_BACKEND=modal` after a one-time
