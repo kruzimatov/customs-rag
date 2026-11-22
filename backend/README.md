@@ -141,4 +141,6 @@ Dropped experiments were removed from the code; their results are in `docs/RAG_R
 
 ## Not done yet
 
-`as_of_date`, amendment / repeal flags. See `docs/PLAN.md` and the experiment ledger in `docs/RAG_RESEARCH.md`.
+- `as_of_date` in `POST /ask` is accepted but ignored; answers use the current text of each act.
+- Each act's status (in force / repealed) is stored, but search does not filter or flag repealed acts.
+- Amended пункты are not flagged.
