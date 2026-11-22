@@ -1,7 +1,7 @@
 from langchain_core.documents import Document
 
 from app import config, graph, prompts
-from app.state import Answer, QuotedSentence, Sentence, answer_schema
+from app.state import Answer, Decision
 
 OLD_ANSWER_TAIL = "- If the пункты do not answer the question, return found=false and no sentences."
 
@@ -10,87 +10,34 @@ def _state(answer, docs):
     return {"answer": answer, "docs": [Document(page_content=t, metadata={"id": i, **m}) for i, t, m in docs]}
 
 
-def test_default_answer_step_is_unchanged():
-    assert answer_schema(False, False) is Answer
-    system = graph.answer_system()
-    assert system.endswith(prompts.CITE_RULES["minimal"] + "\n" + OLD_ANSWER_TAIL)
-    assert "verdict" not in system and "evidence" not in system
+def test_answer_prompt_is_unchanged():
+    assert prompts.FOUND_RULE == OLD_ANSWER_TAIL
+    assert graph.answer_system().endswith(prompts.CITE_RULE + "\n" + OLD_ANSWER_TAIL)
+    assert graph.answer_system(decided=True).endswith(prompts.CITE_RULE + "\n")
 
 
-def test_switches_change_schema_and_prompt(monkeypatch):
-    quoted = answer_schema(True, False)
-    assert list(quoted.model_fields) == ["found", "sentences"]
-    checked = answer_schema(True, True)
-    assert list(checked.model_fields) == ["verdict", "clarification", "sentences"]
-    monkeypatch.setattr(config, "CITE_QUOTES", True)
-    monkeypatch.setattr(config, "ANSWER_CHECK", True)
-    monkeypatch.setattr(config, "ANSWER_NEIGHBOURS", 1)
-    system = graph.answer_system()
-    assert prompts.QUOTE_RULE in system and prompts.FOUND_RULES["check"] in system and prompts.CONTEXT_RULE in system
+def test_verify_rejects_citations_outside_the_answer_docs():
+    docs = [("a", "Срок подачи 15 дней.", {}), ("b", "Другой пункт.", {})]
+    assert graph.verify(_state([{"text": "t", "citation_ids": ["a"]}], docs)) == {"feedback": ""}
+    for cited in ([], ["x"], ["a", "x"]):
+        feedback = graph.verify(_state([{"text": "t", "citation_ids": cited}], docs))["feedback"]
+        assert feedback.startswith("эти предложения без допустимых ссылок")
 
 
-def test_quoted_sentence_keeps_ids_and_quotes():
-    s = QuotedSentence(text="t", evidence=[{"id": "a", "quote": "x"}, {"id": "a", "quote": "y"}, {"id": "b", "quote": "z"}])
-    assert graph._sentence(s) == {"text": "t", "citation_ids": ["a", "b"], "quotes": [["a", "x"], ["a", "y"], ["b", "z"]]}
-    assert graph._sentence(Sentence(text="t", citation_ids=["a"])) == {"text": "t", "citation_ids": ["a"]}
-    assert graph._sentence(Sentence(text="t", citation_ids=["[a] "])) == {"text": "t", "citation_ids": ["a"]}
-    assert graph._sentence(QuotedSentence(text="t", evidence=[{"id": "[b]", "quote": "z"}]))["citation_ids"] == ["b"]
+def test_empty_answer_is_not_found():
+    assert graph.after_verify({"answer": [], "feedback": "", "attempts": 1}) == "not_found"
+    ok = {"answer": [{"text": "t", "citation_ids": ["a"]}], "feedback": "", "attempts": 1}
+    assert graph.after_verify(ok) == "respond"
+    assert graph.after_verify(ok | {"feedback": "x"}) == "generate"
+    assert graph.after_verify(ok | {"feedback": "x", "attempts": config.MAX_ATTEMPTS}) == "not_found"
 
 
-def test_quoted_ignores_case_and_punctuation():
-    text = "Декларация подаётся в течение 15 дней, со дня ввоза товаров."
-    assert graph.quoted("в течение 15 дней со дня ввоза", text)
-    assert graph.quoted("ДЕКЛАРАЦИЯ подаётся", text)
-    assert not graph.quoted("в течение 30 дней", text)
-    assert not graph.quoted("  ,. ", text)
-    assert graph.quoted("Декларация подаётся ... со дня ввоза", text)
-    assert graph.quoted("декларация подается в течение 15 дней со дня ввоза товаров", text)  # one letter differs
-    assert not graph.quoted("Декларация подаётся ... в течение 30 суток после вывоза", text)
-    assert not graph.quoted("декларация подаётся в течение 30 дней со дня ввоза товаров", text)  # 8 of 9 words, wrong number
-
-
-def test_verify_checks_quotes_and_context_only():
-    docs = [("a", "Срок подачи 15 дней.", {}), ("n", "Соседний пункт.", {"context_only": True})]
-    ok = graph.verify(_state([{"text": "t", "citation_ids": ["a"], "quotes": [["a", "срок подачи 15 дней"]]}], docs))
-    assert ok == {"feedback": ""}
-    wrong_quote = graph.verify(_state([{"text": "t", "citation_ids": ["a"], "quotes": [["a", "30 дней"]]}], docs))
-    assert "30 дней" in wrong_quote["feedback"]
-    cites_context = graph.verify(_state([{"text": "t", "citation_ids": ["n"]}], docs))
-    assert cites_context["feedback"].startswith("эти предложения без допустимых ссылок")
-
-
-def test_empty_answer_goes_to_clarify_only_with_a_question():
-    base = {"answer": [], "feedback": "", "attempts": 1}
-    assert graph.after_verify({**base, "clarification": None}) == "not_found"
-    assert graph.after_verify({**base, "clarification": "Для личного или коммерческого использования?"}) == "clarify"
-
-
-def test_context_grouped_by_act(monkeypatch):
-    docs = [Document(page_content=t, metadata={"id": i, "lex_id": a, "path": f"{a} title > ст. 1"}) for i, a, t in
-            [("x1", "X", "a"), ("y1", "Y", "b"), ("x2", "X", "c")]]
-    assert graph.context(docs) == "[x1] X title > ст. 1\na\n\n[y1] Y title > ст. 1\nb\n\n[x2] X title > ст. 1\nc"
-    monkeypatch.setattr(config, "CONTEXT_BY_ACT", True)
-    grouped = graph.context(docs)
-    assert grouped.startswith("=== Акт 1: X title") and grouped.index("[x2]") < grouped.index("=== Акт 2: Y title")
-    assert prompts.ACT_RULE in graph.answer_system()
-
-
-def test_decide_rule_replaces_check(monkeypatch):
-    monkeypatch.setattr(config, "ANSWER_CHECK", True)
-    monkeypatch.setattr(config, "CHECK_RULE", "decide")
-    system = graph.answer_system()
-    assert prompts.FOUND_RULES["decide"] in system and prompts.FOUND_RULES["check"] not in system
-
-
-def test_decide2_rule_selected(monkeypatch):
-    monkeypatch.setattr(config, "ANSWER_CHECK", True)
-    monkeypatch.setattr(config, "CHECK_RULE", "decide2")
-    system = graph.answer_system()
-    assert prompts.FOUND_RULES["decide2"] in system and prompts.FOUND_RULES["decide"] not in system
+def test_context_lists_id_path_and_text():
+    docs = [Document(page_content=t, metadata={"id": i, "path": f"{a} title > ст. 1"}) for i, a, t in [("x1", "X", "a"), ("y1", "Y", "b")]]
+    assert graph.context(docs) == "[x1] X title > ст. 1\na\n\n[y1] Y title > ст. 1\nb"
 
 
 def _decision(verdict, ids, clarification=None):
-    from app.state import Decision
     return Decision(verdict=verdict, clarification=clarification, items=[{"item": "x", "ids": ids}])
 
 
@@ -122,24 +69,14 @@ def test_generate_reads_and_cites_only_selected():
     assert [d.metadata["id"] for d in graph.answer_docs(state | {"selected": []})] == ["a", "b"]
 
 
-def test_graph_builds_with_and_without_decide(monkeypatch):
+def test_graph_routes_after_retrieve():
     assert "decide" in graph.build().get_graph().nodes
-    docs = [Document(page_content="t", metadata={"id": "a", "best_similarity": 0.6})]
-    assert graph.after_retrieve({"docs": docs}) == "decide"
-    monkeypatch.setattr(config, "DECIDE", False)
-    assert graph.after_retrieve({"docs": docs}) == "generate"
-    low = [Document(page_content="t", metadata={"id": "a", "best_similarity": 0.3})]
-    assert graph.after_retrieve({"docs": low}) == "not_found"
-
-
-def test_split_switch_keeps_default_rewrite(monkeypatch):
-    from app.state import Rewrite, SplitRewrite
-    assert "parts" not in Rewrite.model_fields and "parts" in SplitRewrite.model_fields
-    assert "{n}" in prompts.SPLIT_RULE and "parts" not in prompts.REWRITE
+    assert graph.after_retrieve({"docs": [Document(page_content="t", metadata={"id": "a", "best_similarity": 0.6})]}) == "decide"
+    assert graph.after_retrieve({"docs": [Document(page_content="t", metadata={"id": "a", "best_similarity": 0.3})]}) == "not_found"
 
 
 class _Queue:
-    """Stands in for answer_llm: hands out the queued answers and records each system prompt."""
+    """Stands in for an LLM client: hands out the queued answers and records each system prompt."""
     def __init__(self, *answers):
         self.answers, self.systems = list(answers), []
 
@@ -151,13 +88,21 @@ class _Queue:
         return self.answers.pop(0)
 
 
+def test_decide_sends_the_decide_prompt(monkeypatch):
+    fake = _Queue(_decision("sufficient", ["a", "x"]))
+    monkeypatch.setattr(graph, "answer_llm", fake)
+    state = _state([], [("a", "Ставка пошлины 5 процентов.", {"path": "Акт > п. 1"})]) | {"question": "q"}
+    assert graph.decide(state) == {"selected": ["a"], "clarification": None}
+    assert fake.systems == [prompts.DECIDE]
+
+
 def test_generate_cannot_refuse_after_decide(monkeypatch):
-    refused, written = Answer(found=False, sentences=[]), Answer(found=True, sentences=[{"text": "t", "citation_ids": ["a"]}])
+    refused, written = Answer(found=False, sentences=[]), Answer(found=True, sentences=[{"text": "t", "citation_ids": ["[a] "]}])
     state = _state([], [("a", "Срок 15 дней.", {"path": "Акт > п. 1", "lex_id": "lex-1"})]) | {"selected": ["a"], "question": "q", "feedback": "", "attempts": 0}
     fake = _Queue(refused, written)
     monkeypatch.setattr(graph, "answer_llm", fake)
-    assert graph.generate(state)["answer"] == [{"text": "t", "citation_ids": ["a"]}]
-    assert prompts.FOUND_RULES["found"] in fake.systems[0] and prompts.FOUND_RULES["found"] not in fake.systems[1]
+    assert graph.generate(state)["answer"] == [{"text": "t", "citation_ids": ["a"]}]  # brackets around the ID are dropped
+    assert prompts.FOUND_RULE in fake.systems[0] and prompts.FOUND_RULE not in fake.systems[1]
     monkeypatch.setattr(graph, "answer_llm", _Queue(refused))
     assert graph.generate(state | {"selected": []})["answer"] == []  # no Decide selection: the refusal stands
 
@@ -193,43 +138,11 @@ def test_gap_search_adds_and_never_replaces(monkeypatch):
     doc = lambda i, sim=0.6: Document(page_content="t", metadata={"id": i, "lex_id": i.split("/")[0], "path": "p", "snippet": "s", "best_similarity": sim})
     shown = [doc("a/p-1"), doc("a/p-2")]
     monkeypatch.setattr(config, "GAP_SEARCH", True)
-    monkeypatch.setattr(graph, "find", lambda *a: (list(shown), [], []))
+    monkeypatch.setattr(graph, "find", lambda q: (list(shown), []))
     monkeypatch.setattr(graph.gaps, "find_gaps", lambda llm, q, listing: ["пробел"])
-    monkeypatch.setattr(graph, "search_both", lambda q, user: [])
-    monkeypatch.setattr(graph, "rank", lambda q, hits: hits)
-    monkeypatch.setattr(graph, "documents", lambda hits, k: [doc("a/p-1"), doc("a/p-3"), doc("b/p-1")])
+    monkeypatch.setattr(graph, "candidates", lambda q, k: [doc("a/p-1"), doc("a/p-3"), doc("b/p-1")])
     state = {"messages": [], "question": "q"}
     assert [d.metadata["id"] for d in graph.retrieve(state)["docs"]] == ["a/p-1", "a/p-2", "b/p-1", "a/p-3"]
-    monkeypatch.setattr(graph, "find", lambda *a: ([doc("a/p-1", 0.3)], [], []))  # off-topic: no gap calls
+    monkeypatch.setattr(graph, "find", lambda q: ([doc("a/p-1", 0.3)], []))  # off-topic: no gap calls
     monkeypatch.setattr(graph.gaps, "find_gaps", lambda *a: (_ for _ in ()).throw(AssertionError("called")))
     assert len(graph.retrieve(state)["docs"]) == 1
-
-
-def test_quote_rule_keeps_only_proven_punkty():
-    from app.state import QuotedDecision
-    texts = {"a": "Сбор уплачивается в течение 10 дней.", "b": "Общие положения."}
-    q = lambda *ev: {"item": "срок", "evidence": [{"id": i, "quote": t} for i, t in ev]}
-    d = QuotedDecision(verdict="sufficient", clarification=None, items=[
-        q(("a", "уплачивается в течение 10 дней"), ("b", "срок 5 дней")),  # b's words are not in b
-        q(("a п. 1", "в течение 10 дней"), ("x", "Общие положения")),     # extra words matched; x was not shown
-        q(("a", "в течение 15 дней"))])                                       # a wrong number never passes
-    out = graph.proven(d, texts)
-    assert [it.ids for it in out.items] == [["a"], ["a п. 1"], []]
-    assert graph.verdict_update(out, set(texts))["selected"] == ["a"]
-
-
-def test_quote_rule_without_proof_routes_to_not_found(monkeypatch):
-    from app.state import QuotedDecision
-    fake = _Queue(QuotedDecision(verdict="sufficient", clarification=None,
-                                 items=[{"item": "пошлина", "evidence": [{"id": "a", "quote": "ставка 7 процентов"}]}]))
-    monkeypatch.setattr(graph, "answer_llm", fake)
-    monkeypatch.setattr(config, "DECIDE_RULE", "quote")
-    state = _state([], [("a", "Ставка пошлины 5 процентов.", {"path": "Акт > п. 1", "lex_id": "lex-1"})]) | {"question": "q"}
-    update = graph.decide(state)
-    assert update["selected"] == [] and graph.after_decide(state | update) == "not_found"
-    assert fake.systems[0] == prompts.DECIDE_RULES["quote"]
-
-
-def test_default_decide_prompt_is_unchanged():
-    assert config.DECIDE_RULE == "strict" and prompts.DECIDE_RULES["strict"] is prompts.DECIDE
-    assert all(prompts.DECIDE_RULES[r].endswith(prompts.DECIDE[-300:]) for r in ("cover", "quote"))  # only step a) and b) differ

@@ -8,7 +8,7 @@
   python -m eval.decide_confidence verdicts OUT.jsonl [BASE.jsonl]   offline: verdicts per expected status, BASE side by side
   python -m eval.decide_confidence test                              offline self-check
 
-Model: ANSWER_MODEL (set gpt-4.1-mini for the cheap check). Prompt: prompts.DECIDE_RULES[DECIDE_RULE], as the app sends it.
+Model: ANSWER_MODEL (set gpt-4.1-mini for the cheap check). Prompt: prompts.DECIDE, as the app sends it.
 """
 import math
 import random
@@ -18,6 +18,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from app import config, prompts
+from eval import settings
 from eval.models import FinalItem, RunRow, load
 
 GOLDEN = Path(__file__).parent / "golden" / "dev.jsonl"
@@ -72,14 +73,14 @@ def run(run_path, out, dry=False, sample=None):
         go = sorted((r for r in rows if r.expected_status == "answered"), key=lambda r: r.id)
         rows = stop + random.Random(SEED).sample(go, min(sample, len(go)))
     rows = [r for r in rows if r.id not in done]
-    system = prompts.DECIDE_RULES[config.DECIDE_RULE]
+    system = prompts.DECIDE
     task = lambda r: f"Пункты:\n{context(fetch_documents(r.retrieved[:config.TOP_K], r.pieces))}\n\nВопрос: {r.question}"
     if dry:
         import tiktoken
 
         enc = tiktoken.get_encoding("o200k_base")
         tokens = sum(len(enc.encode(system + task(r))) for r in rows)
-        price_in, price_out = config.MODEL_PRICES.get(config.ANSWER_MODEL, (config.CHAT_PRICE_INPUT, config.CHAT_PRICE_OUTPUT))
+        price_in, price_out = settings.MODEL_PRICES.get(config.ANSWER_MODEL, (settings.CHAT_PRICE_INPUT, settings.CHAT_PRICE_OUTPUT))
         print(f"{len(rows)} questions, {tokens} input tokens on {config.ANSWER_MODEL}: about ${tokens * price_in / 1e6:.2f}"
               f" plus up to ${len(rows) * 300 * price_out / 1e6:.2f} output")
         return

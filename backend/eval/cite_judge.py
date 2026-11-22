@@ -17,6 +17,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app import config
+from eval import settings
 from eval.models import Equivalent, FinalItem, RunRow, Strict, dump, load
 from eval.score import CACHE, SqliteCache, TokenUsage, _citation, _scores
 from eval.stats import paired
@@ -60,7 +61,7 @@ def segments(answer: str) -> list[tuple[str, list[str]]]:
 
 def task(row: RunRow, texts: dict[str, tuple[str, str]], asked: str = "") -> str:
     parts = "\n".join(f"{n}. {text} [{', '.join(ids)}]" for n, (text, ids) in enumerate(segments(row.answer), 1))
-    cited = "\n\n".join(f"[{c}] {texts[c][0]}\n{texts[c][1][:config.CITE_JUDGE_CHARS]}" for c in row.cited if c in texts)
+    cited = "\n\n".join(f"[{c}] {texts[c][0]}\n{texts[c][1][:settings.CITE_JUDGE_CHARS]}" for c in row.cited if c in texts)
     head = f"Вопрос пользователя: {asked}\nВопрос после уточнения: {row.question}" if asked else f"Вопрос: {row.question}"
     return f"{head}\n\nОтвет по частям:\n{parts}\n\nПроцитированные пункты:\n{cited}"
 
@@ -93,8 +94,8 @@ def run(run_path, out, dry=False):
         enc = tiktoken.get_encoding("o200k_base")
         tokens = sum(len(enc.encode(PROMPT + p)) for _, p in prompts)
         cites = sum(len(r.cited) for r in rows)
-        out_tokens = cites * config.CITE_JUDGE_OUT_TOKENS
-        cost = (tokens * config.CHAT_PRICE_INPUT + out_tokens * config.CHAT_PRICE_OUTPUT) / 1e6
+        out_tokens = cites * settings.CITE_JUDGE_OUT_TOKENS
+        cost = (tokens * settings.CHAT_PRICE_INPUT + out_tokens * settings.CHAT_PRICE_OUTPUT) / 1e6
         print(f"{len(rows)} calls, {cites} citations, {tokens} input tokens, about {out_tokens} output: about ${cost:.2f}")
         print(prompts[0][1][:1500] if prompts else "nothing to judge")
         return
