@@ -31,6 +31,8 @@ Development is paused. Experiment history: `docs/RAG_RESEARCH.md`.
 ```bash
 # 1. Python environment
 uv venv -p 3.13 && uv pip install -r requirements.txt
+#    Only to run the reranker or embedder on this machine (RERANK_BACKEND=local, EMBED_BACKEND=machine):
+#    uv pip install -r requirements-local.txt
 
 # 2. Settings: copy, then put your OpenAI key into .env
 cp .env.example .env
