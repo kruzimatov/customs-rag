@@ -1,6 +1,6 @@
 """The local embedding model (app/rag/embed_local.py) on a Modal GPU, so embedding never loads this machine.
 
-Deploy once: modal deploy modal_embedder.py   (Modal credit, no OpenAI cost)
+Deploy once: modal deploy gpu/embedder.py   (Modal credit, no OpenAI cost)
 Use: EMBED_PROVIDER=local with EMBED_BACKEND=modal (the default); the model and max length are passed from app config.
 """
 import os

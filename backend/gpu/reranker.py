@@ -1,6 +1,6 @@
 """The local cross-encoder (app/rag/rerank.py) on a Modal GPU, so reranking does not load this machine.
 
-Deploy once: modal deploy modal_reranker.py   (Modal credit, no OpenAI cost)
+Deploy once: modal deploy gpu/reranker.py   (Modal credit, no OpenAI cost)
 Use: RERANK_BACKEND=modal in .env; the model and max length are passed from app config on every call.
 """
 import os

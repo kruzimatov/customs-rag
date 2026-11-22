@@ -4,7 +4,7 @@ Question answering over 301 Uzbek regulations from lex.uz (Russian text).
 Answers only from the documents, cites the exact статья / пункт, says when the answer is not in the documents,
 asks a short question when the request is unclear, and supports follow-up questions.
 
-Demo version. Design: `SYSTEM_DESIGN.md`. Plan and remaining work: `PLAN.md`.
+Demo version. Research log: `docs/RAG_RESEARCH.md`. Early design and plan (historical): `docs/SYSTEM_DESIGN.md`, `docs/PLAN.md`.
 
 ## Requirements
 
@@ -36,7 +36,7 @@ Open http://localhost:8501. Each question costs about 1 cent (gpt-4.1-mini).
 
 The first question downloads the cross-encoder `BAAI/bge-reranker-v2-m3` (about 2 GB) and runs it on this machine
 (`RERANK_BACKEND=local`). To run it on a GPU instead, set `RERANK_BACKEND=modal` after a one-time
-`modal setup` and `modal deploy modal_reranker.py` (uses your Modal credit, not OpenAI).
+`modal setup` and `modal deploy gpu/reranker.py` (uses your Modal credit, not OpenAI).
 
 ## REST API
 
@@ -121,8 +121,8 @@ Models: `CHAT_MODEL` (rewrite, LLM reranker, default gpt-4.1-mini) and `ANSWER_M
 Two small measured gains are switches in `app/config.py`, off until a combined run confirms them: `GAP_SEARCH`
 (a judge names what the shown пункты miss, each gap is searched) and `DECIDE_NEIGHBOURS` (neighbours of Decide's picks
 also go to the answer). Settings and prompts used only by eval tools live in `eval/settings.py` and `eval/prompts.py`.
-Dropped experiments were removed from the code; their results are in `RAG_RESEARCH.md`, their code in commit 4decbe2.
+Dropped experiments were removed from the code; their results are in `docs/RAG_RESEARCH.md`, their code in commit 4decbe2.
 
 ## Not done yet
 
-`as_of_date`, amendment / repeal flags. See `PLAN.md` and the experiment ledger in `RAG_RESEARCH.md`.
+`as_of_date`, amendment / repeal flags. See `docs/PLAN.md` and the experiment ledger in `docs/RAG_RESEARCH.md`.

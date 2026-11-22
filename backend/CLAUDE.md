@@ -53,7 +53,7 @@ tests/         offline unit tests
 - Order for every change: free offline check first (gold recall per stage on dev, cached query vectors, local SQL), with paired standard errors clustered by golden `group`. Only a change that beats noise goes to a paid end-to-end run.
 - Paid API calls (OpenAI chat or embeddings) only after announcing a cost estimate and getting approval.
 - Dev split for experiments. Val for confirmation. Test split is frozen: never read, tune on, or run without explicit approval.
-- Every reported number is measured. Research notes go to `RAG_RESEARCH.md`.
+- Every reported number is measured. Research notes go to `docs/RAG_RESEARCH.md`.
 
 ## Working
 - Explain what and why before writing code; ask before each new file or function.

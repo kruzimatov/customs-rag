@@ -1,3 +1,5 @@
+> Historical: written in early November 2026, before the reranker, golden set, Decide step and evaluation were built. Current pipeline: README.md. Results: docs/RAG_RESEARCH.md.
+
 # System design
 
 REST API that answers customs questions in Russian using only the supplied Uzbek regulations (lex.uz).
