@@ -1753,3 +1753,11 @@ Idea: rank and show sections (the path minus the пункт: an article's chapte
 | mean(question, max subs) | -0.003 (-0.023 to +0.017) | +0.009 (-0.003 to +0.020) | +0.015 (-0.036 to +0.066) |
 
   Dropped: nothing beyond noise at 12 or 30 overall; multi-act @30 +0.026 (CI +0.002 to +0.050) for the mean arm only, for one extra LLM call and 2 to 3x reranker work per question. Same pattern as R41 and R64: sub-questions find a little more, not enough to change what Decide sees.
+
+## R70. Companions by anchor and by parsed legal links (22 Nov, dev, $0)
+
+Both on 105 dev questions with saved bge scores (raw-bge-w1500, blend 0.3); "shown" = cross-encoder top 12 (stand-in for the LLM rerank). Each arm is paired against adding the same number of next пункты from today's ranked list (fair baseline), 95% CI clustered by group. Keep rule set before: beyond noise vs next-N with at most about 2 non-gold added per question.
+- Today, gold lost before the top 30: multi-act 54 of 186, single-act 9 of 83.
+- Anchor as query (stored vectors, nearest пункты to the top 1 or 3 shown): any act, 1 x 3: +2.9 пункты (2.8 non-gold), vs next-N +0.010 (-0.010 to +0.031); 3 x 5: -0.023. Other acts only: 1 x 3 -0.013 (-0.027 to +0.001); 3 x 5 -0.050 (-0.076 to -0.023), multi-act -0.075 (-0.123 to -0.027). Nearest neighbours are copies of the anchor (same rule in other decrees or versions), not its exceptions. Dropped.
+- Parsed links from act text (93 gold missed by the top 12): forward refs ("пункт N / статья N" in a shown пункт, resolved in its annex or act) +1.3 пункты (1.2 non-gold), 9 missed gold reached (7 multi-act), vs next-N +0.011 (+0.001 to +0.021): passes, small. Backward refs (another пункт cites a shown one) 3 reached, +0.006 (noise). Siblings within 5 numbers with exception/condition markers: 4 reached, 7.6 added, -0.033 (-0.056 to -0.010). All three: 14 of 93 reached.
+- Reading: 79 of 93 missed gold have no textual link to the shown пункты; companions are tied by legal meaning, not wording or vector similarity. Forward refs are the only free, code-only add that beats "show more"; expected F1 effect under 0.01, not confirmable at current set sizes. Candidate as an always-on extra (at most about 2 per question) if the project continues; a real rule-exception structure would need annotation.
