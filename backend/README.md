@@ -6,19 +6,19 @@ asks a short question when the request is unclear, and supports follow-up questi
 
 Demo version. Research log: `docs/RAG_RESEARCH.md`. Early design and plan (historical): `docs/SYSTEM_DESIGN.md`, `docs/PLAN.md`.
 
-## Status (22 Nov 2026)
+## Results
 
-Paused. Research rounds R1 to R70 are in `docs/RAG_RESEARCH.md`; no idea since R56 beat noise on dev.
+Held-out test set, 114 questions:
 
-| Split | Questions | Citation F1 | Status accuracy | Notes |
-|---|---|---|---|---|
-| test (frozen, run once, R58) | 114 | 0.637 (95% CI 0.573 to 0.702) | 0.87 | gpt-4.1 Decide and answer, `GAP_SEARCH=1` |
-| val (R55) | 69 | 0.702 | 0.94 | gpt-4.1, fixed context, no gap search |
+| Metric | Score |
+|---|---|
+| Citation F1 (cited пункты vs. the correct ones) | 0.64 (95% CI 0.57 to 0.70) |
+| Status accuracy (answer, not found, or ask back) | 0.87 |
 
-The test split was run once and stays the reported score; new ideas are checked on dev and val only.
-Largest remaining loss: companion пункты (conditions, exceptions, a second act) that are not similar to the question,
-so they never reach the 12 shown пункты or Decide drops them. Review images: `reports/workflow-2026-11-22.png`,
-`reports/what-we-tried-2026-11-22.png`.
+Known limitation: when an answer needs a second пункт (a condition, an exception, or another act),
+the bot often misses it, because that пункт is worded differently from the question.
+
+Development is paused. Experiment history: `docs/RAG_RESEARCH.md`.
 
 ## Requirements
 
