@@ -6,6 +6,20 @@ asks a short question when the request is unclear, and supports follow-up questi
 
 Demo version. Research log: `docs/RAG_RESEARCH.md`. Early design and plan (historical): `docs/SYSTEM_DESIGN.md`, `docs/PLAN.md`.
 
+## Status (22 Nov 2026)
+
+Paused. Research rounds R1 to R70 are in `docs/RAG_RESEARCH.md`; no idea since R56 beat noise on dev.
+
+| Split | Questions | Citation F1 | Status accuracy | Notes |
+|---|---|---|---|---|
+| test (frozen, run once, R58) | 114 | 0.637 (95% CI 0.573 to 0.702) | 0.87 | gpt-4.1 Decide and answer, `GAP_SEARCH=1` |
+| val (R55) | 69 | 0.702 | 0.94 | gpt-4.1, fixed context, no gap search |
+
+The test split was run once and stays the reported score; new ideas are checked on dev and val only.
+Largest remaining loss: companion пункты (conditions, exceptions, a second act) that are not similar to the question,
+so they never reach the 12 shown пункты or Decide drops them. Review images: `reports/workflow-2026-11-22.png`,
+`reports/what-we-tried-2026-11-22.png`.
+
 ## Requirements
 
 - Python 3.13 and [uv](https://docs.astral.sh/uv/) (or pip)
