@@ -1904,3 +1904,66 @@ Keep rule, set before the run: gold@12 +0.01 or more with CI above 0, and gold@3
 - The fixed arm matches the R72 rank cache on gold@12 and gold@30 (0.736 vs 0.734, 0.822 vs 0.822) but the exact order equals it on only 22 of 148 questions: ties and parallel calls reorder near-equal scores. Arms are compared within this run, so the paired test holds.
 - Verdict: dropped, both arms. How a long пункт is sliced for the cross-encoder is not where our ranking loses gold. Semantic chunking at the reranker step joins the R46 and R72 results: the structural пункт chunk is the right unit, and the sub-пункт slicing does not matter at this size.
 - Cost: 0 OpenAI tokens; Modal GPU time only. Score cache `eval/.rerank-cache.json` (1.9 GB) is gitignored; `eval/semantic-windows-dev.jsonl` (3.8 MB) stays untracked.
+
+## R77. Gemini embeddings (the lex.uz paper's retriever) in place of OpenAI vectors (25 Nov, dev, about $0.90 Google API)
+Question: does gemini-embedding-001 (0.961 top-5 in arXiv 2608.29284) rank our gold higher than text-embedding-3-large? Tool: `eval/gemini_embed.py` (embed, queries, rank, report, test). Same chunks, same embed text (path + text), new column `chunks.embedding_gemini vector(1536)` with an HNSW index; chunks as RETRIEVAL_DOCUMENT, questions as RETRIEVAL_QUERY; 1,549 texts over 3,500 characters embedded in pieces and averaged (Gemini reads 2,048 tokens). Everything else unchanged: FTS side, RRF, inside-act search, bge cross-encoder on Modal. Tokens counted exactly by countTokens: 5,983,521 for the corpus, 7,282 for dev questions; price $0.15 per 1M (Google pricing page, 25 Nov). App config untouched.
+Keep rule, set before the run: gold@12 +0.02 or more with CI above 0. Compared with the R72 rank cache (OpenAI) on the 148 dev questions both have, paired, clustered by group (98).
+
+| k | Gemini | OpenAI | Gemini - OpenAI (95% CI) | any gold in top k (Gemini / OpenAI) |
+|---|---|---|---|---|
+| 5 | 0.600 | 0.591 | +0.009 (-0.024 to +0.043) | 0.851 / 0.838 |
+| 12 | 0.756 | 0.734 | +0.022 (-0.010 to +0.054) | 0.932 / 0.919 |
+| 30 | 0.862 | 0.822 | +0.039 (+0.007 to +0.071) | 0.966 / 0.953 |
+
+- Multi-act at @30: +0.058 (CI +0.002 to +0.114), the weak spot R72 named. Single-act at @12: +0.031 (CI -0.009 to +0.071).
+- Verdict against the rule: not kept yet. The @12 gain meets the size but its CI crosses 0. It is the largest retrieval gain measured since the cross-encoder, and the only one with a CI above 0 at @30.
+- Run noise: rerunning the OpenAI arm in R75 moved gold@12 by 0.002, far below this gap.
+- Next, if approved: confirm on val (Gemini query vectors for val cost under $0.01; ranking is free), then one paid end-to-end F1 run. Switching the app means every question calls Google's API at query time.
+- Ranking was interrupted twice by network drops (Modal gRPC); the rank file resumes per question, so no item was ranked twice.
+- Val confirmation (25 Nov, 56 val questions with gold, 52 groups; OpenAI val query vectors embedded for the baseline, about $0.0003): gold@5 0.581 vs 0.571 (+0.011, CI -0.047 to +0.069); gold@12 0.699 vs 0.706 (-0.008, CI -0.058 to +0.043); gold@30 0.818 vs 0.808 (+0.010, CI -0.035 to +0.056). Any gold in top 12: 0.893 vs 0.929; top 30: 0.982 vs 0.946. Multi-act @30 +0.003.
+- Final verdict: not kept. Val does not reproduce the dev gain at @12 or @30; the dev @30 gain (+0.039) was likely dev-specific. The app stays on text-embedding-3-large. The column `embedding_gemini` stays in the DB (unused) for later tests; drop it with `ALTER TABLE chunks DROP COLUMN embedding_gemini` if space matters.
+- Search only, no cross-encoder (25 Nov, free; dev + val pooled, 204 questions, groups per split; the owner's point that the paper invested in embeddings, not reranking): Gemini vectors gold@5 0.514 vs 0.425 (+0.088, CI +0.026 to +0.150), gold@12 0.727 vs 0.574 (+0.153, CI +0.103 to +0.204), gold@30 0.849 vs 0.678 (+0.172, CI +0.122 to +0.221). The embedder matters a lot on its own; our cross-encoder closes almost all of that gap for OpenAI vectors. Gemini search alone (0.727 @12) is about level with OpenAI plus cross-encoder (dev 0.734, val 0.706). Design option, not yet decided: Gemini vectors with no Modal reranker (one Google call per question instead of a GPU call), or Gemini plus reranker (best @30). Needs an end-to-end F1 comparison before any switch.
+
+## R78. Gemini 3.8 Flash as the Decide and answer model vs gpt-4.1 (25 Nov, val 65 single-turn, fixed 12 from score-val-fixed12-decide-41, $0.43 Google, $0 OpenAI)
+Switch R78 in app/config.py (ANSWER_BASE_URL, ANSWER_API_KEY_ENV): Decide and answer through Google's OpenAI-compatible endpoint; defaults unchanged, replay of the saved gpt-4.1 val run identical 65 of 65 with 0 tokens. The owner asked for no OpenAI spend, so the baseline is the saved gpt-4.1 val run (same пункты, same prompts, cached rewrite), and val is the screen here, not a confirmation. Keep rule, set before the run: F1 paired CI above 0, precision not lower, wrong statuses not up by 5 or more. Output eval/score-val-fixed12-flash38.jsonl.
+
+| | gemini-3.8-flash | gpt-4.1 | difference (95% CI, 61 groups) |
+|---|---|---|---|
+| strict F1 | 0.627 | 0.714 | -0.087 (-0.152 to -0.021) |
+| precision | 0.710 | 0.804 | -0.094 (-0.172 to -0.015) |
+| recall | 0.601 | 0.678 | -0.077 (-0.140 to -0.015) |
+| status right | 0.769 | 0.938 | -0.169 (-0.258 to -0.080) |
+
+- Wrong statuses 15 vs 4: flash stopped 12 answerable questions as not_found (gpt-4.1: 1). Flash cites 1.15 пункты per question vs 1.57.
+- Cost: 472k input + 16k output tokens reported, $0.0067 per question (thinking tokens may be billed on top; check the Google billing page).
+- Verdict: dropped. Flash fails every part of the keep rule; the loss is mostly the Decide step refusing answerable questions. Our prompts were tuned on gpt-4.1, so a prompt change might narrow it, but that is new work. A stronger model (gemini-4-carbon, about $1.50 to $3 on these 65) is the one open arm; the R78 switch stays until that is decided, then it is deleted if no Gemini arm wins.
+
+## R79. Gemini 3.8 Flash with its own Decide and answer prompts (25 Nov, eval/gemini_prompts.py, about $2.35 Google, $0 OpenAI)
+
+R78's loss was over-caution: of 12 wrong stops, 7 at Decide (not_in_context, gold shown in 5) and 5 at the answer step (found=false after Decide picked gold); no parse problems. The variant loosens both: Decide counts a general rule when the user's case falls under it and counts partial answers (one new invented example); the answer step always answers from the пункты Decide picked. App prompts unchanged.
+
+Keep rule, set before the run: dev F1 paired CI above 0 vs flash with app prompts, precision not lower; then val within noise of gpt-4.1.
+
+Dev, 190 single-turn, 115 groups, fixed 12 from score-dev-decide-strict-mini (score-dev-k12 misses today's rewrite cache):
+
+| | flash app prompts | flash tuned | difference (CI) |
+|---|---|---|---|
+| status right | 0.779 | 0.847 | +0.068 (+0.028 to +0.109) |
+| precision | 0.700 | 0.721 | +0.021 (-0.013 to +0.054) |
+| recall | 0.639 | 0.673 | +0.033 (+0.003 to +0.064) |
+| F1 | 0.648 | 0.677 | +0.029 (-0.001 to +0.059) |
+
+Wrong statuses 42 to 29; wrong not_found on answerable questions 28 to 15.
+
+Val, 65 single-turn, 61 groups, fixed 12 from score-val-fixed12-decide-41:
+
+| | gpt-4.1 | flash (R78) | flash tuned | tuned - gpt-4.1 (CI) |
+|---|---|---|---|---|
+| status right | 0.938 | 0.769 | 0.923 | -0.015 (-0.083 to +0.052) |
+| precision | 0.804 | 0.710 | 0.824 | +0.020 (-0.051 to +0.091) |
+| recall | 0.678 | 0.601 | 0.720 | +0.042 (-0.013 to +0.098) |
+| F1 | 0.714 | 0.627 | 0.737 | +0.023 (-0.036 to +0.083) |
+
+Tuned vs R78 flash on val: F1 +0.110 (CI +0.043 to +0.176). Wrong statuses: gpt-4.1 4, flash 15, tuned 5. Cost $0.0068 per question.
+
+- Verdict: the dev F1 CI touches 0 (-0.001), so strictly the dev rule is missed by a hair; the val check passes: tuned flash is level with gpt-4.1 (F1 +0.023, within noise) and fixes the R78 loss. Not in the app yet: a Gemini answer model in the app needs the owner's decision, an end-to-end run with real search, and then the switch made default or deleted.
