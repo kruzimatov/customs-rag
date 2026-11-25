@@ -21,15 +21,19 @@ from pathlib import Path
 
 import numpy as np
 
-MODEL, DIMS, COLUMN = "gemini-embedding-001", 1536, "embedding_gemini"
+# R80: GEMINI_EMBED=2 uses gemini-embedding-2 (8,192-token input; ignores taskType, so the task goes in the text)
+V2 = os.environ.get("GEMINI_EMBED") == "2"
+MODEL, DIMS, COLUMN = ("gemini-embedding-2", 1536, "embedding_gemini2") if V2 else ("gemini-embedding-001", 1536, "embedding_gemini")
+PREFIX = {"RETRIEVAL_QUERY": "task: search result | query: ", "RETRIEVAL_DOCUMENT": "title: none | text: "}  # ponytail: EmbeddingGemma-style prompts, not confirmed in Gemini docs
 URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}"
-BATCH, PIECE_CHARS, TIMEOUT, RETRIES = 100, 3500, 60, 6  # PIECE_CHARS keeps a piece under 2,048 tokens even at 1.7 chars/token
+BATCH, TIMEOUT, RETRIES = 100, 60, 6
+PIECE_CHARS = 13000 if V2 else 3500  # keeps a piece under the input limit (8,192 / 2,048 tokens) even at 1.7 chars/token
 EVAL = Path(__file__).parent
 BASE = {"dev": EVAL / "rank-dev-full.jsonl", "val": EVAL / "rank-val-openai.jsonl"}  # OpenAI arm per split
 
 
 def ranks(split: str) -> Path:
-    return EVAL / f"rank-{split}-gemini.jsonl"
+    return EVAL / f"rank-{split}-gemini{'2' if V2 else ''}.jsonl"
 log = logging.getLogger(__name__)
 
 
@@ -74,8 +78,8 @@ def embed(texts: list[str], task: str) -> list[np.ndarray]:
     flat = [(n, p) for n, t in enumerate(texts) for p in pieces(t)]
     vecs: list[np.ndarray] = []
     for i in range(0, len(flat), BATCH):
-        reqs = [{"model": f"models/{MODEL}", "content": {"parts": [{"text": p}]}, "taskType": task,
-                 "outputDimensionality": DIMS} for _, p in flat[i : i + BATCH]]
+        reqs = [{"model": f"models/{MODEL}", "content": {"parts": [{"text": PREFIX[task] + p if V2 else p}]},
+                 "outputDimensionality": DIMS, **({} if V2 else {"taskType": task})} for _, p in flat[i : i + BATCH]]
         vecs += [unit(np.array(e["values"], dtype=np.float32)) for e in _post("batchEmbedContents", {"requests": reqs})["embeddings"]]
     out: list[list[np.ndarray]] = [[] for _ in texts]
     for (n, _), v in zip(flat, vecs):

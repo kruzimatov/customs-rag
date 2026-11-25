@@ -47,7 +47,36 @@ def run(out: str, final: str, base: str, arm: str, limit: str | None = None) -> 
     score.run(out, final, limit=limit, fixed=base)
 
 
+def flash_llm():
+    """The answer endpoint (ANSWER_MODEL at ANSWER_BASE_URL) as a plain chat model."""
+    from app import graph
+
+    return graph.answer_llm
+
+
+def rewrite_check(base: str, out: str) -> None:
+    """R82: flash rewrite with the app's REWRITE prompt on every dev item; saved gpt-4.1-mini rewrite (BASE row.question)
+    beside it. Multi-turn items get the earlier turns as user messages only (the saved run also saw turn-1's answer)."""
+    import json
+
+    from langchain_core.messages import HumanMessage, SystemMessage
+
+    from app.state import Rewrite
+    from eval.models import FinalItem, load
+    from eval.score import RunRow
+
+    saved = {r.id: r for r in load(base, RunRow)}
+    model = flash_llm().with_structured_output(Rewrite).with_retry(stop_after_attempt=6, wait_exponential_jitter=True)
+    with open(out, "w", encoding="utf-8") as f:
+        for item in load("eval/golden/dev.jsonl", FinalItem):
+            if item.id not in saved:
+                continue
+            r = model.invoke([SystemMessage(prompts.REWRITE), *map(HumanMessage, item.turns)])
+            f.write(json.dumps({"id": item.id, "type": saved[item.id].type, "turns": item.turns, "base": saved[item.id].question,
+                                "flash": r.question, "clarification": r.clarification}, ensure_ascii=False) + "\n")
+
+
 if __name__ == "__main__":
     import sys
 
-    {"test": test, "run": run}[sys.argv[1]](*sys.argv[2:])
+    {"test": test, "run": run, "rewrite": rewrite_check}[sys.argv[1]](*sys.argv[2:])

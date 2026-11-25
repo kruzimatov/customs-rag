@@ -1938,7 +1938,7 @@ Switch R78 in app/config.py (ANSWER_BASE_URL, ANSWER_API_KEY_ENV): Decide and an
 - Cost: 472k input + 16k output tokens reported, $0.0067 per question (thinking tokens may be billed on top; check the Google billing page).
 - Verdict: dropped. Flash fails every part of the keep rule; the loss is mostly the Decide step refusing answerable questions. Our prompts were tuned on gpt-4.1, so a prompt change might narrow it, but that is new work. A stronger model (gemini-4-carbon, about $1.50 to $3 on these 65) is the one open arm; the R78 switch stays until that is decided, then it is deleted if no Gemini arm wins.
 
-## R79. Gemini 3.8 Flash with its own Decide and answer prompts (25 Nov, eval/gemini_prompts.py, about $2.35 Google, $0 OpenAI)
+## R79. Gemini 3.8 Flash with its own Decide and answer prompts (25 Nov, eval/gemini_prompts.py, about $3.00 Google: dev about $2.55, val $0.44; $0 OpenAI)
 
 R78's loss was over-caution: of 12 wrong stops, 7 at Decide (not_in_context, gold shown in 5) and 5 at the answer step (found=false after Decide picked gold); no parse problems. The variant loosens both: Decide counts a general rule when the user's case falls under it and counts partial answers (one new invented example); the answer step always answers from the пункты Decide picked. App prompts unchanged.
 
@@ -1967,3 +1967,10 @@ Val, 65 single-turn, 61 groups, fixed 12 from score-val-fixed12-decide-41:
 Tuned vs R78 flash on val: F1 +0.110 (CI +0.043 to +0.176). Wrong statuses: gpt-4.1 4, flash 15, tuned 5. Cost $0.0068 per question.
 
 - Verdict: the dev F1 CI touches 0 (-0.001), so strictly the dev rule is missed by a hair; the val check passes: tuned flash is level with gpt-4.1 (F1 +0.023, within noise) and fixes the R78 loss. Not in the app yet: a Gemini answer model in the app needs the owner's decision, an end-to-end run with real search, and then the switch made default or deleted.
+
+## R80 to R83 (25 Nov, branch exp/gemini; details in research_notes/HANDOFF-2026-11-25-gemini.md)
+
+- R80 gemini-embedding-2 (column embedding_gemini2, about $1.20 Google). It ignores taskType, so the task goes in the text. Search only, pooled dev+val 204, gold@12: embedding-2 0.763, Gemini 001 0.727, OpenAI 0.574; today's OpenAI + cross-encoder 0.726. Cross-encoder on top of embedding-2: -0.004 at 12 (CI -0.039 to +0.031).
+- R81 LLM reranker (gpt-4.1-mini, 30 to 12): cross-encoder top 12 vs its pick, -0.011 (CI -0.049 to +0.026) and +0.019 (CI -0.024 to +0.062) on two saved dev runs. No measurable gain.
+- Multi-act gap with embedding-2 (232 dev+val questions with gold): gold@12 multi-act 0.597 vs single-act 0.833; at 30: 0.737 vs 0.912. A quarter of the gold acts of multi-act questions have no пункт in the top 12.
+- R83 act diversity on embedding-2 (free; eval.act_quota.quota on the search order, grid acts 2 to 6 x per_act 1 to 2, keep rule: dev gain with CI above 0, confirmed on val). Best on dev: acts 3, per_act 2, +0.009 (CI -0.006 to +0.024); the same setting on val -0.018 (CI -0.043 to +0.006). Dropped, as in R72: the missing acts are not among the best-ranked acts, so reordering inside the list cannot bring them.
