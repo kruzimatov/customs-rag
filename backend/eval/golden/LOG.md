@@ -690,3 +690,13 @@ Gold fix: s1-b12 now cites decree 519 of 2022 (lex-6201435/main/p-1, main/p-2, p
 ## 17 Nov: gold fix s2-a17 (offline, $0)
 
 s2-a17 asked how long the Center under the Ministry of Economic Development may review the list of exempt equipment. Gold said not found (the seed act lex-3765553 gives no term). lex-5131865/pril-1/p-8 states "Центр в двадцатидневный срок проводит экспертизу"; the Center is defined in pril-1/p-2 as the same ГУП. Now type A, answered, cites lex-5131865/pril-1/p-8. Found while reading the F items answered in R34/R35.
+
+## 25 Nov: test gold fixes from the NotebookLM audit (offline, $0, approved item by item by the owner)
+
+8 test items flagged by the NotebookLM audit were checked against the law text in the chunks table (details and quotes: reports/notebooklm/gold-review.md). Approved by the owner on 25 Nov: "approve c12, c11, acceptables; keep h08".
+- s4-c12: gold + lex-3765553/main/p-2 ("запрещается принятие правительственных и ведомственных решений по предоставлению льгот").
+- s4-c11: gold + lex-4812424/pril-1/p-6 ("экспорт ... осуществляется после 50-процентного поступления средств").
+- New eval/golden/equivalents-test.jsonl, 4 extra-valid: s3-m08 lex-7357259/pril-1/p-13, s3-j09 lex-2876352/main/st-284, s3-o08 lex-2876352/main/st-328, s4-c11 lex-5941736/main/p-1.
+- Kept: s3-h08 (not_found, owner's choice), s4-f03, s4-d12, s3-o08 gold.
+- test.sha256 updated to the new file (b1b60025...). The two fixes are also written to final/batch-04c.jsonl, so test.jsonl rebuilt from final/ is byte-identical (checked).
+- Selection note: items were picked because both systems cited the same non-gold пункт, so the fixes can only raise scores; the old-gold number stays reported next to the new one.

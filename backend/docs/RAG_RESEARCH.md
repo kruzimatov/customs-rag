@@ -1773,3 +1773,46 @@ Mentor's review: single small gains stay inside dev noise (about ±0.035), so st
 - Screen before the full run (gpt-4.1 Decide only, both arms, no answer step): the 61 questions where the stack adds gold (86 gold пункты), 20 answerable where it adds none and 20 that expect not found or ask back (seed 71). Dry count: 0.60M input tokens today, 2.35M stack, about $6.3. Go to the full run only if: at least half of the 86 added gold are picked, gold picked with 12 drops by at most 3%, non-gold picks rise by at most 0.5 per question, and wrong statuses on the 20 no-gold questions rise by at most 2. Otherwise stop: the design is finished.
 - Result (22 Nov, OpenAI $5.66, 2.75M input tokens; 42 of the 101 base calls came from cache): stop. Gain set (61): gold picked 106 to 137; added gold picked 36 of 86 (42%, rule: at least half); gold already picked with 12 fell 132 to 126 over the answerable sets (-4.5%, rule: at most 3%). Non-gold picks +0.21 per question (rule passed). No-gold set (20): non-gold picks 0.10 to 0.90 per question, wrong status 4 to 6 (+2, rule passed at its limit). Same set (20): gold 26 to 25, non-gold 1.75 to 1.00.
 - Verdict: dropped, the full $23 run is not made. Scaled to 286 the net gain is about +0.015 to +0.02 F1, under what the run could detect. Reading: shown the companion пункты, gpt-4.1 still picks only about 4 in 10, and a longer context costs it some gold it found among 12; retrieval alone cannot close the companion gap. Switch and code stay only on branch exp/stacked-decide (commits 50054b8, 4a93d85); main never had them. Files: eval/decide-r71-screen.jsonl, eval/decide-r71-screen.sets.json, eval/decide_stack_r71.py (copied from the scratchpad; it imports `graph.stack_documents`, so it runs only on that branch).
+
+## R72. Per-act quota in the top 30, forward links on top, act vs пункт split, question-gold overlap (25 Nov, dev, $0)
+
+Setup: 148 of 176 dev questions with gold (28 have no cached vector for the last turn, skipped; no OpenAI call). Last turn as query, `app.retrieval.search` + `rank` (cross-encoder on Modal), cached in eval/rank-dev-full.jsonl (98 groups, 68 multi-act). Code: eval/act_quota.py (quota, R70 `reference_ids` copied from exp/stacked-decide), eval/act_split.py (A and B). Paired 95% CI clustered by group.
+- quota(A, q): the A acts with the best-ranked пункты each get their first q пункты inside the 30, displacing the lowest-ranked others; ranked order kept, top 12 = first 12. Keep rule set before the run: gold@30 +0.02 or more with CI above 0, and gold@12 CI lower bound above -0.01.
+- Ceiling (full ranked pool, mean 351 пункты): 0.889 (multi-act 0.822, single-act 0.945). Base gold@30 0.822 (multi 0.708, single 0.920); gold@12 0.734 (multi 0.623, single 0.828).
+
+| Arm | gold@30 vs base | multi-act @30 | gold@12 vs base |
+|---|---|---|---|
+| A=2 q=4 | +0.004 (-0.007 to +0.015) | +0.016 (-0.003 to +0.034) | 0.000 |
+| A=2 q=6 | -0.002 (-0.016 to +0.013) | -0.000 | 0.000 |
+| A=2 q=8 | -0.003 (-0.019 to +0.012) | -0.002 | 0.000 |
+| A=3 q=4 | -0.001 (-0.014 to +0.012) | +0.005 | 0.000 |
+| A=3 q=6 | -0.006 (-0.021 to +0.009) | -0.007 | 0.000 |
+| A=3 q=8 | -0.023 (-0.049 to +0.002) | -0.009 | +0.002 (-0.002 to +0.007) |
+| A=5 q=4 | -0.012 (-0.029 to +0.006) | -0.016 | 0.000 |
+| A=5 q=6 | -0.044 (-0.073 to -0.014) | -0.026 | -0.013 (-0.030 to +0.003) |
+| A=5 q=8 | -0.035 (-0.063 to -0.007) | -0.026 | -0.006 (-0.018 to +0.007) |
+
+- Verdict: no arm passes; dropped. The best (A=2 q=4) gains +0.016 on multi-act inside noise and costs single-act. Acts already crowd the top 30 (wrong-act share 0.59); a quota mostly swaps one act's пункты for another's.
+- Forward links (up to 2 пункты the top 12 cite by number, on base; A=2 q=4 has the same top 12, so the same result): 107 added to 66 questions, 3 gold reached (2 multi-act), 104 non-gold. Links minus the same number of next ranked пункты -0.003 (-0.008 to +0.003); minus next 2 -0.007 (-0.016 to +0.001). R70's +0.011 does not repeat on this pool (last turn query, full dev). Dropped.
+- A, right act or right пункт (rank cache; пункт recall counted only over gold whose act is in the list):
+
+| List | act recall all / multi / single | пункт given act all / multi / single | wrong-act share |
+|---|---|---|---|
+| full ranked pool | 0.961 / 0.929 / 0.988 | 0.914 / 0.863 / 0.957 | 0.85 |
+| top 30 | 0.912 / 0.822 / 0.988 | 0.881 / 0.820 / 0.932 | 0.59 |
+| top 12 | 0.885 / 0.779 / 0.975 | 0.800 / 0.742 / 0.850 | 0.49 |
+| saved run score-dev-gap-mini (104), candidates 30 | 0.870 / 0.845 / 0.933 | 0.833 / 0.788 / 0.948 | 0.56 |
+| same run, top 12 shown | 0.826 / 0.783 / 0.933 | 0.797 / 0.747 / 0.924 | 0.44 |
+
+  Reading: single-act questions almost always reach the right act (0.975 at 12) and lose gold on the пункт (0.850). Multi-act questions lose both: about one gold act in five is missing from the top 12, and inside found acts one gold пункт in four is missing. "Right act, wrong пункт" is real, but a per-act quota does not fix it: the missing пункты rank too low inside their own act.
+- B, question-gold word overlap (176 dev items, all turns vs joined gold пункт text, stems = first 5 letters, TF-IDF fit on all 17,207 chunks): TF-IDF cosine mean 0.125, median 0.108 (A 0.144, B 0.127, C 0.086, D 0.092, E 0.115, H 0.159); stem Jaccard mean 0.053, median 0.042. Overlap vs base gold@30: Spearman +0.375; low third (cosine 0.042) gold@30 0.683, mid (0.099) 0.835, high (0.216) 0.946.
+  Reading: our generated questions overlap their gold more than the about 0.07 to 0.09 reported for real user legal queries (cited by the coordinator, not checked here), and retrieval depends on that overlap. Expect lower recall on real questions; types C and D are closest to the real-user range.
+
+## R73. NotebookLM outside baseline on test, and two test gold fixes (25 Nov, test 39 of 70, $0)
+
+Test split read with the owner's approval. The owner asked the 70-question sheet in NotebookLM (39 answered so far); scored with `python -m eval.notebooklm score` against R58 (eval/score-test-gap41.jsonl), 34 groups.
+- Old gold: NotebookLM F1 0.64 (P 0.59, R 0.76, status 0.90); R58 0.65 (P 0.73, R 0.64, status 0.85). Difference -0.010 (CI -0.107 to +0.087). NotebookLM cites more (recall up, precision down); R58 is better on A (0.88 vs 0.68), NotebookLM on C (0.38 vs 0.18) and E (0.76 vs 0.58). All answers parsed, 0 invented IDs.
+- Audit of 8 flagged items (reports/notebooklm/gold-review.md), owner approved: 2 gold additions (s4-c12, s4-c11), 4 extra-valid пункты in eval/golden/equivalents-test.jsonl, 0 status changes. Log: eval/golden/LOG.md, 25 Nov.
+- After the fix, on the 39: NotebookLM 0.65 vs R58 0.67 strict, -0.016 (CI -0.112 to +0.080); lenient 0.659 vs 0.670, -0.012 (CI -0.108 to +0.085).
+- R58 on the full test (114): strict F1 0.637 with old gold, 0.643 with new gold, 0.644 lenient. The fixes can only raise scores (picked where systems agreed off gold), so 0.637 stays the reported number with 0.643 next to it.
+- Reading: an outside system from another model family lands at the same F1. The remaining gap is shared, not specific to our pipeline.
