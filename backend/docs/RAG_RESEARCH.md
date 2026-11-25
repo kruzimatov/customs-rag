@@ -1816,3 +1816,91 @@ Test split read with the owner's approval. The owner asked the 70-question sheet
 - After the fix, on the 39: NotebookLM 0.65 vs R58 0.67 strict, -0.016 (CI -0.112 to +0.080); lenient 0.659 vs 0.670, -0.012 (CI -0.108 to +0.085).
 - R58 on the full test (114): strict F1 0.637 with old gold, 0.643 with new gold, 0.644 lenient. The fixes can only raise scores (picked where systems agreed off gold), so 0.637 stays the reported number with 0.643 next to it.
 - Reading: an outside system from another model family lands at the same F1. The remaining gap is shared, not specific to our pipeline.
+
+## R74. Landscape for the mentor's questions: chunking types, parsers, customs and legal chatbots, graph databases (25 Nov, web only, $0)
+
+Answers to Arsen's list (fields to discover, how ingestion links chunks, competitors). "Read" = page or paper text read; "summary" = only a search or directory summary, not checked against the source.
+
+### 1. What our chunking is, and the other types
+Ours: structural, rule-based chunking (ingest/chunker.py). lex.uz Markdown is split on the law's own units: headings, статья, приложение and numbered пункты. Each chunk carries its path (act > part/annex > пункт) and the act's lex_id. Pieces over 6,000 characters are cut, but they keep the пункт's citation ID. The пункт is also the citation unit, so chunk = what the answer cites.
+
+| Type | What it does | Status here | Evidence |
+|---|---|---|---|
+| Fixed-size / recursive character | cut every N tokens, with overlap | not used: it breaks citation IDs | R19, R8-3 (Chroma) |
+| Structural (ours) | cut on the document's own hierarchy | used | same design as the lex.uz paper below (provision chunks + heading path) |
+| Semantic | cut where sentence-embedding similarity drops | skipped | Vectara 2410.13070 (read): no better than fixed-size on real documents (R8-2) |
+| Parent-child / small-to-big | search small pieces, return the parent | used for long пункты (rerank windows, R22) | Habr R5-3 (read): +0.11 recall@1 |
+| Late chunking | embed the whole document, then pool per chunk | not done: re-embed 17,207 chunks, mixed legal results | R18-5 (abstract) |
+| Contextual retrieval (Anthropic) | an LLM writes a 50-100 token context per chunk, prefixed before embedding and BM25 | not done (one LLM call per chunk); nearest free test: previous пункт in the vector, R46, +0.015 noise | Anthropic post (summary): top-20 failure 5.7% to 2.9% |
+| Proposition chunking (Dense X) | split into atomic facts | not done | not read |
+| RAPTOR | cluster chunks, LLM summaries in a tree | not done: built for long narrative questions | R4-7 (read): +2 to +5 points |
+| Act-first (hierarchical search) | find the act, then search inside it | used (INSIDE_ACTS=5) | R18-4: pool recall 0.73 to 0.79 |
+| Whole sections | show a chapter or annex section, not single пункты | dropped | R68: -0.03 |
+
+### 2. The "lex.uz paper" and the comparison
+- Source: Danielyan, Avetisyan, Davtyan, "Cloud and On-Premises Deployment of Uzbek Legal RAG via Targeted Retriever Fine-Tuning", arXiv 2608.29284, EMNLP 2026 Industry Track. Authors are from Metric AI Lab (Armenia; emails at metricailab.com). The product is not named (double-blind); the acknowledgements name BalcomSoft and Tuzuk.AI as data and annotation providers. Read: sections 1-7, tables 1-3, limitations; appendices only as summary.
+- Design: provision-level chunks with code/chapter/article headings prepended; big tables split and re-expanded on retrieval; hybrid dense + lexical in Weaviate; k=50 chunks, 55k-90k tokens of context per query; no reranker mentioned.
+- Retrieval (178 expert questions, top-5): gemini-embedding-001 0.961, their open UTE-1 0.916, Qwen3-Embedding-4B 0.893.
+- End to end (504 questions, LLM judge muse-spark-1.1, rho 0.70 with experts): gemini-3-flash 0.850, claude-sonnet-4-6 0.839, gpt-5.4 0.809. About 30k questions a month in production, 78% positive votes.
+- No closed-book baseline and no comparison with other systems in the paper.
+- "Comparison" on our side means two things, neither done: (a) run our system on their benchmark, or theirs on ours; their data is promised but not checked as released, and their metric (top-5 hit, LLM-judged answers) differs from ours (citation F1 against gold пункты). (b) A closed-book baseline: gpt-4.1 answers our questions with no documents, to show what retrieval adds. Paid (about $1-2 on test), never approved.
+- What differs from us: they use Uzbek-language queries, a far bigger context (50 chunks vs our 12), and a judge score; we use Russian text, a strict citation score, a local cross-encoder and a Decide step.
+
+### 3. Existing chatbots (customs and Uzbek legal)
+| System | Who | What | Cites sources? | Status of evidence |
+|---|---|---|---|---|
+| XiaoHui | Hong Kong Customs, 25 Mar 2026 | customs enquiries; web, WeChat, WhatsApp, Facebook, control points | not stated; RAG knowledge base + local LLM | read (official page) |
+| Telegram AI assistant | Ukraine State Customs Service, Oct 2025 | fallback AI when the official bot does not understand; voice questions | not stated | summary (page blocked) |
+| Singapore Customs | 2025 annual report | "tapping on generative AI for customer service" | not stated | summary |
+| Russia FTS | AT Consulting (Rosatom), to 2028 | AI inside internal systems (declaration checks, risk); no public chatbot found | n/a | summary |
+| Kazakhstan KGD (Keden) | "elements of AI" in Keden; support via Telegram @kedenkgdgovkz | no AI chatbot found | n/a | summary |
+| Uzbekistan Customs Committee | none found in search (customs.uz not checked directly) | | | search only |
+| Conex ALBA (France) | vendor, Feb-Mar 2026 | tariff classification inside declarant software; claims 95% accuracy, method not published | "cross-references regulatory sources" | read (vendor page) |
+| FedEx Customs AI, Digicust, TariffLens, Wonderchat | vendors | HS classification, paperwork | mostly not stated | summary |
+| LexAI | Uzbekistan Ministry of Justice, Dec 2024 / Jan 2025 | legal chatbot over the national legislative database, 34,000 acts | not stated | read (news) |
+| WakilAI | Uzbek startup | legal assistant on lex.uz, RAG, Uzbek/Russian/English | claims citation-backed answers | directory text (Stanford CodeX TechIndex) |
+| SafeLaw, Tuzuk, Lexora | Uzbek startups | legal Q&A, drafting; SafeLaw links answers to lex.uz articles | SafeLaw yes (claimed) | directory text |
+| Odil, G'azna AI, Muxlisa | Uzbek government bots | justice services, procurement, voice assistant | not stated | summary |
+- WCO "Detailed Report on the Adoption of AI and ML in Customs" (March 2025, read in part): focuses on risk targeting, fraud and classification; LLMs "responding to inquiries" mentioned in one line; no country list of chatbots.
+- Reading: no customs authority publishes accuracy or citation numbers for its bot. The closest public system to ours is a general Uzbek legal RAG on lex.uz (the paper above; WakilAI, SafeLaw). None is customs-specific or scored on citations. We tested one general outside system on our test set: NotebookLM, F1 0.65 vs ours 0.67 (R73).
+- Not done: asking our questions to LexAI, WakilAI or SafeLaw by hand. That would be the real competitor test; it needs accounts and the owner's time.
+
+### 4. Document parsers
+Parsers turn PDFs or scans into text with structure (headings, tables). Main open tools: Docling (IBM, MIT), Marker (GPL code), MinerU (AGPL, strong on Chinese and cross-page tables), Unstructured (Apache); paid: LlamaParse, Azure Document Intelligence, Reducto. Benchmarks are mostly vendor-run: LlamaIndex ParseBench puts its own LlamaParse first (82.8); opendataloader-bench (open) gives Marker 0.861, Unstructured hi_res 0.841, MinerU 0.831 (summaries). Both measure conversion, not answer quality.
+- Our case: the source is lex.uz HTML saved as Markdown, not PDF or scans, so there is no layout to recover; our parser is the regex chunker. Checked today in the DB: 446 chunk IDs keep superscript article numbers (st-7¹ style) and no text has the damaged form "Статья 7 1.". Weak spot: tables are whole chunks of about 3,800 characters (35 dev items, F1 0.475 vs 0.555, not proven at that size). A parser would matter only if we add PDFs (scanned decrees, forms).
+
+### 5. Graph databases and graph RAG
+- Databases: Neo4j (property graph, most used), FalkorDB (Redis-based, aimed at GraphRAG), Memgraph, Amazon Neptune, ArangoDB, Kùzu (embedded), and Apache AGE (graph queries inside Postgres). A plain Postgres edge table (from_id, to_id, kind) does the same for one-hop links. No source found that benchmarks these backends for legal RAG accuracy.
+- Methods: Microsoft GraphRAG (LLM-extracted entity graph + community summaries, for "global" questions), LightRAG and HippoRAG (lighter graph + vector hybrids).
+- Legal evidence: a CEUR workshop benchmark of HippoRAG 2, LightRAG, Nano GraphRAG and LlamaIndex on legal QA found the hybrid modes (LightRAG mix, LlamaIndex hybrid) best and graph-only systems worse, because they miss text meaning (summary). A NeurIPS 2026 statute study: structure-aware graph retriever 0.312 vs hybrid 0.344 (R24-2, abstract). GraphRAG paper: vector RAG gives the most direct answers (R4-8, read).
+- Our measurements: only 3% of missed gold is reachable by an explicit reference from a shown пункт (R40); reference links added 3 gold of 107 (R72), +0.011 at best (R70); content rules found no companions (R66). What a graph would store (references, same-act, neighbours) is already used at search time. So a graph database adds a dependency without new links to follow.
+- The one graph worth building: repeal and amendment links (which act cancels which, R10-3; 346 repeal commands parse by regex). A Postgres edge table is enough. It fixes outdated answers, not recall. Not built.
+
+### Sources
+https://arxiv.org/abs/2608.29284 ; https://www.customs.gov.hk/en/customs-announcement/whats-new/index_id_176.html ; https://mezha.ua/news/novi-funkciji-u-boti-derzhmitsluzhbi-305765/ ; https://file.go.gov.sg/customsannual2025.pdf ; https://www.tks.ru/news/nearby/2026/05/08/0003/fts-vnedrit-iskusstvennyij-intellekt-v-svoi-sistemyi-cherez-strukturu-rosatoma/ ; https://www.inform.kz/ru/kakie-elementi-iivnedryayut-vtamozhennoy-sisteme-kazahstana-59d87b ; https://www.conex.net/uk/conex-lance-alba-chatbot-tariff-classification-customs-clearance-software/ ; https://www.uzdaily.uz/en/lexai-platform-to-launch-in-uzbekistan/ ; https://techindex.law.stanford.edu/companies/wakilai ; https://techindex.law.stanford.edu/companies/safelaw ; https://techindex.law.stanford.edu/companies/tuzuk ; https://techindex.law.stanford.edu/companies/lexora ; https://ad.kun.uz/en/news/2025/02/21/justice-ministry-launches-ai-powered-odil-chatbot-for-government-services ; https://scp.wcoomd.org/sites/default/files/2026-06/EN_public%20version_Detailed%20Report%20on%20the%20Adoption%20of%20AI%20and%20ML%20in%20Customs.pdf ; https://www.llamaindex.ai/agents/best-document-parsers-for-rag-in-2026 ; https://github.com/opendataloader-project/opendataloader-bench ; https://ceur-ws.org/Vol-4079/paper6.pdf ; https://www.anthropic.com/engineering/contextual-retrieval ; https://arxiv.org/abs/2410.13070
+
+## R76. Repeal links, step A: how much retrieved text is repealed (25 Nov, offline, $0)
+Question: do search results or gold rest on acts or пункты that a later act in our corpus repealed? Tool: `eval/repeal.py` (build, report, test). Acts matched on adoption date and number digits from `documents.adopted_by`; repeal context is "утратив... силу" in the chunk text or in its path (annex lists "ПЕРЕЧЕНЬ ... утративших силу"). Output `eval/repeal-links.jsonl`.
+Keep rule for step B, set before the run: repealed citations in the dev top 12 on at least 5% of questions.
+
+- Coverage: 251 of 301 acts have a date and number (50 have an empty `adopted_by`, e.g. lex-1912510, so they cannot be matched). 602 chunks carry repeal words; only 26 name an act we hold. Most repealed acts are not in our corpus.
+- Links: 2 acts repealed whole (lex-5313465 customs audit, lex-5788310 postal and courier, both by lex-7816457/pril-23, both still labelled in force, both already in known_issues.md); 7 partial links with пункт IDs (8 IDs); 17 partial links whose parts (an annex Положение, "статью XX") are not mapped to IDs.
+- Rank cache (148 dev questions): top 12 has 6 of 1,776 citations on repealed text, on 2 questions (1.4%); top 30 has 28 of 4,440, on 13 questions (8.8%). Acts with unmapped repealed parts appear in the top 12 of 46 questions (upper bound only; most of their пункты stay in force).
+- Gold: 0 of 416 dev gold citations rest on repealed text. The gold already avoids it.
+- The one heavy case: s1-b14, where 5 of its top 12 are the repealed audit regulation lex-5313465 (gold lex-4966540/pril-1/p-34, lex-7387486/part-2/p-2).
+- Verdict: fails the keep rule (1.4% < 5%). Step B (push repealed text down) is not worth a run: at most 2 dev questions can move. Repeal links stay useful for answer safety (show "repealed" in the context header, R10 item 2), not for F1. Fixing the two stale `status` labels is free and is the cheapest version of that.
+
+## R75. How the cross-encoder slices long пункты: fixed vs sentence vs semantic windows (25 Nov, offline, Modal only, $0)
+Question: the cross-encoder scores long пункты in fixed 1,500-character windows and keeps the best one. Do windows cut at sentence ends, or at meaning shifts, rank gold higher? Tool: `eval/semantic_windows.py` (run, report, test). Same search and citations; only the reranker's slices change. Semantic arm: bge-m3 vectors per sentence on Modal (53,196 sentences of long пункты), cut at the weakest quarter of neighbour similarities once a piece reaches 300 characters, never longer than 1,500. 148 dev questions, 98 groups, paired CI by group.
+Keep rule, set before the run: gold@12 +0.01 or more with CI above 0, and gold@30 CI lower bound above -0.01.
+
+| Arm | gold@12 | vs fixed | gold@30 | vs fixed |
+|---|---|---|---|---|
+| fixed 1,500 (today) | 0.736 | | 0.822 | |
+| sentence-packed | 0.737 | +0.001 (-0.007 to +0.010) | 0.823 | +0.000 (-0.003 to +0.004) |
+| semantic (bge-m3) | 0.739 | +0.003 (-0.006 to +0.012) | 0.820 | -0.002 (-0.010 to +0.006) |
+
+- Multi-act: sentence -0.004 and semantic -0.004 at @12; single-act +0.006 and +0.009, all CIs cross 0.
+- The fixed arm matches the R72 rank cache on gold@12 and gold@30 (0.736 vs 0.734, 0.822 vs 0.822) but the exact order equals it on only 22 of 148 questions: ties and parallel calls reorder near-equal scores. Arms are compared within this run, so the paired test holds.
+- Verdict: dropped, both arms. How a long пункт is sliced for the cross-encoder is not where our ranking loses gold. Semantic chunking at the reranker step joins the R46 and R72 results: the structural пункт chunk is the right unit, and the sub-пункт slicing does not matter at this size.
+- Cost: 0 OpenAI tokens; Modal GPU time only. Score cache `eval/.rerank-cache.json` (1.9 GB) is gitignored; `eval/semantic-windows-dev.jsonl` (3.8 MB) stays untracked.

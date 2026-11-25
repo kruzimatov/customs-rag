@@ -15,3 +15,4 @@ eval/golden/raw/*.candidates.md
 eval/.llm-cache.sqlite
 eval/.query-vectors.json
 CLAUDE.md
+eval/.rerank-cache.json
