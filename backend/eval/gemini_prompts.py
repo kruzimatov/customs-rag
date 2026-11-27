@@ -54,9 +54,30 @@ def flash_llm():
     return graph.answer_llm
 
 
+def cached_rewrites(path: str = "eval/.llm-cache.sqlite") -> dict[tuple[str, str], list]:
+    """Message lists the saved runs sent to the rewrite step, keyed by (user turns joined, rewritten question).
+    Multi-turn lists hold the earlier answers too, so flash can be given the exact input gpt-4.1-mini saw."""
+    import sqlite3
+
+    from langchain_core.load import loads
+    from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+    from langchain_core.outputs import ChatGeneration
+
+    db = sqlite3.connect(path)
+    rows = db.execute("SELECT prompt, answer FROM llm WHERE prompt LIKE ?", (f"%{prompts.REWRITE[:40]}%",)).fetchall()
+    out = {}
+    for prompt, answer in rows:
+        messages = loads(prompt, allowed_objects=[SystemMessage, HumanMessage, AIMessage])
+        parsed = loads(answer, allowed_objects=[ChatGeneration, AIMessage])[0].message.additional_kwargs.get("parsed") or {}
+        turns = "\n".join(m.content for m in messages if isinstance(m, HumanMessage))
+        out[turns, parsed.get("question")] = messages
+    return out
+
+
 def rewrite_check(base: str, out: str) -> None:
-    """R82: flash rewrite with the app's REWRITE prompt on every dev item; saved gpt-4.1-mini rewrite (BASE row.question)
-    beside it. Multi-turn items get the earlier turns as user messages only (the saved run also saw turn-1's answer)."""
+    """R82: flash rewrite on every dev item, given the exact messages the saved gpt-4.1-mini rewrite saw (from the LLM
+    cache, earlier answers included); saved rewrite (BASE row.question) beside it. Items with no cached input fall back
+    to user turns only and are counted."""
     import json
 
     from langchain_core.messages import HumanMessage, SystemMessage
@@ -66,14 +87,21 @@ def rewrite_check(base: str, out: str) -> None:
     from eval.score import RunRow
 
     saved = {r.id: r for r in load(base, RunRow)}
+    cached = cached_rewrites()
     model = flash_llm().with_structured_output(Rewrite).with_retry(stop_after_attempt=6, wait_exponential_jitter=True)
+    missing = 0
     with open(out, "w", encoding="utf-8") as f:
         for item in load("eval/golden/dev.jsonl", FinalItem):
             if item.id not in saved:
                 continue
-            r = model.invoke([SystemMessage(prompts.REWRITE), *map(HumanMessage, item.turns)])
+            messages = cached.get(("\n".join(item.turns), saved[item.id].question))
+            missing += messages is None
+            r = model.invoke(messages or [SystemMessage(prompts.REWRITE), *map(HumanMessage, item.turns)])
             f.write(json.dumps({"id": item.id, "type": saved[item.id].type, "turns": item.turns, "base": saved[item.id].question,
-                                "flash": r.question, "clarification": r.clarification}, ensure_ascii=False) + "\n")
+                                "flash": r.question, "clarification": r.clarification, "same_input": messages is not None},
+                               ensure_ascii=False) + "\n")
+            f.flush()
+    print(f"{missing} items had no cached rewrite input (user turns only)")
 
 
 if __name__ == "__main__":

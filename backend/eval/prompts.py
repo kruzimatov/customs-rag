@@ -35,3 +35,16 @@ Examples (invented):
   specific true, items [{"item": "пошлина на ввоз жирафов", "punkt_id": null}].
 - "Какие сроки?", пункты giving one deadline for import and another for transit: specific false.
 - "Какие сроки при транзите?", the same пункты: specific true, items [{"item": "срок при транзите", "punkt_id": "<ID of the transit пункт>"}]."""
+
+CONTEXT = """You help a search system over Uzbekistan's customs and related regulations (Russian text).
+
+You get an act's title, the heading path of one пункт, nearby пункты of the same section, and the пункт itself.
+Write one or two sentences in Russian that say what this пункт is about within the act: which procedure or topic it
+belongs to, which step or condition of it the пункт sets, and for whom. Use the act's own terms. Do not repeat the
+пункт's text, do not add facts that are not in the given text. Return only the sentences."""
+
+DOC2QUERY = """You help a search system over Uzbekistan's customs and related regulations (Russian text).
+
+Read the пункт and write three different questions in Russian that it answers, the way a declarant, carrier,
+importer or traveller would ask them, in everyday words. One question per line, nothing else.
+If the пункт answers nothing a person would ask (a heading, a list of terms, a pure reference), return only: -"""

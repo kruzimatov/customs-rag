@@ -1974,3 +1974,226 @@ Tuned vs R78 flash on val: F1 +0.110 (CI +0.043 to +0.176). Wrong statuses: gpt-
 - R81 LLM reranker (gpt-4.1-mini, 30 to 12): cross-encoder top 12 vs its pick, -0.011 (CI -0.049 to +0.026) and +0.019 (CI -0.024 to +0.062) on two saved dev runs. No measurable gain.
 - Multi-act gap with embedding-2 (232 dev+val questions with gold): gold@12 multi-act 0.597 vs single-act 0.833; at 30: 0.737 vs 0.912. A quarter of the gold acts of multi-act questions have no пункт in the top 12.
 - R83 act diversity on embedding-2 (free; eval.act_quota.quota on the search order, grid acts 2 to 6 x per_act 1 to 2, keep rule: dev gain with CI above 0, confirmed on val). Best on dev: acts 3, per_act 2, +0.009 (CI -0.006 to +0.024); the same setting on val -0.018 (CI -0.043 to +0.006). Dropped, as in R72: the missing acts are not among the best-ranked acts, so reordering inside the list cannot bring them.
+
+## R82. Flash rewrite check: not needed (25 Nov, $0)
+- Blocked twice by Google 503 (12:20, 18:32). Before any run the check was made fair: flash now gets the exact messages the saved gpt-4.1-mini rewrite saw, read back from eval/.llm-cache.sqlite (all 217 dev items found; all 27 multi-turn items include the turn-1 answer).
+- Decision (owner, 25 Nov): keep gpt-4.1-mini for rewrite. R64 and R65 found it faithful (about 72 of 76 failed items; 1 of 27 multi-turn items loses the earlier subject), so flash could at best tie. Its only gain would be an all-Gemini pipeline. eval.gemini_prompts rewrite stays for that case.
+
+## R84. Hybrid search settings retuned for gemini-embedding-2 (25 Nov, dev 176 with gold, free: cached vectors, local SQL, no reranker)
+eval/hybrid_grid.py runs app.retrieval.search on a grid fixed before the run: keyword:vector weight 0:1, 1:6, 1:3 (today), 1:1; RRF k 20, 60; inside-act search 0 or 5 acts. Keep rule, set before the run: dev gold@12 gain with paired CI above 0 that also holds in both halves of dev's groups; only then one val check.
+
+| setting | gold@12 | diff vs today (CI) | @5 | @30 |
+|---|---|---|---|---|
+| today 1:3 k60 | 0.731 | 0 | 0 | 0 |
+| 1:6 k20 | 0.736 | +0.005 (-0.014 to +0.025) | +0.067 | -0.008 |
+| 1:6 k60 | 0.735 | +0.004 (-0.008 to +0.015) | +0.048 | -0.007 |
+| 1:3 k20 | 0.734 | +0.003 (-0.008 to +0.015) | +0.070 | -0.004 |
+| vector only | 0.726 | -0.005 (-0.029 to +0.019) | +0.067 | -0.018 |
+| 1:1 k20 | 0.674 | -0.057 (-0.083 to -0.031) | -0.055 | -0.025 |
+| 1:1 k60 | 0.583 | -0.148 (-0.198 to -0.097) | -0.177 | -0.053 |
+
+- Inside-act search cannot change @12 or @30 (its rows are added after the 250-пункт pool), so each pair of rows is identical.
+- Verdict: dropped. No setting beats today at @12 beyond noise; today's settings already fit embedding-2. Val not touched. The keyword side still earns its weight at @30 (vector only -0.018), so hybrid stays.
+- Side finding, not acted on (outside the fixed rule): k20 lifts gold@5 by about +0.07. It matters only if fewer пункты were shown; TOP_K stays 12.
+- Bug found on the way: int weights passed into SEARCH make Postgres divide integers (all scores 0, arbitrary order). The app is safe (config parses floats); the grid now passes floats.
+- Rerun on the saved gpt-4.1-mini rewrites (what the app searches with; 217 rewrites embedded with embedding-2, under $0.01 Google), same grid and rule: today 0.794 at @12 (raw last turn 0.731). Best 1:6 k60 +0.009 (CI -0.003 to +0.021), 1:3 k20 +0.005, vector only -0.010, 1:1 -0.063 and -0.137. Same verdict: dropped, today's settings stay. Rewrite search is the baseline for later search rounds.
+
+## R85. Additive question split on gemini-embedding-2 (25 Nov, dev 176 with gold, search only, 255 sub-questions embedded, under $0.01 Google)
+eval/split_fill.py. Search text: the saved gpt-4.1-mini rewrite (R84 baseline 0.794 at @12). Sub-questions: R41's saved gpt-4.1-mini splits (eval/decompose-dev.json, 115 of 176 split). Keep today's first 12 - N, fill N slots round-robin from the sub-question searches (top 30 each) with пункты whose act is not in the kept part; unsplit questions unchanged. Keep rule, set before the run: all-question gold@12 gain with paired CI above 0 and mean > 0 in both dev halves.
+
+| fill N | gold@12 vs base (CI) | halves | multi-act (74) | single-act |
+|---|---|---|---|---|
+| 2 | +0.008 (-0.013 to +0.029) | -0.000 / +0.015 | +0.003 | +0.011 |
+| 3 | +0.002 (-0.020 to +0.024) | -0.009 / +0.012 | -0.008 | +0.009 |
+| 4 | -0.002 (-0.025 to +0.021) | -0.017 / +0.012 | -0.014 | +0.007 |
+
+- Verdict: dropped. The small gain sits on single-act questions; multi-act does not move. Sub-question searches mostly return the acts the main search already has, so the missing act is not reached by splitting the question either (same as R41, R43, R69 on OpenAI vectors).
+
+## R86. Where the missing acts of multi-act questions are (25 Nov, dev, diagnosis, 301 act titles embedded, under $0.01 Google)
+Rewrite search on embedding-2 (R84 baseline), 74 multi-act dev questions; a gold act counts as missing when none of its пункты is in the top 12. Script: session scratchpad missing_acts.py.
+- 40 missing gold acts. First пункт of that act in today's list: rank 13 to 30 for 21, rank 31 to 250 for 18, absent for 1. On the rewrite with embedding-2, the missing act is almost always found; it is ranked just below the cut. This corrects the R72/R80 reading ("not in the list at all"), which came from raw last-turn search.
+- One act dominates: the Customs Code (lex-2876352) is the missing act 11 times of 40; the licensing law (lex-5511900) and the digital-marking decree (lex-5429990) 4 each. Questions need a specific decree plus a general Code article, and the specific пункты outrank the general article.
+- Act-title search (act-level step considered in the plan): the missing act's title ranks median 31 of 301 by embedding-2 similarity to the question; top 5 for 6 of 40, top 10 for 10. 115 of 301 titles are in Uzbek, not Russian. Not built: titles cannot pick the missing act.
+- Gold share by list length (all / multi-act / single-act): @12 0.794 / 0.639 / 0.906; @15 0.818 / 0.675 / 0.922; @20 0.839 / 0.712 / 0.931; @30 0.877 / 0.778 / 0.949. The multi-act gap is mostly a cut-off problem now, so the remaining lever is how many пункты the answer step reads, a paid end-to-end question. R71 warns that gpt-4.1 picked only 4 in 10 of added gold from a long list; flash has not been measured on that.
+
+## R88. BM25 rerun without the cross-encoder (26 Nov, dev 176 with gold, free)
+R25 dropped BM25 because the cross-encoder erased its gain and said to retry if the reranker stage changed; R80 removed the cross-encoder from the Gemini plan. eval/bm25_grid.py: BM25 (k1 1.2, b 0.75) over the stored lexemes (chunks.tsv), query lexemes from to_tsvector('russian'), OR match; both arms fused with the app's weighted RRF (k 60, 200 rows per side) on the embedding-2 rewrite search. The Python fusion of today's list reproduces the app (0.794 at @12). Keep rule, set before the run: gold@12 gain with paired CI above 0 and mean > 0 in both dev halves.
+- Keyword list alone, gold in its top 200: ts_rank_cd 0.466, BM25 0.789 (R25 saw 0.47 to 0.70 on the old pipeline).
+- Fused, gold@5 / @12 / @30: today 0.638 / 0.794 / 0.877; BM25 1:3 0.660 / 0.788 / 0.875 (@12 -0.006, CI -0.025 to +0.013); BM25 2:3 0.621 / 0.759 / 0.864 (@12 -0.035, CI -0.071 to +0.001).
+- Verdict: dropped again. BM25 is a much better keyword list on its own, but embedding-2 already finds what it adds; the fused top 12 does not move. Only @5 rises (+0.022 at 1:3), outside the rule.
+
+## R89. Dropped search ideas rechecked on embedding-2 without the cross-encoder (26 Nov, dev 176 with gold, free)
+eval/recheck_e2.py, rewrite search (base gold@12 0.794). Keep rule, set before the run: gain vs its fair baseline with paired CI above 0 and mean > 0 in both dev halves.
+- Act quota on the first 12 (R83 grid, acts 2 to 6 x per_act 1 to 2): every arm 0 or worse (-0.012 to -0.193); acts 2 per_act 1 changes nothing.
+- Forward links (up to 2 пункты the top 12 cite by number) vs the next 2 ranked: +0.002 (CI -0.004 to +0.008).
+- Neighbours of the top 3 vs the same number of next ranked: ±1 -0.011 (CI -0.025 to +0.003), ±2 -0.022 (CI -0.038 to -0.005). Showing the next ranked пункты beats showing neighbours.
+- Verdict: all three dropped again. On embedding-2, the ranked list itself is the best source of extra пункты.
+- Incident: a first run imported app.retrieval before eval.hybrid_grid, so the config loaded the OpenAI column; 112 rewrites were embedded with gemini-embedding-001 (under $0.01) and cached under the text-embedding-3-large key. Found by best similarity to the OpenAI column (112 under 0.2, the 105 real ones 0.4 to 0.6), removed; backup in the session scratchpad. Import order fixed with a comment.
+
+## R90. Four papers read in full text (26 Nov, $0; arXiv HTML via fetch; each fetch returned roughly the first 30 to 40% verbatim and the rest as an extracted summary, marked [S])
+- LegalMALR (2601.17692): reformulation agents (Qwen3-4B), up to 4 steps, 2.01 retrieval calls per query on average. Recall@14 base / zero-shot agents / agents trained with GRPO: STARD (1.76 gold statutes per query) 0.785 / 0.801 / 0.840; CSAID (7.16 per query, implicit questions) 0.632 / 0.697 / 0.748 [S]. The "one rewrite 0.56, several 0.70" figure in R4 comes from a figure whose dataset is unclear [S]. Reading: zero-shot reformulation gains little on few-gold questions (+0.017) and more on many-gold implicit ones (+0.065), our multi-act case; the bigger gain needs RL training.
+- A Small Model Asks Better (2610.28686): decide whether to ask back, then write one question. ClariEdge 3,892 items (train 3,509, test 383): 1,071 ambiguous (mostly human-written), 2,000 clear, 821 clear-but-look-ambiguous hard negatives (LLM-written, human-checked). Granite-4.1-3B with LoRA (rank 32) on 1 H100: 96.6% accuracy vs GPT-4o 79.4%; after retrieval 100.0% vs best prompted 82.1%; before retrieval its F1 equals GPT-5.6 Sol (84.9 vs 85.1) [S]. Without hard negatives the clear-but-hard accuracy falls 87.3% to 35.4% [S]. English only.
+- Knowing but Not Showing (2605.25284): AmbigQA, 1,000 items, 10 models. Models detect ambiguity often but almost never ask (asking rate on ambiguous questions 0.3% to 4.9%) [S], and retrieved context lowers it further (verbatim). No method to raise asking was tested.
+- Legal Retrieval for Public Defenders (2601.14348): 170 queries, 96,032 paragraphs. Recall@5: the best zero-shot model (Qwen3-Embedding-8B 37.08, verbatim) is about level with the best fine-tuned small model (E5-large on expanded-query synthetic data 36.26) [S]. Fine-tuning on other legal datasets often hurt (E5-base 25.23 to 7.46 on LePaRD) [S].
+- Together with the lex.uz paper (gemini-embedding 0.938 to 0.961 vs their tuned UTE-1 0.916): a strong untuned embedder matches or beats fine-tuned small ones. Fine-tuning pays only where a strong embedder cannot be used. For G, a trained small classifier with hard negatives beats prompting; prompting a big model to ask more is not supported by any of the four.
+
+## R91. Uzbek act titles check, and a slot for the domain codes (26 Nov, dev 176 with gold, free)
+- Uzbek titles: 115 of 301 acts (8,241 chunks) have Uzbek titles and hold 208 of 463 dev gold пункты (45%). Their gold@12 is 0.712 vs 0.651 for Russian-titled acts: the пункт text and inner heading path are Russian, so search is not hurt. No fix needed.
+- Code slot (eval/code_slot.py): code acts = titles with "кодекс" (Customs, Tax, Administrative, Air). When the top 12 holds no code пункт (121 of 176 questions), the best-ranked code пункт is added as the 13th or swapped in for the 12th. Keep rule, set before the run: paired CI above 0 and mean > 0 in both dev halves.
+  - add vs the 13th ranked: +0.001 (CI -0.012 to +0.014), halves +0.015 / -0.011.
+  - swap vs today's 12: +0.010 (CI -0.000 to +0.019), halves +0.020 / +0.000.
+- Verdict: dropped by the rule. Swap misses it narrowly (CI touches 0, one half flat). Not re-tuned after seeing the result, to avoid fitting dev; it may be revisited only as one arm of a future stacked test set before the run.
+
+## R92. Flash Decide screen, 12 vs 15 пункты shown (26 Nov, dev, Google about $0.60, no OpenAI)
+eval/read20_screen.py with ARMS (12, 15), output eval/read15-screen-dev.jsonl. Embedding-2 rewrite search, no reranker, flash with the R79 tuned Decide prompt. 16 gain items (ranks 13 to 15 hold gold not in the 12) + 20 control (seed 85). Rule set before the run (R71's): added gold picked at least 50%; gold picked with 12 drops at most 3%; non-gold picks rise at most 0.5 per item; control wrong statuses rise at most 2.
+- Added gold picked: 11 of 16 (69%), passes (gpt-4.1 in R71: 42%).
+- Gold picked with 12 still picked with 15: 36 of 39, drop 7.7%, FAILS (3 пункты).
+- Non-gold picks per item 0.75 to 0.81 (+0.06), passes. Control wrong statuses 5 to 4, passes.
+- Net gold picked: +11 - 3 = +8 over 36 items.
+- Verdict by the rule: stop, TOP_K stays 12. The failing check rests on 3 пункты, and flash at temperature 0 is not fully repeatable, so part of the drop may be run noise; not measured. Flash uses the extra пункты far better than gpt-4.1 did.
+- Report bug fixed: the item filter still keyed on the old 20 arm (0 items, division by zero).
+- Noise check (same day, about $0.30): the 12 arm rerun on the same 36 items (eval/read15-screen-dev-rerun12.jsonl). Gold picked 39 then 40; all 39 from run 1 picked again (drop 0.0%); status changed on 1 item. Flash is close to repeatable here, so the 3 gold lost with 15 are most likely a real distraction effect, not noise. The fail stands; net still +8 gold picked. Only an end-to-end F1 run (about $3) can say whether +11 found outweighs 3 lost.
+
+## R93. R57's saved gap queries on embedding-2 (26 Nov, dev 104 = 74 multi-act + 30 single-act, 257 queries embedded, under $0.01 Google)
+eval/gap_recheck.py: base = embedding-2 rewrite top 12; each saved query searched the same way; the app's add rule (2 of the first 5 new per query, unseen acts first, at most 4). The queries were written against the old OpenAI top 12. Keep rule, set before the run: multi-act gold shown vs adding as many next-ranked пункты, paired CI above 0.
+- Multi-act (74): base 0.639, + gap 0.698, + next ranked 0.685; gap vs next +0.013 (CI -0.020 to +0.046). 3.6 added per question, 17 of them gold.
+- Single-act (30): base 0.926, + gap 0.932, + next 0.937; gap vs next -0.004. 3.2 added, 1 gold.
+- Verdict: fails the rule. On embedding-2, simply showing the next ranked пункты gets almost all of what the gap queries add (+0.046 vs +0.059 over base). R57's +0.067 edge came mostly from the weaker OpenAI search. A fresh judge written against the new top 12 could differ (paid, not run).
+
+## R94. Two free checks from the Gemini research pass (26 Nov, dev, $0)
+- Max fusion (RefWalk's RRM) of the question and R41's saved sub-questions, eval/max_fusion.py (176 dev, 115 split): each пункт scores its best view, sub-question weight W. W 0.5 and 0.8: no change at all (the full question's list already wins every top-12 slot). W 1.0: -0.003 (CI -0.020 to +0.015), multi-act -0.015. Dropped.
+- Off-by-one citations (CiteFix's "attribution swap"), from saved flash-tuned runs: wrong extra citations sitting ±1 from a missed gold in the same part: dev 2 of 100, val 1 of 20; none with that gold among the shown. Our extra citations are not swapped neighbours, so citation re-pointing has nothing to fix. Dropped.
+- Procedure-retrieval reading (one agent, fetch summaries, Reddit blocked): LlamaIndex auto-merging "roughly the same" as top-6; HiChunk (arXiv 2509.11552) auto-merge on multi-evidence questions, evidence recall 72.95 to 80.65; RAPTOR small QASPER gains (+0.5 F1); SAC (arXiv 2510.06999) halves wrong-document picks on LegalBench-RAG; German BGB chunking (arXiv 2605.19806) keeps structural units best. No legal paper reports multi-provision-of-one-procedure questions separately. Candidates: section summary nodes with sibling expansion; sibling-count triggered merge with a token cap; annex summary prefix.
+
+## R95. Sibling merge with a cap (26 Nov, dev 176, $0)
+eval/sibling_merge.py: a section (id up to its last "/") with at least T пункты in the top 12 adds its next C пункты by cosine to the query (max 6 added), vs adding as many next-ranked пункты. Rule set before the run: paired CI above 0, mean > 0 in both halves.
+- T2 C2 +0.007 (CI -0.009 to +0.024), T2 C4 -0.001, T3 C2 +0.008 (CI -0.005 to +0.022), T3 C4 -0.000. Halves split in sign for every arm. Multi-act -0.007 to +0.006, CIs about ±0.035. Adds 19 to 29 gold, but the next-ranked list adds about as many.
+- Dropped. Embedding-2 already ranks the closest siblings next; the missing siblings (R93: ranks 31 to 250) are not close to the question either, so cosine-to-question cannot pick them. What links them is the procedure, not the wording.
+
+## R96. Section nodes as mean vectors (26 Nov, dev 176, $0)
+Check first: of 124 missing multi-act gold пункты, 45 sit in a section already in the top 12 (median section 35 пункты), 79 in a section with nothing shown. eval/section_nodes.py: section vector = normalised mean of its пункт vectors (1141 sections); the S best sections not shown add their P пункты closest to the query, vs as many next-ranked. Free stand-in for LLM section summaries (about 2.5M input tokens, $2 to $3, not run).
+- S1 P2 -0.011 (CI -0.020 to -0.001); S2 P1 -0.007; S2 P2 -0.020 (CI -0.036 to -0.003); S3 P1 -0.018 (CI -0.031 to -0.004). Multi-act -0.016 to -0.034. Only 3 to 6 gold added in total.
+- Dropped, and significantly worse than plain next-ranked. Unshown sections found by meaning are not the gold sections. LLM summaries not worth $2 to $3 on this evidence.
+
+## R97. Act reference graph (26 Nov, dev, $0)
+eval/act_graph.py: edges from the text by regex. An act's own date and number come from documents.adopted_by ("12.10.2022, № 393"); a пункт citing "от 12 октября 2022 года № ПП-393" links its act to that act. Also "статьи N Таможенного кодекса" to Code articles. 301 acts, 117 cite others, 201 act edges; 92 пункты cite 111 Code articles.
+- Reach: of 40 missing gold acts on multi-act dev questions, 21 are linked to an act in the top 12 (13 cited by it, 11 citing it). Missing gold Code articles cited by a shown пункт: 2.
+- Expansion (linked unshown acts by best rank, their best-ranked пункты, vs as many next-ranked): acts 1 per 1 -0.003; 1 per 2 -0.003; 2 per 1 +0.002; 2 per 2 -0.006; 3 per 1 +0.004 (CI -0.016 to +0.025). Multi-act at most +0.010, CIs about ±0.035. Halves disagree in four of five arms. Dropped as a search add-on.
+- Reading: the graph finds the right act half the time, but the пункт chosen inside it by rank is mostly not the gold one. Same wall as R95/R96: picking the пункт inside a found act.
+
+## R98. HyDE on embedding-2 (26 Nov, dev 176, flash wrote 176 made-up пункты, Google about $0.10)
+eval/hyde_e2.py, same HYDE prompt as R33 (no examples, no golden details), cached in eval/hyde-dev-flash.json. Keyword side keeps the question. Rule set before the run: gold@12 gain over today with paired CI above 0 and mean > 0 in both dev halves.
+- hyde (made-up пункт vector alone): @12 0.777, -0.017 (CI -0.055 to +0.021). Fails.
+- mix (normalised mean of question and made-up пункт vectors): @12 0.794 to 0.823, +0.029 (CI +0.003 to +0.055), halves +0.010 / +0.046. PASSES. Multi-act +0.048 (CI +0.009 to +0.087). @30 0.877 to 0.909.
+- First search change to pass on embedding-2. Next: confirm once on val, same rule, before any end-to-end run.
+- Val confirmation (same day, 52 val items with gold and a saved rewrite from score-val-fixed12-flash-tuned, about $0.03): base @12 0.714. mix 0.756, +0.042 (CI +0.014 to +0.071), halves +0.052 / +0.030; multi-act +0.085 (CI +0.028 to +0.141). @30 0.836 to 0.835 (flat). hyde alone +0.009 (CI -0.042 to +0.059). CONFIRMED on val: mix is a kept search change, pending the end-to-end run. Made-up пункты cached in eval/hyde-flash.json (dev and val).
+
+## R99. Gap search with a fresh flash judge (26 Nov, dev 74 multi-act + 30 single-act, Google about $0.5 to $0.9)
+eval/gap_fresh.py: app/rag/gaps.find_gaps with the app GAPS prompt, flash (answer_llm) sees today's embedding-2 top 12; app fill rule (2 of first 5 new per query, unseen acts first, at most 4). Judge output in eval/gap-fresh-dev.json. A first attempt called graph.llm (OpenAI mini) and was stopped by the invalid key, $0. Rule set before the run: multi-act gold shown vs as many next-ranked, CI above 0 and both halves > 0; controls under 1 non-gold added.
+- Multi-act: base 0.639, + gap 0.689, + next 0.665; gap vs next +0.024 (CI -0.006 to +0.053), halves +0.039 / +0.007. Flash asked only 0.6 queries per question, 1.2 пункты added.
+- Controls: judge flagged 8 of 30 (R57's mini: 28 of 30), non-gold added 0.73 (passes), gap vs next +0.000.
+- Verdict: fails (CI touches 0), but the best gap result on embedding-2 (R93 +0.013) and the noise problem of R57 is gone. Not stacked; kept as the next candidate if HyDE plus contextual retrieval leave multi-act short.
+
+## R100. Relative score fusion, Weaviate's hybrid option (26 Nov, dev 176, $0)
+eval/score_fusion.py: min-max scaled ts_rank_cd and cosine scores, fused = A * vector + (1 - A) * keyword, vs our RRF 1:3 with the same vector. Rule: CI above 0, both halves > 0.
+- Question vector (RRF 0.794): A 0.5 -0.027 (CI -0.045 to -0.008); 0.65 -0.004; 0.75 -0.005; 0.85 -0.009. No gain.
+- HyDE mix vector (RRF 0.823): A 0.5 -0.038; 0.65 +0.003; 0.75 +0.008; 0.85 +0.014 (CI -0.005 to +0.032), halves +0.025 / +0.003. Fails (CI touches 0).
+- Dropped. RRF stays; no reason to move to Weaviate for its fusion.
+
+## R101. Cost probe: contextual retrieval and doc2query (26 Nov, flash, 50 random chunks seed 101, about $0.08)
+eval/context_probe.py, prompts eval/prompts.CONTEXT and DOC2QUERY; outputs in eval/context-probe.json. Contextual input: act title + up to 4000 chars of the same section's other пункты + the chunk.
+- Measured per chunk: contextual 1253 input + 71 output tokens; doc2query 306 input + 45 output.
+- For all 17,207 chunks: contextual 21.6M in + 1.2M out; doc2query 5.3M in + 0.8M out.
+- At the flash rate reported by third-party pages ($0.75 / $3.75 per M, intro until 31 Dec 2026, not confirmed on Google's own page): contextual about $21 standard, about $10 batch; doc2query about $7 standard, about $3.4 batch. Plus re-embedding (not priced). Both above the $3 per round cap: owner decision.
+- Quality by eye on the first chunks: context sentences name the procedure and the step in the act's terms; doc2query gives 3 everyday questions or "-" for non-answering пункты.
+
+## R102. Annex names in the heading path (26 Nov, dev 176, re-embedding 2,015 chunks, cents)
+eval/annex_names.py: 2,117 chunk paths carry a bare annex label (ПОЛОЖЕНИЕ 1,334, ПЕРЕЧЕНЬ 466, УСТАВ 176, ...); 2,015 get the annex name from its intro chunk ("ПОЛОЖЕНИЕ о порядке ..."), re-embedded with the ingest text and prefix (eval/annex-vectors.json) and re-indexed for keywords in a TEMP table. Both arms searched the same way in Python (exact cosine, ts_rank_cd, RRF 1:3); the baseline reproduces 0.794 / 0.823. Diagnosis first: 27 of 149 missing dev gold пункты sit in those chunks.
+- Question vector: 0.794 to 0.799, +0.005 (CI -0.013 to +0.024), halves +0.002 / +0.009.
+- HyDE mix vector: 0.823 to 0.826, +0.003 (CI -0.002 to +0.008), halves +0.006 / +0.001.
+- Fails the rule (CI touches 0). Positive and harmless, but too few missing gold sit there. Not adopted on its own; a data-quality fix worth folding into the next re-ingest.
+
+## R103. HyDE written by gpt-4.1-mini, the rewrite model (26 Nov, dev 176, OpenAI about $0.10)
+eval/hyde_e2.py with HYDE_WRITER=mini (eval/hyde-mini.json): same HYDE prompt, same rewritten questions; only the writer differs from R98. Rule as R98.
+- hyde alone: -0.028 (CI -0.066 to +0.011). mix: 0.794 to 0.809, +0.015 (CI -0.015 to +0.045), halves +0.023 / +0.008; multi-act +0.053 (CI +0.019 to +0.088); @30 0.882.
+- Fails overall (flash mix +0.029, CI above 0); multi-act gain about the same as flash. Mini's made-up пункты help less on single-act questions.
+- Decision input: flash writes HyDE (R98); if flash fails or times out, mini's HyDE is a measured second best (+0.015), then the plain question vector.
+
+## R104. End-to-end dev: HyDE mix vs today's search, Flash Decide and answer (26 Nov, dev 217, $2.81 Google, $0 OpenAI)
+Fixed context from `eval/hyde_fixed.py` (arm A `eval/fixed-dev-e2.jsonl`, arm B `eval/fixed-dev-e2-hyde.jsonl`), run with `eval/e2_run.py` (saved rewrite per last turn, no OpenAI calls; 27 last turns without a saved rewrite ran on their own text in both arms). Outputs `eval/score-dev-e2-flash.jsonl`, `eval/score-dev-e2-hyde-flash.jsonl`. Keep rule, set before the run: F1 gain with paired CI above 0, status not worse.
+- All 217: A 0.685, B 0.701, +0.015 (CI -0.018 to +0.049), halves -0.002 / +0.028. Status right 183 vs 186.
+- Multi-act 74: 0.516 to 0.567, +0.051 (CI +0.004 to +0.099), halves +0.069 / +0.033. Single-act 102: -0.014 (CI -0.057 to +0.029).
+- E 21: +0.065 (CI +0.017 to +0.112). C 23: +0.070 (CI -0.015 to +0.155).
+- Multi-act gold fate (286): cited 119 to 130, shown not cited 43 to 50, never shown 124 to 106. s3-a04: base law lex-13906/main/st-7 never shown in A, all 3 gold cited in B.
+- Cost measured: A $1.48, B $1.34 ($0.0062 to $0.0068 per question).
+- Verdict: fails the overall keep rule; passes on multi-act and procedure. Next: val run (~$0.5) before any app change. Reported to the mentor as section 11 of the Google Doc report.
+
+## R105. Scoring code cross-checked with Ragas ID metrics (26 Nov, $0)
+`eval/ragas_check.py` (ragas 0.4.4, `_IDBasedContextPrecision` / `_IDBasedContextRecall`, no LLM). On R104's runs, answerable items with the right status: A 150, B 152. Citation F1 from Ragas P and R equals eval.score's F1 on every item (0 mismatches): 0.771 and 0.776. Context recall on the 12 shown: 0.835 and 0.860. This checks the scoring arithmetic only; both tools read the same model-written gold. Also measured for the explainer (s3-a04): the OR keyword query matches 16,029 of 17,207 chunks; the base law st-7 is vector rank 11, fused rank 13 (0.04225 vs 0.04286 at 12), shown at 10 with HyDE. Golden dev and val exported to reports/golden-csv/ for an expert check (test not exported).
+
+## R106. HyDE as a separate search fused by RRF, mentor's idea (26 Nov, dev 176, $0)
+eval/hyde_e2.py arm sep: two hybrid searches (question vector, made-up пункт vector), ranked lists fused by RRF k 60 (keyword side in both). Same cached flash пункты and rewrites as R98. Rule as R98, set before the run.
+- sep: @12 0.809, +0.015 (CI -0.017 to +0.047), halves -0.011 / +0.038; multi-act +0.037 (CI +0.003 to +0.070); single-act -0.001. Fails.
+- mix (R98) on the same run: +0.029 (CI +0.003 to +0.055); single-act +0.015, multi-act +0.048.
+- The premise does not hold at search level: mix does not hurt single-act search (+0.015). R104's single-act -0.014 end to end (CI -0.057 to +0.029) comes after search, or is noise. Mix stays.
+
+## R107. The 0.45 similarity gate on embedding-2, mentor's point 1 (26 Nov, dev, $0)
+Best cosine of the top chunk per dev question (saved rewrites, cached vectors, exact SQL), vs app MIN_SIMILARITY 0.45 (app/graph.py:77).
+- OpenAI column (105 of 217 with a cached vector, all answerable): median 0.606, min 0.478, 0 below 0.45. The mentor's "24 answerable below 0.45" is not reproduced on dev rewrites (source table not checked).
+- embedding-2 (all 217): answered median 0.764 (min 0.691), not_found 0.753 (min 0.705), clarification 0.768 (min 0.721). 0 below 0.45.
+- On embedding-2 the gate never fires, and not_found and answerable overlap fully, so no cosine value can separate them. Remove the gate when the app switches to embedding-2; not-found stays Decide's call.
+
+## R108. Literal-match not-found check, mentor's point 6 (26 Nov, dev, $0)
+Free proxy (scratch script): share of the question's Russian stems (Postgres to_tsvector) found in the пункты Decide selected, on R104's dev runs, rows with status answered.
+- Flash with tuned prompts answered 0 not_found items in either run (F already 23/23 on dev, 10/10 on val): nothing left to catch. The mentor's F 0.60 on test comes from the gpt-4.1 pipeline.
+- Real answers cover only a median 0.42 of the question's stems; a 0.4 gate would hold 63 of 150 right answers.
+- Dropped: no loss to fix with flash, and the check would refuse many good answers. With R63 (number check, dropped), a literal check is closed. Recheck F on val/test only if the answer model changes.
+
+## R109. Decide in exclude mode, mentor's point 5 (26 Nov, dev 217, Decide only, Google about $0.6)
+eval/exclude_screen.py, prompt eval/gemini_prompts.DECIDE_EXCLUDE (step a: keep a пункт unless clearly about another subject). Same 12 shown and rewrite as R104 arm B; B's saved picks are the select arm (B's status is the final pipeline status). Rule set before the run: gold picked up with paired CI above 0; non-gold picks up at most 0.5 per item; wrong statuses not up.
+- Gold picked 283 to 293, +0.046 per item (95% CI +0.00003 to +0.092): passes, but only just.
+- Non-gold picks 0.76 to 1.12 per item, +0.36: passes the at-most-0.5 rule. Wrong statuses 31 to 27: passes.
+- Verdict: screen passes. Next is one end-to-end dev run with exclude mode against saved R104 arm B, estimated about $1.34 Google. It needs separate approval.
+
+## R110. Stage attribution and blinded gold audit packet (27 Nov, dev and val, $0)
+`eval/gold_audit.py` reads saved runs only for the diagnostic, then creates a review CSV from local chunk text. It never calls an API, reads test, or edits golden labels. The CSV hides original gold IDs, expected status, reference answer, and model answer. It shows the question and a deterministic shuffled union of old gold, retrieved, cited, and previously flagged acceptable-alternative provisions, so an expert can select status and support independently.
+- R104 HyDE dev run, 217 rows, 176 with citation gold: 125 gold provisions not shown in top 12, 55 shown but not selected by Decide, 22 selected but not cited. Single-act (102 items): 19 / 22 / 5. Multi-act (74): 106 / 33 / 17. These are stage-loss counts, not independent causes: a gold provision can be absent before later stages.
+- `reports/bottleneck-stage-diagnostic-2026-11-27.csv` is the row-level trace. Retrieval/top-12 allocation is still the largest loss, especially multi-act, but Decide and generation retain enough loss to test only after causal attribution.
+- `reports/golden-audit-packet-2026-11-27.csv`: 30 blinded cases, 15 dev and 15 val, types A 4, B 4, C 4, D 4, E 7, F 2, G 3, H 2. It is a proposal packet only. No gold change is valid until a human customs-law reviewer records a decision before looking at experiment outcomes.
+
+## R111. Full system and all-400 gold integrity audit (27 Nov, $0; owner explicitly approved label-only test access)
+Read-only audit of live code, the 26 Nov architecture report, experiment history, saved dev/val traces, and all 400 final gold rows. Test was read only for structural label integrity: no test run, score, retrieval, prompt, or tuning was performed. Full report: `reports/Full RAG system audit 2026-11-27.md`; detailed notes in `research_notes/Full RAG system audit/`.
+- Gold integrity: all 400 final rows pass schema, type/status, source-ID existence, duplicate, split-leakage, and source-text checks. All 852 unique seed/citation IDs resolve to local text. Finalization chain reconstructs for 398 of 400; `test:s4-c11` and `test:s4-c12` need provenance repair. The generator, judge, and attorney-role reviewer were all Claude sub-agents, not humans.
+- Human legal-review queue before any gold revision: one repealed source (`test:s3-i14` / lex-5788310); 70 items touching sources whose local status is unknown; seven seed-to-final authority handoffs; two inferred source boundaries. These are review flags, not findings that the labels are legally wrong.
+- System diagnosis: R104 HyDE dev stage trace remains 125 gold not shown, 55 shown not selected, 22 selected not cited; multi-act contributes 106 / 33 / 17. Current app defaults are still the older OpenAI embedding plus cross-encoder profile. Gemini embedding-2 plus Flash is the simpler measured candidate, not yet promoted: overall end-to-end dev F1 +0.015 (CI -0.018 to +0.049) requires confirmation on val.
+
+## R112. Primary-source research on gold risks and bottleneck actions (27 Nov, $0)
+Source research only, no gold, corpus, metadata, or test edits. Details: `reports/Gold corrections and bottleneck plan 2026-11-27.md`, `research_notes/Gold corrections and bottlenecks/`.
+- `test:s3-i14` intentionally asks a not-found question and already identifies the replacement for repealed lex-5788310 (officially repealed 8 Feb 2026; replacement Resolution 700, Appendix 3). Keep its status and no-citation gold unchanged.
+- Official Lex records for all 38 distinct locally `unknown` documents have no repeal banner. Proposed future action is metadata-only normalization to `in_force`, with Lex IDs, URLs, and verification date retained. This does not establish provision-level freshness and does not change gold.
+- Keep six authority handoffs and both inferred-boundary citations. One proposed dev-only gold completeness change: `dev:s2-a17` retains lex-5131865 p-8 and adds lex-5131865/pril-1/p-2, which links the Centre to the 20-day list-examination procedure. It requires a separate approved patch.
+- `test:s4-c11` and `test:s4-c12` have source-supported conclusions but missing authorized post-review citation mutations. Quarantine them from provenance-sensitive claims until their chain is repaired. Do not change test labels from this research.
+- For performance, next free step is an oracle-style rank-13-to-30 one-for-one exchange-frontier diagnostic on saved dev traces. It is not a deployable policy unless it yields a pre-registered label-free trigger with zero shown-gold evictions. The next paid step remains Decide exclude mode end-to-end on R104 HyDE context, about $1.34 Google, only after explicit approval.
+
+## R113. Multi-act exchange frontier oracle (27 Nov, dev 74 multi-act, $0)
+`eval/gold_audit.py frontier` reconstructs each R104 HyDE mix hybrid ranking from cached vectors and local SQL (all 74 reconstructed top 12 exactly), then asks an oracle-only question: can a gold provision at ranks 13 to 30 from an act absent from the recorded top 12 replace the lowest-ranked non-gold shown provision? Output: `eval/exchange-frontier-dev-r113.jsonl`.
+- 11 of 74 multi-act items have such an eligible companion, at ranks 14, 17 to 20, or 30. The other 63 have no candidate meeting this narrow condition.
+- Oracle gold recall: +0.028 (95% CI +0.009 to +0.047). Complete required-act coverage: +0.054 (CI +0.021 to +0.087), halves +0.064 / +0.044. Passes the pre-set headroom screen.
+- This is not a system change: gold chooses both the companion and the non-gold eviction. Next only with owner approval: a new free label-free policy simulator, whose trigger must be declared before its dev result and must preserve shown gold without using labels at runtime.
+
+## R114. Label-free absent-act exchange policy (27 Nov, dev 74 multi-act, $0)
+`eval/gold_audit.py policy`, registered before the run: add the first rank-13-to-30 provision from an act absent from top 12, remove the lowest-ranked provision from an act represented at least twice, at most once per question. Keep only if complete-act coverage CI above 0 with both halves positive, overall gold recall non-negative, and zero shown-gold evictions. Output: `eval/exchange-policy-dev-r114.jsonl`.
+- 68 of 74 questions exchange; 6 exchanges evict shown gold. Gold recall -0.007 (95% CI -0.031 to +0.017). Complete-act coverage +0.014 (CI -0.021 to +0.048), halves +0.042 / -0.016.
+- Verdict: dropped. R113's oracle headroom cannot be turned into this label-free act-diversity rule. It repeats R83's result with a narrower policy: generic diversity cannot identify the right companion provision safely. No allocation end-to-end arm.
+
+## R115. Decide exclude mode, end to end (27 Nov, dev 217, approved Google run)
+Same fixed HyDE context as R104 arm B, same Flash answer prompt and saved rewrites; only Decide used the R109 exclude wording. Compared with saved R104 B. Pre-set keep rule: overall strict citation F1 paired CI above 0, no material status or precision regression, no multi-act regression.
+- Decide stage passes again: selected gold recall +0.022 (95% CI +0.002 to +0.042). But final cited gold recall +0.010 (CI -0.007 to +0.027), not beyond noise.
+- Strict F1 0.701 to 0.705, +0.004 (CI -0.017 to +0.026): fails. Precision -0.005 (CI -0.031 to +0.021); non-gold final citations 0.502 to 0.590 per item. Correct statuses 186 to 192, but paired status +0.028 (CI -0.0005 to +0.056); multi-act F1 -0.009 (CI -0.040 to +0.022).
+- Verdict: dropped. More retained evidence reaches Decide but does not become reliable final citations. `eval/exclude_screen.py`, `DECIDE_EXCLUDE`, and the eval runner flag were deleted. Saved output `eval/score-dev-e2-hyde-exclude-flash.jsonl` remains for replay and analysis. No val run.
+
+## R116. HyDE end-to-end validation confirmation (27 Nov, val 69, approved Google run)
+Same Gemini embedding-2 search and tuned Flash Decide and answer configuration as R104. The only arm difference is fixed retrieval context: normal hybrid versus the R98 HyDE vector mixture. Both arms used the same 69 validation items and saved rewrites. Keep rule registered before scoring: overall strict citation F1 must improve with paired 95% CI wholly above zero; multi-act is reported separately, not a substitute for the overall decision.
+- Overall: strict citation F1 0.670 to 0.662, -0.009 (95% CI -0.038 to +0.021). Status accuracy 0.841 to 0.841; precision 0.750 to 0.751; recall 0.657 to 0.650.
+- Multi-act (26 items): F1 0.496 to 0.515, +0.019 (CI -0.004 to +0.042). The direction is promising but remains statistically inconclusive and cannot offset the overall result.
+- Verdict: dropped. Do not promote HyDE to the default Gemini or application pipeline. Preserve saved arms `eval/score-val-e2-flash.jsonl` and `eval/score-val-e2-hyde-flash.jsonl` for replay. The first HyDE output had a resumable-run artifact during execution; the final paired score used the 69 exact val IDs present in both outputs.
