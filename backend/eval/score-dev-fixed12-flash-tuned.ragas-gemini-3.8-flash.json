@@ -1,0 +1,23 @@
+{
+  "customs_rag_commit": "2800e73",
+  "ragas": "0.4.4",
+  "judge": "gemini-3.8-flash",
+  "judge_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
+  "embedding": "gemini-embedding-2:1536",
+  "context_tokens": 6000,
+  "items": 80,
+  "embed_cache_hits": 78,
+  "embed_new": 234,
+  "scores": {
+    "faithfulness": {
+      "count": 79.0,
+      "mean": 0.9364878440827807,
+      "std": 0.17489162795116017
+    },
+    "answer_relevancy": {
+      "count": 78.0,
+      "mean": 0.8390133030163961,
+      "std": 0.05396111887207854
+    }
+  }
+}

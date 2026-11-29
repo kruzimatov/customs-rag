@@ -92,3 +92,7 @@ revision is justified.
 4. Propose dev and val corrections in a versioned candidate file first.
 5. For test, preserve `test-v1.0`; any approved correction becomes a distinct
    `test-v1.1` with both scores reported.
+
+## From RAGAS R133 (29 Nov): faithful and relevant answers with low citation F1 (dev only)
+- s2-b08 (F1 0.20, gold 7 пункты; ALREADY in equivalents-dev.jsonl: p-14 extra-valid, 2166788 p-5 partial, so RAGAS agrees with the hand labels, nothing to add): the answer cites `lex-6266709/pril-5/p-14` (how digital identification is applied to IMPORTED water and soft drinks, incl. at a customs warehouse before release for free circulation). It answers the question directly and is not in gold. Candidate: add as valid. `lex-2166788/main/p-5` (content of state-language marking) is also on topic; weaker candidate. The answer still misses the state-language marking rules in gold, so part of the loss is real.
+- s2-a07 (F1 0.40): no gold change. The answer misses gold `lex-2989936/pril-1/p-2` (full exemption for up to one year) and gives the general 2-year temporary import term instead, so it is faithful to what it cites but answers the "how long" part wrongly. RAGAS faithfulness cannot catch an incomplete or wrong-focus answer. p-2 was not among the 12 shown, so this is a retrieval miss (neighbour пункт of a cited one). Cited `lex-2876352/main/st-65` (Code article delegating the list) is a defensible supporting citation; optional equivalent.
