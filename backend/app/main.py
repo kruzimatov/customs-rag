@@ -3,7 +3,9 @@ import uuid
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from psycopg import sql
 
+from app import config
 from app.db import pool
 from app.graph import ask, build, postgres_checkpointer
 from app.schemas import AskRequest, AskResponse
@@ -11,6 +13,11 @@ from app.schemas import AskRequest, AskResponse
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    with pool.connection() as conn:  # a half-embedded column hides chunks from vector search
+        missing = conn.execute(sql.SQL("SELECT count(*) FROM chunks WHERE {} IS NULL").format(
+            sql.Identifier(config.EMBED_COLUMN))).fetchone()[0]
+    if missing:
+        raise RuntimeError(f"{missing} chunks have no {config.EMBED_COLUMN} vector; run the embed step first")
     app.state.graph = build(postgres_checkpointer())
     yield
 

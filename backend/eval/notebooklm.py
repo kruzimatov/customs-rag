@@ -17,8 +17,10 @@ import json
 import random
 import re
 import sys
+import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
+from xml.etree import ElementTree
 
 from ingest.chunker import chunk_file
 
@@ -185,12 +187,35 @@ def parse(answer: str, override: str = "") -> tuple[str, list[str], bool]:
 
 def _read_sheet(path) -> list[dict]:
     if str(path).endswith(".xlsx"):
-        from openpyxl import load_workbook
+        try:
+            from openpyxl import load_workbook
+        except ImportError:
+            return _read_xlsx_stdlib(path)
         ws = load_workbook(path, read_only=True).active
         rows = list(ws.iter_rows(values_only=True))
         return [{k: ("" if v is None else str(v)) for k, v in zip(rows[0], r)} for r in rows[1:]]
     with open(path, encoding="utf-8-sig", newline="") as f:
         return list(csv.DictReader(f))
+
+
+def _read_xlsx_stdlib(path) -> list[dict]:
+    """Read the first XLSX sheet without an optional dependency, for hand-filled exports."""
+    ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+    with zipfile.ZipFile(path) as book:
+        shared = ["".join(t.text or "" for t in item.iter(ns + "t"))
+                  for item in ElementTree.fromstring(book.read("xl/sharedStrings.xml")).findall(ns + "si")]
+        root = ElementTree.fromstring(book.read("xl/worksheets/sheet1.xml"))
+    rows = []
+    for row in root.findall(".//" + ns + "row"):
+        values = {}
+        for cell in row.findall(ns + "c"):
+            column = re.match(r"[A-Z]+", cell.attrib["r"]).group()
+            value = cell.find(ns + "v")
+            text = "" if value is None else value.text or ""
+            values[column] = shared[int(text)] if cell.attrib.get("t") == "s" and text else text
+        rows.append(values)
+    columns = [rows[0].get(chr(code), "") for code in range(ord("A"), ord("I"))]
+    return [{key: row.get(chr(ord("A") + i), "") for i, key in enumerate(columns)} for row in rows[1:]]
 
 
 def score(sheet_path, golden, ids_path, systems: list[str], out_dir=None):
@@ -245,6 +270,7 @@ def _table(ids, gold, s):
 
 def _audit(ids, gold, runs, s, invalid, out: Path):
     """Per question, best audit candidates first: every run disagrees with gold, and runs agree on ids outside gold."""
+    out.mkdir(parents=True, exist_ok=True)
     names, rows = list(runs), []
     for i in ids:
         g = set(gold[i].citations)

@@ -23,10 +23,12 @@ from app.state import Answer, Decision, Ranking, Rewrite, State
 
 NOT_FOUND = "В предоставленных документах ответ не найден."
 
-llm = ChatOpenAI(model=config.CHAT_MODEL, temperature=0, timeout=config.CHAT_TIMEOUT)
+llm = ChatOpenAI(model=config.CHAT_MODEL, temperature=0, timeout=config.CHAT_TIMEOUT,
+                 base_url=config.CHAT_BASE_URL, api_key=os.environ.get(config.CHAT_API_KEY_ENV))
 answer_llm = ChatOpenAI(model=config.ANSWER_MODEL, temperature=0, timeout=config.CHAT_TIMEOUT,
                         base_url=config.ANSWER_BASE_URL, api_key=os.environ.get(config.ANSWER_API_KEY_ENV))
-gap_llm = ChatOpenAI(model=config.CHAT_MODEL, temperature=0, timeout=config.CHAT_TIMEOUT, max_tokens=config.GAP_OUT_TOKENS)
+gap_llm = ChatOpenAI(model=config.CHAT_MODEL, temperature=0, timeout=config.CHAT_TIMEOUT, max_tokens=config.GAP_OUT_TOKENS,
+                     base_url=config.CHAT_BASE_URL, api_key=os.environ.get(config.CHAT_API_KEY_ENV))
 
 
 def rewrite(state: State):

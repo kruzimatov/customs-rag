@@ -91,6 +91,10 @@ def _split_long(cid, lines):
         yield f"{cid}#{k}", _text(piece)
 
 
+PREAMBLE_CHARS = 150  # a long heading before the body may be a preamble sentence...
+PREAMBLE = re.compile(r"^(во?\s|в последние)|постановля", re.I)  # ...if it reads like one; "О мерах ..." is a title
+
+
 class _Walker:
     """Reads body lines in order and tracks part > section > статья > пункт."""
 
@@ -100,6 +104,7 @@ class _Walker:
         self.last_num = 0
         # Russian title (headings before the body; most file titles are Uzbek) and the current annex's name
         self.ru, self.annex, self._annex_next, self._in_body = [], "", False, False
+        self.preamble = []  # preamble sentences exported as headings: also kept as text, paths unchanged
         self._open(None, "")
 
     def _open(self, st, st_label):
@@ -122,8 +127,11 @@ class _Walker:
             t = h.group(1).strip()
             if PRIL.match(t) or STATYA.match(t) or STRUCTURE.match(t):
                 self._in_body = True
-            elif not self._in_body and len(self.ru) < 2:
-                self.ru.append(t[:200])
+            elif not self._in_body:
+                if len(t) > PREAMBLE_CHARS and PREAMBLE.search(t):
+                    self.preamble.append(t)
+                if len(self.ru) < 2:
+                    self.ru.append(t[:200])
         elif s:
             if self._annex_next and not PUNKT.match(s) and len(s) < 300 and CAPS.match(s):
                 self.annex = s[:200]
@@ -207,6 +215,8 @@ def chunk_file(path):
     for line in lines[start:]:
         w.line(line)
     w.close()
+    if w.preamble:
+        w.emit(f"lex-{doc['lex_id']}/main/preamble", "", None, w.preamble)
     seen = Counter()
     for c in w.chunks:
         seen[c["id"]] += 1
