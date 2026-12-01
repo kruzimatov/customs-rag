@@ -34,3 +34,20 @@ Partial sheets work: only rows with an answer are scored.
 ## Check done
 Feeding R58's own answers into the sheet gives identical scores for both columns (70 q: status 0.84, F1 0.62;
 R58 on all 114 is 0.637), so the ID parser and scoring match `eval.score`.
+
+## Completed external baseline, 27 Nov 2026
+
+`questions-complete-2026-11-27.xlsx` is the completed 70-question export,
+SHA-256 `449b8a81d7e5563fa76cdfe36c4609af1af56bec407cef02e8e46f9a5a63bdc4`.
+All 70 populated answers have an explicit status and cite no ID outside the
+uploaded sources. The workbook's blank formatted rows are ignored.
+
+On the same 70 test rows, NotebookLM achieved status accuracy 0.929, precision
+0.580, recall 0.792, and citation F1 0.641. R58 achieved 0.843, 0.720, 0.623,
+and 0.630. The paired F1 difference is +0.002, 95% CI -0.083 to +0.086.
+The per-question best-of-both oracle is 0.762. This is a frozen descriptive
+external baseline, not a target for tuning the test split.
+
+`notebooklm-audit-complete-2026-11-27.csv`, SHA-256
+`12dd83f15cfbe796f2b63f9de73435d8ea6751650b43ef1b1f0bbcec38f46407`,
+contains the 16 rows queued for source-based review.

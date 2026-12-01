@@ -110,3 +110,13 @@ No source-status finding clearly requires a gold citation, expected-status, or a
 
 - Do not infer that every citation remains substantively controlling merely from the document-level status result. Keep the audit's separate seed-to-citation and provision-level legal-review queue unchanged.
 - Do not alter `test:s3-i14` without a separate authorized review of its substantive not-found determination against Resolution No. 700 and any other relevant current postal-law authority.
+
+## Live status re-check correction (27 Nov 2026)
+
+The earlier table used absence of a repeal banner as a proxy for current status. That is insufficient. A first bulk text scan also proved unsafe: it matched `утратил силу` inside individual repealed provisions and annexes, not only the document-level Lex status header. It must not be used to relabel documents.
+
+Header-only re-check confirms two additional document-level repeals: `lex-5670118` and `lex-6524632`. Their official Lex pages show `Ҳужжат кучини йўқотган`. The other 36 records have no document-level repeal header in the live page's status area, but also lack a separately captured positive `Amalda` marker, so they remain `unknown` rather than becoming `in_force`.
+
+`lex-5670118` affects one test item and was repealed on 21 July 2026 under Cabinet Resolution No. 393. `lex-6524632` affects six dev and one val final items and was repealed on 26 March 2026 under Cabinet Resolution No. 114. This is a source-currency review queue, not authorization to change any gold label. The cited replacement instruments identify the current review target but do not prove that a particular replacement provision supports each old gold proposition.
+
+The current corpus does not contain either replacement: local chunk counts are zero for `lex-8343102` (Resolution 393) and `lex-8096631` (Resolution 114), while it contains 36 chunks for `lex-5670118` and 66 for `lex-6524632`. Therefore a gold-only citation swap would be invalid. The required repair is a versioned corpus refresh that ingests the replacement instruments, records retrieval date and source hashes, and then reruns the affected dev/val source review. Test remains frozen.

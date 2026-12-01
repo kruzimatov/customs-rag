@@ -68,6 +68,37 @@ def test_query_vector_uses_local_model_when_configured(monkeypatch):
     assert retrieval.query_vector("вопрос").tolist() == [0.6, 0.8]
 
 
+def test_query_vector_uses_gemini_model_when_configured(monkeypatch):
+    monkeypatch.setattr(retrieval.config, "EMBED_PROVIDER", "gemini")
+    monkeypatch.setattr(retrieval.embed_gemini, "query", lambda question: np.array([0.6, 0.8]))
+    assert retrieval.query_vector("вопрос").tolist() == [0.6, 0.8]
+
+
+def test_search_passes_the_repealed_act_guard(monkeypatch):
+    seen = []
+
+    class Connection:
+        def execute(self, query, params):
+            seen.append(params)
+            return []
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    class Pool:
+        def connection(self):
+            return Connection()
+
+    monkeypatch.setattr(retrieval, "pool", Pool())
+    monkeypatch.setattr(retrieval.config, "RETRIEVE_REPEALED", False)
+    assert retrieval.search("вопрос", np.zeros(2)) == []
+    assert len(seen) == 1
+    assert seen[0]["include_repealed"] is False
+
+
 def test_windows_cover_long_text():
     from app.retrieval import windows
 

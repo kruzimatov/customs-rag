@@ -15,17 +15,24 @@ from langchain_openai import OpenAIEmbeddings
 from pgvector.psycopg import register_vector
 
 from app import config
-from app.rag import embed_local
+from app.rag import embed_gemini, embed_local
 from ingest.chunker import chunk_file, embed_text
 
 BATCH = 100
 
 UPSERT_DOC = """
-INSERT INTO documents (lex_id, title, form, status, entry_into_force, adopted_by, source_url, file)
-VALUES (%(lex_id)s, %(title)s, %(form)s, %(status)s, %(entry_into_force)s, %(adopted_by)s, %(source_url)s, %(file)s)
+INSERT INTO documents (lex_id, title, form, status, searchable, entry_into_force, adopted_by, source_url, file)
+VALUES (%(lex_id)s, %(title)s, %(form)s, %(status)s, %(searchable)s, %(entry_into_force)s, %(adopted_by)s, %(source_url)s, %(file)s)
 ON CONFLICT (lex_id) DO UPDATE SET
-    title = EXCLUDED.title, form = EXCLUDED.form, status = EXCLUDED.status,
-    entry_into_force = EXCLUDED.entry_into_force, adopted_by = EXCLUDED.adopted_by,
+    title = EXCLUDED.title, form = EXCLUDED.form,
+    -- A legacy source file can omit legal metadata. Do not turn a status
+    -- verified in an earlier ingest into unknown merely by reloading it.
+    status = CASE WHEN EXCLUDED.status = 'unknown' THEN documents.status ELSE EXCLUDED.status END,
+    -- A scoped-out document must be re-enabled deliberately, not by a routine
+    -- source re-ingest that happens to omit its research-only marker.
+    searchable = documents.searchable AND EXCLUDED.searchable,
+    entry_into_force = COALESCE(EXCLUDED.entry_into_force, documents.entry_into_force),
+    adopted_by = COALESCE(EXCLUDED.adopted_by, documents.adopted_by),
     source_url = EXCLUDED.source_url, file = EXCLUDED.file
 """
 
@@ -45,7 +52,7 @@ def sync(conn, files):
     for f in files:
         doc, chunks = chunk_file(f)
         lex_ids.append(doc["lex_id"])
-        conn.execute(UPSERT_DOC, doc)
+        conn.execute(UPSERT_DOC, {"searchable": True, **doc})  # the 25 Nov chunker has no searchable field
         conn.execute(
             "DELETE FROM chunks WHERE lex_id = %s AND NOT id = ANY(%s)", (doc["lex_id"], [c["id"] for c in chunks])
         )
@@ -66,6 +73,14 @@ def embed_missing(conn, lex_ids, yes):
     if config.EMBED_PROVIDER == "local":
         print(f"{len(rows)} chunks to embed locally ({config.EMBED_MODEL} into {config.EMBED_COLUMN})")
         _save(conn, col, rows, texts, embed_local.encode)
+        return
+    if config.EMBED_PROVIDER == "gemini":
+        piece_count = sum(len(embed_gemini.pieces(text)) for text in texts)
+        print(f"{len(rows)} chunks to embed with Gemini ({config.EMBED_MODEL} into {config.EMBED_COLUMN}); "
+              f"{piece_count - len(rows)} additional long-text pieces")
+        if not rows or (not yes and input("Embed now? This is a paid Google API call. [y/N] ").strip().lower() != "y"):
+            return
+        _save(conn, col, rows, texts, embed_gemini.documents)
         return
     enc = tiktoken.encoding_for_model(config.EMBED_MODEL)
     print(f"{len(rows)} chunks to embed, {sum(len(enc.encode(t)) for t in texts)} tokens "

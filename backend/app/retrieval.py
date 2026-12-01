@@ -21,23 +21,24 @@ from pydantic import BaseModel
 
 from app import config
 from app.db import pool
-from app.rag import embed_local, rerank
+from app.rag import embed_gemini, embed_local, rerank
 
 _COL = sql.Identifier(config.EMBED_COLUMN)
 
 SEARCH = sql.SQL("""
 WITH kw AS (
     SELECT id, row_number() OVER (ORDER BY all_words DESC, rank DESC) AS r
-    FROM (SELECT id, tsv @@ a AS all_words, ts_rank_cd(tsv, q, 1) AS rank
-          FROM chunks, to_tsquery('russian', %(words)s) q, plainto_tsquery('russian', %(text)s) a
-          WHERE tsv @@ q
+    FROM (SELECT c.id, c.tsv @@ a AS all_words, ts_rank_cd(c.tsv, q, 1) AS rank
+          FROM chunks c JOIN documents d USING (lex_id), to_tsquery('russian', %(words)s) q, plainto_tsquery('russian', %(text)s) a
+          WHERE c.tsv @@ q AND d.searchable AND (%(include_repealed)s OR d.status IS DISTINCT FROM 'repealed')
           ORDER BY all_words DESC, rank DESC LIMIT %(n)s) s
 ),
 vec AS (
     SELECT id, dist, row_number() OVER (ORDER BY dist) AS r
-    FROM (SELECT id, {col} <=> %(v)s AS dist
-          FROM chunks
-          ORDER BY {col} <=> %(v)s LIMIT %(n)s) s
+    FROM (SELECT c.id, c.{col} <=> %(v)s AS dist
+          FROM chunks c JOIN documents d USING (lex_id)
+          WHERE d.searchable AND (%(include_repealed)s OR d.status IS DISTINCT FROM 'repealed')
+          ORDER BY c.{col} <=> %(v)s LIMIT %(n)s) s
 )
 SELECT c.id, c.lex_id, c.path, c.text, 1 - vec.dist AS similarity
 FROM kw FULL JOIN vec USING (id)
@@ -46,9 +47,10 @@ ORDER BY coalesce(%(wk)s / (%(rrf)s + kw.r), 0) + coalesce(%(wv)s / (%(rrf)s + v
 """).format(col=_COL)
 
 INSIDE = sql.SQL("""
-SELECT id, lex_id, path, text, 1 - ({col} <=> %(v)s) AS similarity
-FROM chunks WHERE lex_id = %(lex)s
-ORDER BY {col} <=> %(v)s LIMIT %(n)s
+SELECT c.id, c.lex_id, c.path, c.text, 1 - (c.{col} <=> %(v)s) AS similarity
+FROM chunks c JOIN documents d USING (lex_id)
+WHERE c.lex_id = %(lex)s AND d.searchable AND (%(include_repealed)s OR d.status IS DISTINCT FROM 'repealed')
+ORDER BY c.{col} <=> %(v)s LIMIT %(n)s
 """).format(col=_COL)
 
 
@@ -61,6 +63,8 @@ def query_vector(question: str) -> np.ndarray:
     """The question's vector from the model that filled EMBED_COLUMN."""
     if config.EMBED_PROVIDER == "local":
         return embed_local.encode([question])[0]
+    if config.EMBED_PROVIDER == "gemini":
+        return embed_gemini.query(question)
     return np.array(_openai().embed_query(question))
 
 
@@ -100,13 +104,15 @@ def search(question: str, vector: np.ndarray) -> list[Hit]:
     The right act is often found while the right пункт is not, so each of the best acts is searched again alone.
     """
     params = {"words": _or_query(question), "text": question, "v": vector, "n": config.SEARCH_DEPTH,
-              "rrf": config.RRF_K, "wk": config.KEYWORD_WEIGHT, "wv": config.VECTOR_WEIGHT}
+              "rrf": config.RRF_K, "wk": config.KEYWORD_WEIGHT, "wv": config.VECTOR_WEIGHT,
+              "include_repealed": config.RETRIEVE_REPEALED}
     with pool.connection() as conn:
         hits = _first_citations(_hits(conn.execute(SEARCH, params)), config.WIDE_POOL)
         acts = list(dict.fromkeys(h.lex_id for h in _first_citations(hits, config.RERANK_POOL)))[: config.INSIDE_ACTS]
         seen = {h.id for h in hits}
         for lex_id in acts:
-            rows = conn.execute(INSIDE, {"lex": lex_id, "v": vector, "n": config.INSIDE_ACT_LIMIT})
+            rows = conn.execute(INSIDE, {"lex": lex_id, "v": vector, "n": config.INSIDE_ACT_LIMIT,
+                                         "include_repealed": config.RETRIEVE_REPEALED})
             hits += [h for h in _hits(rows) if h.id not in seen]
     return hits
 
@@ -147,6 +153,16 @@ def documents(hits: list[Hit], k: int) -> list[Document]:
 # pieces of a long пункт in number order (id#2 before id#10); exact piece IDs from a saved run come first
 BY_ID = """SELECT id, lex_id, path, text, NULL FROM chunks WHERE split_part(id, '#', 1) = ANY(%(ids)s)
            ORDER BY id = ANY(%(pieces)s) DESC, split_part(id, '#', 1), coalesce(nullif(split_part(id, '#', 2), ''), '0')::int"""
+
+
+PIECES = """SELECT id, text FROM chunks WHERE split_part(id, '#', 1) = %(id)s
+            ORDER BY coalesce(nullif(split_part(id, '#', 2), ''), '0')::int"""
+
+
+def pieces(citation: str) -> list[tuple[str, str]]:
+    """Every piece of one пункт as (piece ID, text) in number order; one row when the пункт was not split."""
+    with pool.connection() as conn:
+        return conn.execute(PIECES, {"id": citation}).fetchall()
 
 
 def neighbour_ids(citations: list[str], span: int, skip: set[str]) -> list[str]:

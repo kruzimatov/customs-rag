@@ -5,24 +5,37 @@ from dotenv import load_dotenv
 load_dotenv()
 
 DATABASE_URL = os.environ["DATABASE_URL"]
-EMBED_MODEL = os.environ.get("EMBED_MODEL", "text-embedding-3-large")
+EMBED_MODEL = os.environ.get("EMBED_MODEL", "gemini-embedding-2")
 EMBED_DIMENSIONS = int(os.environ.get("EMBED_DIMENSIONS", "1536"))
-EMBED_COLUMN = os.environ.get("EMBED_COLUMN", "embedding_large_v2")  # chunks column holding EMBED_MODEL vectors
-# "openai" (paid API) or "local" (sentence-transformers on this machine, e.g. BAAI/bge-m3 into embedding_bge)
-EMBED_PROVIDER = os.environ.get("EMBED_PROVIDER", "openai")
+EMBED_COLUMN = os.environ.get("EMBED_COLUMN", "embedding_gemini2")  # chunks column holding EMBED_MODEL vectors
+# "gemini" (paid Google API), "openai" (paid OpenAI API), or "local" (sentence-transformers on this machine)
+EMBED_PROVIDER = os.environ.get("EMBED_PROVIDER", "gemini")
+GEMINI_API_KEY_ENV = os.environ.get("GEMINI_API_KEY_ENV", "GEMINI_API_KEY")
+GEMINI_EMBED_BATCH = int(os.environ.get("GEMINI_EMBED_BATCH", "100"))
+GEMINI_EMBED_PIECE_CHARS = int(os.environ.get("GEMINI_EMBED_PIECE_CHARS", "13000"))
+GEMINI_EMBED_RETRIES = int(os.environ.get("GEMINI_EMBED_RETRIES", "6"))
+GEMINI_EMBED_ROUTE = os.environ.get("GEMINI_EMBED_ROUTE", "google")  # google (GEMINI_API_KEY) or openrouter (same vectors, one key for everything)
+OPENROUTER_BASE_URL = os.environ.get("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
+OPENROUTER_API_KEY_ENV = os.environ.get("OPENROUTER_API_KEY_ENV", "OPENROUTER_API_KEY")
 EMBED_MAX_TOKENS = int(os.environ.get("EMBED_MAX_TOKENS", "1024"))  # local model: longer text is cut
 EMBED_BATCH = int(os.environ.get("EMBED_BATCH", "16"))  # local model: texts per forward pass
 EMBED_BACKEND = os.environ.get("EMBED_BACKEND", "modal")  # local model runs on: modal (gpu/embedder.py) or machine (this computer)
 MODAL_EMBED_APP = os.environ.get("MODAL_EMBED_APP", "customs-rag-embedder")
-CHAT_MODEL = os.environ.get("CHAT_MODEL", "gpt-4.1-mini")  # rewrite, LLM reranker, gap judge
-ANSWER_MODEL = os.environ.get("ANSWER_MODEL", "gpt-4.1")  # decide and answer steps
+CHAT_MODEL = os.environ.get("CHAT_MODEL", "gpt-4.1-mini")  # rewrite, LLM reranker, gap judge; flash not measured here
+ANSWER_MODEL = os.environ.get("ANSWER_MODEL", "gemini-3.8-flash")  # decide and answer steps
 # R78 switch (25 Nov): Decide and answer through another OpenAI-compatible endpoint (Gemini). Keep rule, set before the run:
 # dev strict F1 paired CI above 0, precision not lower, wrong statuses not up by 5 or more.
-ANSWER_BASE_URL = os.environ.get("ANSWER_BASE_URL") or None  # e.g. https://generativelanguage.googleapis.com/v1beta/openai/
-ANSWER_API_KEY_ENV = os.environ.get("ANSWER_API_KEY_ENV", "OPENAI_API_KEY")  # env var holding that endpoint's key
+CHAT_BASE_URL = os.environ.get("CHAT_BASE_URL") or None
+CHAT_API_KEY_ENV = os.environ.get("CHAT_API_KEY_ENV", "OPENAI_API_KEY")
+ANSWER_BASE_URL = os.environ.get("ANSWER_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")
+ANSWER_API_KEY_ENV = os.environ.get("ANSWER_API_KEY_ENV", "GEMINI_API_KEY")
 HNSW_EF_SEARCH = int(os.environ.get("HNSW_EF_SEARCH", "100"))
 CHAT_TIMEOUT = float(os.environ.get("CHAT_TIMEOUT", "60"))  # seconds per chat call (app and eval tools)
-EMBED_TIMEOUT = float(os.environ.get("EMBED_TIMEOUT", "30"))  # seconds per OpenAI embedding call
+MAX_OUTPUT_TOKENS = int(os.environ.get("MAX_OUTPUT_TOKENS", "8000"))  # cap per chat call; Gemini counts its thinking in it, so keep it high
+# Thinking of the decide/answer model. "minimal": same quality within noise on dev, 3.6x faster, about 10x cheaper
+# (Gemini 3.8 flash via OpenRouter, 30 Nov). Empty sends no setting (the provider default thinks a lot).
+ANSWER_REASONING_EFFORT = os.environ.get("ANSWER_REASONING_EFFORT", "minimal") or None
+EMBED_TIMEOUT = float(os.environ.get("EMBED_TIMEOUT", "60"))  # seconds per embedding call
 
 # Staged search (measured on dev, docs/RAG_RESEARCH.md rounds 18 and 19)
 KEYWORD_WEIGHT = float(os.environ.get("KEYWORD_WEIGHT", "1"))  # RRF weight of the full-text list
@@ -36,6 +49,10 @@ RERANK_POOL = int(os.environ.get("RERANK_POOL", "30"))  # пункты the LLM r
 TOP_K = int(os.environ.get("TOP_K", "12"))  # пункты shown to the decide step
 RERANK_CHARS = int(os.environ.get("RERANK_CHARS", "1500"))  # text per candidate shown to the LLM reranker: its best window
 PATH_TAIL = int(os.environ.get("PATH_TAIL", "150"))  # end of the heading path shown to the LLM reranker
+# R122, 27 Nov: current-law retrieval excludes only acts verified as repealed. Keep unless the
+# dev/val current-law review finds a required current answer in a repealed act. Set to 1 only for
+# an explicitly historical-law query or evaluation.
+RETRIEVE_REPEALED = os.environ.get("RETRIEVE_REPEALED", "0") == "1"
 
 # Small measured gains, off until a stacked run confirms them (docs/RAG_RESEARCH.md R54, R57, R64)
 DECIDE_NEIGHBOURS = int(os.environ.get("DECIDE_NEIGHBOURS", "0"))  # shown пункты within this many numbers of a Decide pick also go to generate
@@ -45,6 +62,17 @@ GAP_PER_QUERY = int(os.environ.get("GAP_PER_QUERY", "2"))  # new пункты ke
 GAP_LOOK = int(os.environ.get("GAP_LOOK", "5"))  # new пункты per gap query considered; unseen acts among them go first
 GAP_MAX_ADD = int(os.environ.get("GAP_MAX_ADD", "4"))  # most пункты added to the shown ones
 GAP_OUT_TOKENS = int(os.environ.get("GAP_OUT_TOKENS", "150"))  # cap on the judge's answer
+# R151, 1 Dec: a reader adds the matching lines of a long пункт's other pieces to the shown piece (app/rag/table_lines.py).
+# Full runs: dev F1 +0.013 (CI -0.014 to +0.040), val -0.014 (CI -0.041 to +0.013): failed the keep rule, so off.
+TABLE_LINES = os.environ.get("TABLE_LINES", "0") == "1"
+TABLE_LINES_MODEL = os.environ.get("TABLE_LINES_MODEL", "gemini-2.5-flash-lite")  # on ANSWER_BASE_URL; "google/gemini-2.5-flash-lite" on OpenRouter
+TABLE_LINES_CHARS = int(os.environ.get("TABLE_LINES_CHARS", "8000"))  # most characters of header plus added lines per пункт
+TABLE_LINES_BLOCK = int(os.environ.get("TABLE_LINES_BLOCK", "20000"))  # characters per read when the named lines are narrowed again
+# share of a piece's lines above which the reader's pick is noise: over 241 val pieces it named 1-20% (specific rows)
+# or 75-100% (whole piece); none fell between 0.60 and 0.75 (label-free, 1 Dec)
+TABLE_LINES_MAX_SHARE = float(os.environ.get("TABLE_LINES_MAX_SHARE", "0.7"))
+TABLE_LINES_WORKERS = int(os.environ.get("TABLE_LINES_WORKERS", "8"))  # pieces read at the same time
+TABLE_LINES_OUT_TOKENS = int(os.environ.get("TABLE_LINES_OUT_TOKENS", "400"))  # cap on the reader's answer (a list of line numbers)
 
 MIN_SIMILARITY = float(os.environ.get("MIN_SIMILARITY", "0.45"))  # evidence gate; off-topic question 0.31, real ones 0.61-0.66
 MAX_ATTEMPTS = int(os.environ.get("MAX_ATTEMPTS", "2"))  # first answer + one retry
