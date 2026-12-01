@@ -16,6 +16,10 @@ EMBED_BACKEND = os.environ.get("EMBED_BACKEND", "modal")  # local model runs on:
 MODAL_EMBED_APP = os.environ.get("MODAL_EMBED_APP", "customs-rag-embedder")
 CHAT_MODEL = os.environ.get("CHAT_MODEL", "gpt-4.1-mini")  # rewrite, LLM reranker, gap judge
 ANSWER_MODEL = os.environ.get("ANSWER_MODEL", "gpt-4.1")  # decide and answer steps
+# R78 switch (25 Nov): Decide and answer through another OpenAI-compatible endpoint (Gemini). Keep rule, set before the run:
+# dev strict F1 paired CI above 0, precision not lower, wrong statuses not up by 5 or more.
+ANSWER_BASE_URL = os.environ.get("ANSWER_BASE_URL") or None  # e.g. https://generativelanguage.googleapis.com/v1beta/openai/
+ANSWER_API_KEY_ENV = os.environ.get("ANSWER_API_KEY_ENV", "OPENAI_API_KEY")  # env var holding that endpoint's key
 HNSW_EF_SEARCH = int(os.environ.get("HNSW_EF_SEARCH", "100"))
 CHAT_TIMEOUT = float(os.environ.get("CHAT_TIMEOUT", "60"))  # seconds per chat call (app and eval tools)
 EMBED_TIMEOUT = float(os.environ.get("EMBED_TIMEOUT", "30"))  # seconds per OpenAI embedding call

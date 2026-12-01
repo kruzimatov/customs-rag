@@ -6,7 +6,8 @@ from app import config  # noqa: F401  loads .env first
 # USD per 1M tokens (input, output) per model, for eval cost reports; models not listed use CHAT_PRICE_*
 CHAT_PRICE_INPUT = float(os.environ.get("CHAT_PRICE_INPUT", "0.40"))
 CHAT_PRICE_OUTPUT = float(os.environ.get("CHAT_PRICE_OUTPUT", "1.60"))
-MODEL_PRICES = {"gpt-4.1-mini": (0.40, 1.60), "gpt-4.1": (2.00, 8.00), "gpt-5-mini": (0.25, 2.00)}
+MODEL_PRICES = {"gpt-4.1-mini": (0.40, 1.60), "gpt-4.1": (2.00, 8.00), "gpt-5-mini": (0.25, 2.00),
+                "gemini-3.8-flash": (0.75, 3.75), "gemini-4-carbon": (2.00, 10.00)}  # Gemini: Google pricing page 25 Nov; carbon doubles 1 Dec
 # eval/cite_judge.py: characters of each cited пункт shown to the judge, output tokens per citation for the cost estimate
 CITE_JUDGE_CHARS = int(os.environ.get("CITE_JUDGE_CHARS", "3000"))
 CITE_JUDGE_OUT_TOKENS = int(os.environ.get("CITE_JUDGE_OUT_TOKENS", "40"))

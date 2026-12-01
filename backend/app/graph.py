@@ -6,6 +6,7 @@ Every status is chosen by the after_* routers at the end of this file.
 
 Run: python -m app.graph   (paid: a few LLM calls)
 """
+import os
 import uuid
 
 import psycopg
@@ -23,7 +24,8 @@ from app.state import Answer, Decision, Ranking, Rewrite, State
 NOT_FOUND = "В предоставленных документах ответ не найден."
 
 llm = ChatOpenAI(model=config.CHAT_MODEL, temperature=0, timeout=config.CHAT_TIMEOUT)
-answer_llm = ChatOpenAI(model=config.ANSWER_MODEL, temperature=0, timeout=config.CHAT_TIMEOUT)
+answer_llm = ChatOpenAI(model=config.ANSWER_MODEL, temperature=0, timeout=config.CHAT_TIMEOUT,
+                        base_url=config.ANSWER_BASE_URL, api_key=os.environ.get(config.ANSWER_API_KEY_ENV))
 gap_llm = ChatOpenAI(model=config.CHAT_MODEL, temperature=0, timeout=config.CHAT_TIMEOUT, max_tokens=config.GAP_OUT_TOKENS)
 
 
