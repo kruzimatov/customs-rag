@@ -8,27 +8,26 @@ DATABASE_URL = os.environ["DATABASE_URL"]
 EMBED_MODEL = os.environ.get("EMBED_MODEL", "gemini-embedding-2")
 EMBED_DIMENSIONS = int(os.environ.get("EMBED_DIMENSIONS", "1536"))
 EMBED_COLUMN = os.environ.get("EMBED_COLUMN", "embedding_gemini2")  # chunks column holding EMBED_MODEL vectors
-# "gemini" (paid Google API), "openai" (paid OpenAI API), or "local" (sentence-transformers on this machine)
+# "gemini" (default), "openai" (only for the old embedding_large columns), or "local" (sentence-transformers)
 EMBED_PROVIDER = os.environ.get("EMBED_PROVIDER", "gemini")
 GEMINI_API_KEY_ENV = os.environ.get("GEMINI_API_KEY_ENV", "GEMINI_API_KEY")
 GEMINI_EMBED_BATCH = int(os.environ.get("GEMINI_EMBED_BATCH", "100"))
 GEMINI_EMBED_PIECE_CHARS = int(os.environ.get("GEMINI_EMBED_PIECE_CHARS", "13000"))
 GEMINI_EMBED_RETRIES = int(os.environ.get("GEMINI_EMBED_RETRIES", "6"))
-GEMINI_EMBED_ROUTE = os.environ.get("GEMINI_EMBED_ROUTE", "google")  # google (GEMINI_API_KEY) or openrouter (same vectors, one key for everything)
+GEMINI_EMBED_ROUTE = os.environ.get("GEMINI_EMBED_ROUTE", "openrouter")  # openrouter (one key for everything) or google (GEMINI_API_KEY); same vectors
 OPENROUTER_BASE_URL = os.environ.get("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
 OPENROUTER_API_KEY_ENV = os.environ.get("OPENROUTER_API_KEY_ENV", "OPENROUTER_API_KEY")
 EMBED_MAX_TOKENS = int(os.environ.get("EMBED_MAX_TOKENS", "1024"))  # local model: longer text is cut
 EMBED_BATCH = int(os.environ.get("EMBED_BATCH", "16"))  # local model: texts per forward pass
 EMBED_BACKEND = os.environ.get("EMBED_BACKEND", "modal")  # local model runs on: modal (gpu/embedder.py) or machine (this computer)
 MODAL_EMBED_APP = os.environ.get("MODAL_EMBED_APP", "customs-rag-embedder")
-CHAT_MODEL = os.environ.get("CHAT_MODEL", "gpt-4.1-mini")  # rewrite, LLM reranker, gap judge; flash not measured here
-ANSWER_MODEL = os.environ.get("ANSWER_MODEL", "gemini-3.8-flash")  # decide and answer steps
-# R78 switch (25 Nov): Decide and answer through another OpenAI-compatible endpoint (Gemini). Keep rule, set before the run:
-# dev strict F1 paired CI above 0, precision not lower, wrong statuses not up by 5 or more.
-CHAT_BASE_URL = os.environ.get("CHAT_BASE_URL") or None
-CHAT_API_KEY_ENV = os.environ.get("CHAT_API_KEY_ENV", "OPENAI_API_KEY")
-ANSWER_BASE_URL = os.environ.get("ANSWER_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")
-ANSWER_API_KEY_ENV = os.environ.get("ANSWER_API_KEY_ENV", "GEMINI_API_KEY")
+# All chat models go through one OpenAI-compatible endpoint, OpenRouter by default (R150, 30 Nov)
+CHAT_MODEL = os.environ.get("CHAT_MODEL", "openai/gpt-4.1-mini")  # rewrite, LLM reranker, gap judge
+ANSWER_MODEL = os.environ.get("ANSWER_MODEL", "google/gemini-3.8-flash")  # decide and answer steps
+CHAT_BASE_URL = os.environ.get("CHAT_BASE_URL", OPENROUTER_BASE_URL)
+CHAT_API_KEY_ENV = os.environ.get("CHAT_API_KEY_ENV", OPENROUTER_API_KEY_ENV)
+ANSWER_BASE_URL = os.environ.get("ANSWER_BASE_URL", OPENROUTER_BASE_URL)
+ANSWER_API_KEY_ENV = os.environ.get("ANSWER_API_KEY_ENV", OPENROUTER_API_KEY_ENV)
 HNSW_EF_SEARCH = int(os.environ.get("HNSW_EF_SEARCH", "100"))
 CHAT_TIMEOUT = float(os.environ.get("CHAT_TIMEOUT", "60"))  # seconds per chat call (app and eval tools)
 MAX_OUTPUT_TOKENS = int(os.environ.get("MAX_OUTPUT_TOKENS", "8000"))  # cap per chat call; Gemini counts its thinking in it, so keep it high
@@ -65,7 +64,7 @@ GAP_OUT_TOKENS = int(os.environ.get("GAP_OUT_TOKENS", "150"))  # cap on the judg
 # R151, 1 Dec: a reader adds the matching lines of a long пункт's other pieces to the shown piece (app/rag/table_lines.py).
 # Full runs: dev F1 +0.013 (CI -0.014 to +0.040), val -0.014 (CI -0.041 to +0.013): failed the keep rule, so off.
 TABLE_LINES = os.environ.get("TABLE_LINES", "0") == "1"
-TABLE_LINES_MODEL = os.environ.get("TABLE_LINES_MODEL", "gemini-2.5-flash-lite")  # on ANSWER_BASE_URL; "google/gemini-2.5-flash-lite" on OpenRouter
+TABLE_LINES_MODEL = os.environ.get("TABLE_LINES_MODEL", "google/gemini-2.5-flash-lite")  # on ANSWER_BASE_URL
 TABLE_LINES_CHARS = int(os.environ.get("TABLE_LINES_CHARS", "8000"))  # most characters of header plus added lines per пункт
 TABLE_LINES_BLOCK = int(os.environ.get("TABLE_LINES_BLOCK", "20000"))  # characters per read when the named lines are narrowed again
 # share of a piece's lines above which the reader's pick is noise: over 241 val pieces it named 1-20% (specific rows)
@@ -77,8 +76,9 @@ TABLE_LINES_OUT_TOKENS = int(os.environ.get("TABLE_LINES_OUT_TOKENS", "400"))  #
 MIN_SIMILARITY = float(os.environ.get("MIN_SIMILARITY", "0.45"))  # evidence gate; off-topic question 0.31, real ones 0.61-0.66
 MAX_ATTEMPTS = int(os.environ.get("MAX_ATTEMPTS", "2"))  # first answer + one retry
 HISTORY = int(os.environ.get("HISTORY", "3"))  # messages the rewrite step sees: last exchange + the new message
-# Local cross-encoder that sorts the wide pool; empty switches it off (search order is kept)
-LOCAL_RERANK_MODEL = os.environ.get("LOCAL_RERANK_MODEL", "BAAI/bge-reranker-v2-m3")
+# Cross-encoder that sorts the wide pool; empty (default) keeps search order. With gemini-embedding-2 it added only
+# +0.012 gold@30 (R154). To turn it on: BAAI/bge-reranker-v2-m3 plus RERANK_BACKEND below.
+LOCAL_RERANK_MODEL = os.environ.get("LOCAL_RERANK_MODEL", "")
 LOCAL_RERANK_MAX_LENGTH = int(os.environ.get("LOCAL_RERANK_MAX_LENGTH", "512"))  # tokens per question + пункт pair
 LOCAL_RERANK_BATCH = int(os.environ.get("LOCAL_RERANK_BATCH", "16"))
 RERANK_WINDOW_CHARS = int(os.environ.get("RERANK_WINDOW_CHARS", "1500"))  # long пункты scored in overlapping slices of this size, best slice wins; 0 = off

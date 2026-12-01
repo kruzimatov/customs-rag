@@ -56,7 +56,9 @@ class TokenUsage(BaseCallbackHandler):
 
     @staticmethod
     def price(model: str) -> tuple[float, float]:
-        """Dated names like gpt-4.1-2025-04-14 match their base name; the longest match wins."""
+        """Dated names like gpt-4.1-2025-04-14 match their base name; the longest match wins.
+        A provider prefix (OpenRouter's google/gemini-3.8-flash) is ignored."""
+        model = model.rsplit("/", 1)[-1]
         names = sorted((n for n in settings.MODEL_PRICES if model.startswith(n)), key=len, reverse=True)
         return settings.MODEL_PRICES[names[0]] if names else (settings.CHAT_PRICE_INPUT, settings.CHAT_PRICE_OUTPUT)
 

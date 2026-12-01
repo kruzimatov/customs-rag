@@ -8,7 +8,8 @@ BASE's пункты (score.py --fixed); status, citations, answer, shown пун�
 """
 import os
 
-os.environ["OPENAI_API_KEY"] = "sk-invalid-replay"  # before any client exists: a cache miss raises, nothing is paid
+for _key in ("OPENAI_API_KEY", "OPENROUTER_API_KEY", "GEMINI_API_KEY"):  # before .env loads: a cache miss raises, nothing is paid
+    os.environ[_key] = "sk-invalid-replay"
 
 import sys
 import tempfile
