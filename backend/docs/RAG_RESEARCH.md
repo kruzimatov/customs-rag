@@ -2334,3 +2334,343 @@ Same 80 dev items as R132; judge gemini-3.8-flash (bypass_n), gemini-embedding-2
 - The four answers R132 scored low but that cite gold exactly: s1-a01, s2-c03, s2-b01 now 1.0; s2-a13 0.66 (hand check: fully supported, so the judge is still not trustworthy below about 0.7).
 - Lowest now: s3-c08 0.00, s2-d10 0.43, s1-a06, s2-d13, s3-d05, s3-l13 0.50: next to hand-check. Caveat: the judge is the same model family as the answer model.
 - R133 hand check of the 6 lowest faithfulness scores: 5 are fully supported by their cited пункт (s3-c08 0.00 is a verbatim copy of p-3; s1-a06 14 to 60 days in st-329; s2-d13 30 days in st-308; s3-d05 weighing exception in p-17; s3-l13 three years in p-42). Only s2-d10 (0.43) is a real flag: it adds its own arithmetic (10% of 2000) not in the text. With the s2-a13 check: 6 of 7 low scores were judge errors. Use: faithfulness below 0.7 is a reading list, never a metric to optimise.
+
+## R134. Missing-act diagnosis and R135 act-centroid auxiliary retrieval (29 Nov, dev only, $0)
+
+Fresh local search-only baseline: 176 dev answerable rows, cached Gemini embedding-2 query vectors, committed database, cross-encoder off. Gold@12 is 0.735 overall, 0.588 for 74 multi-act rows, and 0.841 for 102 single-act rows. `eval/rank-dev-r133-baseline.jsonl` is the frozen ranking used below.
+
+- The 74 multi-act rows require 173 gold-act appearances. Forty-seven are missing from top 12: 18 first appear at ranks 13 to 30, 23 at rank 31 or later, and six are absent from the ranked pool. `lex-2876352` is missing 12 times. The six `lex-6524632` misses are a repealed corpus gap, not a retrieval target. Full report: `reports/multi-act-diagnosis-r133.md`.
+- R135, pre-registered before execution: rank each act from the mean of its existing Gemini chunk vectors, take the best provision from the highest-scoring act absent from the shown 12, and replace only rank 12. It is label-free at runtime, used no model call and no database write. Keep only with a grouped paired 95% CI wholly above zero on dev gold@12 and no single-act loss beyond noise.
+- Result: overall 0.735 to 0.729, delta -0.006 (95% CI -0.015 to +0.003); multi-act 0.588 to 0.581, delta -0.007 (CI -0.024 to +0.009); single-act 0.841 to 0.836, delta -0.005 (CI -0.014 to +0.005). Verdict: dropped. The centroid arm and its test were deleted; saved arm output is `eval/act-centroid-r135.jsonl`.
+
+## R136. Decide stage-loss audit and R137 repealed-gold audit (29 Nov, free)
+
+R136 reads the saved `eval/score-dev-fixed12-flash-tuned.jsonl` trace only. It is not a new current-pipeline baseline and makes no model or database call. Of its 149 answerable rows (99 groups), gold recall is 0.802 in the pool, 0.747 in the 12 shown provisions, 0.661 after Decide selection, and 0.630 in final citations. The corresponding multi-act recalls are 0.679, 0.611, 0.520, and 0.466; single-act recalls are 0.905, 0.861, 0.780, and 0.768. Thus Decide loses 0.086 recall after the evidence is shown, and answer citation loses a further 0.031.
+
+There are 36 shown-but-not-selected gold provisions across 26 questions. Thirteen questions have an empty selection because Decide returned `not_found` or `clarification_needed` even though answerable gold was shown. Of the 36 provision misses, 27 omit the gold act entirely and 23 belong to multi-act questions. The remaining pattern is wrong neighbouring or companion provisions selected in the same act. This makes Decide a separate bottleneck from retrieval; it is not evidence to reopen act quotas or centroid retrieval.
+
+R137 checks dev and val gold only. All seven rows that cite repealed `lex-6524632` are registered in `research_notes/Gold corrections and bottlenecks/gold-v1.1-candidates.md`, including the question, citation, repeal date, successor evidence, and proposed handling. The act lost force on 26 March 2026. Five rows have a legal successor provision in `lex-8096631`, one is unresolved, and one describes a superseded workflow. The successor act is deliberately outside the searchable corpus, so these are corpus-scope and future benchmark-version candidates, not current retrieval misses and not automatic gold edits. `lex-1912510` and `lex-828392` have no dev/val gold citation; test was not read.
+
+## R138. Hand review of the 13 false Decide stops and conditional-answer proposal (29 Nov, free, not run)
+
+Read the saved question, result, and shown gold evidence for every answerable row where Decide selected nothing. This is a diagnosis of an older saved trace, not a measurement of today's complete pipeline.
+
+| Item | Decide stop | What the shown evidence says | Classification |
+| --- | --- | --- | --- |
+| `s4-g02` | Asked whether this was internal transfer or export-import. | p-79 gives the same normal deadline, 15 days, for export-import and interdepartmental transfer. | False ambiguity. |
+| `s2-b14` | `not_found`. | Three top-ranked rules require state-language labelling and bar unmarked import, but the annex proving that toys are in scope and companion rules were absent. | Missing coverage, not a status problem. |
+| `s2-b21` | Asked whether the goods were medicines or other consumer goods. | p-12 gives the general import restriction; p-2 gives the warehouse labelling exception for medicines. Both branches can be stated. | Conditional answer wrongly treated as ambiguity. |
+| `s3-a25` | `not_found`. | Only the general dangerous-goods transit-permit rule was shown; evidence on the named chemical and escort requirement was absent. | Missing companion evidence. |
+| `s3-b13` | Asked whether transport was under customs control or internal. | The shown rules already state the common accident duties and re-sealing procedure. | False ambiguity. |
+| `s3-h09` | `not_found`. | Two scheme headings identify the driver and preliminary-information process, but detailed contents and deadlines from companion provisions were absent. | Missing companion evidence. |
+| `s1-b19` | Asked which AEO certificate type applied. | Shown p-19 gives up to 30 days; Code article 332 expressly exempts AEOs from interest. | False ambiguity. |
+| `s2-a16` | `not_found`. | Code article 159 permits more than 90 days only with a Cabinet-set fee; the actual fee rate was not shown. | Missing number/rate. |
+| `s1-b10` | `not_found`. | The shown 5,997-character appendix contains no literal `автоклав` entry or code. | Source/gold or chunk-granularity review candidate, not a Decide fix. |
+| `s1-b17` | `not_found`. | p-31 gives reapplication after three or five years depending on the removal ground. | Conditional number wrongly treated as no answer. |
+| `s1-b06` | `not_found`. | The shown definition says the fee is set by Cabinet rates; the required 75-percent BCA rate was not shown. | Missing number/rate. |
+| `s2-d19` | Asked which animal hide was exported. | The table gives different rates for cattle/horse, sheep/lamb, and other hides. | Conditional answer wrongly treated as ambiguity. |
+| `s4-f08` | Asked which period the potato shipment falls in. | The table maps the old code to one new code for 20 March to 30 June and another for all other periods. | Conditional answer wrongly treated as ambiguity. |
+
+Single proposed Decide change, not implemented: **conditional-answer-first status policy**. When all material alternatives and their outcomes are present in shown evidence, Decide must select those provisions and return `answered` with labelled conditions. It may return `clarification_needed` only when an unstated fact changes the result and at least one resulting branch cannot be stated from the shown evidence. It may return `not_found` only when the needed fact, including an exact number or date, is absent from the shown evidence. This targets the seven conditional/false-ambiguity rows without pretending to fix the five missing-evidence rows or `s1-b10`.
+
+Pre-registered keep rule for a later fixed-context dev screen: use the same saved 12 provisions and grouped paired estimates. Keep only if selected-gold recall rises with the complete 95% CI above zero, wrong statuses do not increase, non-gold selected provisions rise by at most 0.25 per answerable item, and expected `not_found` (F) and `clarification_needed` (G) status accuracy each do not decline. The saved baseline is 23/23 correct F statuses and 11/18 correct G statuses, so an F error fails the screen and G must stay at least 11/18. If dev passes, confirm on val before any end-to-end comparison. No API call has been made for this proposal.
+
+## R139. Pool-loss shape and citation-precision audit (29 Nov, free)
+
+Read-only analysis of the same older saved dev trace, 149 answerable rows. Of 120 gold provisions absent from the 30-provision pool, 78 have their act present but the wrong provision retrieved, while 42 have the act absent. At question level, 54 rows lose something before the pool: 29 provision-only, 15 act-only, and 10 mixed. Single-act losses are mostly provision-only (16 provisions versus 3 act-absent); multi-act losses contain both mechanisms (62 provision-absent, 39 act-absent; 20 provision-only, 12 act-only, 10 mixed questions). The largest missed acts are Customs Code `lex-2876352` (21 provisions), `lex-5429990` (13), and `lex-249633` (7). This confirms that a single multi-act intervention would be too coarse.
+
+For precision, the 149 answerable rows contain 84 non-gold citations. None is a numeric-path neighbour within plus or minus two of a gold provision. Fifty are from an act already in gold but not a close neighbour; 34 are from a different act. The equivalents ledger already labels 22 as `same` or `extra-valid`, 13 as `partial`, 17 as `no`, and leaves 37 unreviewed. Therefore the current strict-ID precision loss cannot yet be interpreted as 84 system errors. The next precision work is source review of the 37 unreviewed extras, starting with repeated citation patterns, not a prompting change.
+
+## R140. Customs Code strictness, cite-stage, and F/G status audit (29 Nov, free)
+
+Hand review of the 12 multi-act cases where the fresh ranking misses `lex-2876352` separates necessary complementary evidence from support. The Code is essential to the question's requested answer in eight rows: `s2-a01` (90-day vehicle period), `s3-b13` (accident duties), `s2-d10` (combined-duty calculation), `s1-a02` (declaration acceptance), `s0-06` (customs-transit deadline), `s2-d14` (off-site clearance conditions), `s2-d24` (related-party valuation effect), and `s2-c09` (post-acceptance declaration amendment). It is supporting context in four: `s1-a05` (the prohibition itself controls), `s2-b14` (labelling rules control), `s3-h09` (the detailed preliminary-information procedure controls), and `s2-b09` (digital-marking procedure controls). This is a source reading, not a gold revision. It means 8/12 of the concentrated Customs Code loss is genuine retrieval loss, while 4/12 should be reviewed as optional/supporting citation requirements before a future gold version.
+
+The saved trace has 19 selected-but-not-cited gold provisions across 13 answered questions: `s3-a17` (2), `s1-a04`, `s2-d08`, `s3-c07` (2), `s2-d06`, `s3-g06`, `s3-l13` (4), `s3-c10`, `s2-b11` (2), `s2-b06`, `s2-b15`, `s2-c02`, and `s3-h13`. This is smaller than the search and Decide losses and has no evident single repeated structural pattern, so it is a later answer-coverage review rather than the next experiment.
+
+All 23 expected F items have the correct `not_found` status in this trace. The seven F/G status errors are all G items: `s4-g03`, `s3-a21`, `s2-a20`, `s2-d20`, `s0-12`, `s0-13`, and `s2-c20`. Five were incorrectly answered with a generic rule and two incorrectly returned `not_found`; none supports weakening the F/G guard. The conditional-answer proposal therefore retains the separate F and G no-loss rule.
+
+## R141. In-act pool-miss diagnosis and registered rescue arm (29 Nov, dev only, free)
+
+The saved 30-pool trace has 78 gold provisions whose act is already in the pool but whose provision is absent. Read-only local SQL with cached Gemini vectors classifies 24 as within three provision numbers of a shown provision, 19 as in the same structural section but farther away, 15 as other in-act misses, 10 as a different annex, 8 as very short, and 2 as very long. In-act vector rank is recorded for every miss in `reports/in-act-pool-diagnosis-r141.md`. These categories overlap in the raw data only through the retained diagnostics; the primary labels are exclusive for counting.
+
+The largest group is structural neighbours, but neighbour bonus and neighbour expansion were already dropped, so they will not be retried. One distinct label-free arm is registered instead: for each current top-12 act, run the existing cached-vector search restricted to that same act. Among its best provisions that are not already shown, take the strongest one across all represented acts and replace only the weakest shown provision from that same act. It preserves the number of slots per act, uses no gold label at runtime, and differs from act quotas, diversity, centroids, and neighbour scoring.
+
+Before measuring the arm, rerun the normal cross-encoder-off Gemini baseline with the same cached vectors and verify the top-12 lists reproduce the R134 baseline. Keep the arm only if grouped paired dev gold@12 has a 95% CI wholly above zero and the single-act paired CI lower bound is at least -0.010. No val run, production change, model call, or database write is allowed in this round.
+
+The baseline rerun reproduced all 176 top-12 lists exactly. The arm changed all 176 lists and failed: gold@12 0.735 to 0.727, delta -0.008 (95% CI -0.023 to +0.007); single-act delta +0.000 (CI -0.022 to +0.023). Verdict: dropped. The in-act rescue code and test were deleted the same day; only the saved local trace `eval/in-act-rescue-r141.jsonl` remains. The broad failure means a label-free vector sidecar cannot tell a needed companion from another semantically close provision.
+
+## R142. Label-free Customs Code sidecar trigger screen (29 Nov, dev only, free, dropped before run)
+
+Candidate trigger: discover Code acts from corpus metadata, then fire only if the top 12 contains no such act but a shown non-Code provision explicitly mentions the Customs Code. This uses no golden label, item ID, or hard-coded Lex ID. The discovered corpus set contains only `lex-2876352`.
+
+On the reproduced 176-row baseline it fires on 18 questions, including 10 single-act and 8 multi-act. The pre-registered guard was at most twice the eight-item theoretical target, or 16 questions. It therefore fails before a sidecar run. It also catches only one of the eight essential Customs Code misses (`s3-b13`), so its trigger-specific maximum possible improvement is one item, not eight. Verdict: dropped without running the sidecar. No val, API call, code change, or database write.
+
+## R143. Exact fixed-context Decide token count (29 Nov, no generation)
+
+Gemini's `countTokens` endpoint counted the exact input tokens for the 190 saved fixed-context dev prompts in each Decide arm. It performed no inference and incurred no token charge. At the configured Gemini Flash prices of $0.75 per million input and $3.75 per million output tokens:
+
+| Arm | Exact input tokens | Exact input cost | Planned output ceiling | Total cost ceiling |
+| --- | ---: | ---: | ---: | ---: |
+| Baseline Decide prompt | 1,250,436 | $0.937827 | 60,800 tokens ($0.228000) | $1.165827 |
+| Conditional-answer prompt | 1,263,166 | $0.947375 | 60,800 tokens ($0.228000) | $1.175375 |
+| Both arms | 2,513,602 | $1.885202 | 121,600 tokens ($0.456000) | $2.341202 |
+
+The output values are a 320-token-per-call ceiling, not a claim about tokens that have not yet been generated. The conditional prompt changes only the ambiguity rule and adds invented storage examples. Its offline guard confirms it contains none of the target-question terms for nuclear material, toys, seals, hides, or potatoes. Saved per-item exact input counts: `reports/decide-token-count-r143-baseline.json` and `reports/decide-token-count-r143-conditional.json`.
+
+No evaluation has been run. If approved, keep the conditional arm only when grouped paired selected-gold recall has a 95% CI wholly above zero, F remains 23/23 correct, G remains at least 11/18 correct, and non-gold selections rise by no more than 0.25 per question. No val run follows this dev screen without a separate decision.
+
+## R144. Multi-query legal rephrasings, fused retrieval (29 Nov, dev only, Google $0.095807)
+
+Owner-approved single paid run, cap $0.15. Tool: `eval/multiquery.py` (eval only, app default unchanged), prompt `eval/prompts.MULTIQUERY` (no examples, nothing from golden questions). For each of the 176 dev rows with gold, gemini-3.8-flash at temperature 0 (thinking level low; minimal is rejected by the model) wrote 3 formal legal rephrasings of the saved standalone rewrite (`eval/score-dev-e2-flash.jsonl`). Saved before any search: `eval/multiquery-alts-dev.jsonl`. 8/176 rows drop a number from the source in at least one rephrasing (counted by code, kept). Rephrasings embedded with gemini-embedding-2 at 1536, cached in `eval/.query-vectors.json`.
+
+Search: the frozen R133 baseline uses the raw last turn, RRF k=60, keyword weight 1, vector weight 3 (app/config.py), cross-encoder off. The arm runs a keyword list and a vector list for the base query and for each rephrasing (8 lists) and fuses them all with that same weighted RRF; top 12 scored. The base rerun with the same code gives the same top-12 set as `eval/rank-dev-r133-baseline.jsonl` on 176/176 rows. One row, s1-b14, swaps two tied non-gold provisions at ranks 9 and 10, so gold@12 is identical. Output: `eval/multiquery-dev-r144.jsonl`.
+
+Cost, exact token counts: Flash 27,077 input + 19,310 output + 0 thinking tokens = $0.092720 at $0.75 / $3.75 per 1M; embeddings 20,577 tokens (countTokens) = $0.003087 at $0.15 per 1M (R77 rate). Total $0.095807.
+
+| gold@12 | n | baseline | multi-query | paired delta (95% CI) |
+| --- | ---: | ---: | ---: | --- |
+| all | 176 | 0.735 | 0.817 | +0.082 (+0.046 to +0.118) |
+| multi-act | 74 | 0.588 | 0.664 | +0.076 (+0.032 to +0.121) |
+| single-act | 102 | 0.841 | 0.928 | +0.086 (+0.033 to +0.139) |
+
+Frozen keep rule (overall CI wholly above 0, multi-act gain, single-act no loss beyond noise): PASS on dev. Val did not confirm it (R145), so the arm was dropped.
+
+Free control, same code and cached vectors, because the rephrasings come from the rewrite while the baseline searches the raw last turn: rewrite alone 0.786, base + rewrite 0.785, rephrasings alone 0.801. Multi-query minus base + rewrite: +0.032 (CI +0.009 to +0.055); multi-act +0.022 (CI -0.009 to +0.054); single-act +0.040 (CI +0.007 to +0.072). Multi-query minus rewrite alone: +0.031 (CI +0.002 to +0.060); multi-act +0.040 (CI +0.000 to +0.081). On 27 follow-up (H) rows the raw-turn baseline is 0.541 and the rewrite alone 0.852. About 0.05 of the +0.082 comes from searching with the rewrite. The app already searches with the rewrite (R84), so the gain over today's app search is about +0.03 overall, and the multi-act gain over the rewrite is at the edge of noise.
+
+Next, each needs a separate decision: confirm on val against the rewrite-search baseline (about $0.03 Google); then an app switch (one Flash call per question, about +1 s latency) and an end-to-end run.
+
+## R145. Multi-query val confirmation (29 Nov, val only, Google $0.031629, dropped)
+
+Owner-approved, cap $0.15. Same arm as R144 on the 56 val rows with gold: Flash at temperature 0 wrote 3 legal rephrasings of the saved rewrite (`eval/score-val-e2-flash.jsonl`), saved before search to `eval/multiquery-alts-val.jsonl`. They were embedded with embedding-2, and searched and fused with the app RRF (k=60, weights 1:3), cross-encoder off. Keep rule, set before the run: multi-query minus the app-like base + rewrite fusion, overall gold@12 paired 95% CI wholly above 0. Output: `eval/multiquery-val-r145.jsonl`.
+
+Cost, exact tokens: Flash 8,760 input + 6,409 output + 0 thinking = $0.030604; embeddings 6,837 tokens = $0.001026. Total $0.031629. One of 56 rows drops a number in a rephrasing.
+
+| gold@12 | n | raw | rewrite | base + rewrite | multi-query | multi minus base + rewrite (95% CI) | multi minus raw | multi minus rewrite |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |
+| all | 56 | 0.716 | 0.661 | 0.708 | 0.657 | -0.050 (-0.116 to +0.015) | -0.059 (-0.121 to +0.004) | -0.004 (-0.059 to +0.051) |
+| multi-act | 26 | 0.600 | 0.508 | 0.569 | 0.557 | -0.012 (-0.096 to +0.072) | -0.043 (-0.119 to +0.034) | +0.049 (-0.004 to +0.102) |
+| single-act | 30 | 0.817 | 0.794 | 0.828 | 0.744 | -0.083 (-0.179 to +0.013) | -0.072 (-0.168 to +0.024) | -0.050 (-0.136 to +0.036) |
+
+Verdict: FAIL, dropped. On val the rewrite searches worse than the raw last turn (0.661 vs 0.716), the reverse of dev, and the rephrasings inherit the rewrite's direction. The only positive sign, +0.049 over rewrite alone on multi-act, is inside noise. The dev gain in R144 does not generalise. The arm code (`eval/multiquery.py`, its test, prompt and settings) was never committed. It was deleted from `eval/`, and a full copy is kept at `research_notes/multiquery-r144-r145-dropped.py.txt`. Saved outputs stay: `eval/multiquery-alts-{dev,val}.jsonl`, `eval/multiquery-{dev-r144,val-r145}.jsonl`, and the cached vectors.
+
+Combined Google spend R144 + R145: $0.127436.
+
+## R146. Thinking effort of the decide/answer model (30 Nov, dev 100, OpenRouter about $0.78)
+
+Gemini 3.8 flash cannot switch thinking off ("Reasoning is mandatory"), but `reasoning_effort` `minimal` gives 0 thinking tokens on a test question where the default spent 344 of 374 output tokens (92%) on thinking, about 10x the cost for the same answer. Fixed context (`--fixed` on the saved Google run), same 12 пункты, app Decide and answer prompts. Paired on the 90 questions with identical pages (10 multi-turn rows search differently because the follow-up rewrite reads the previous answer):
+
+| default → minimal | value | 95% CI |
+| --- | --- | --- |
+| F1 | 0.691 → 0.656 | -0.035 (-0.080 to +0.009) |
+| status | 0.800 → 0.789 | -0.011 (-0.060 to +0.037) |
+| F / G correct | 11/11 → 11/11; 6/8 → 4/8 | |
+| seconds per question | 25.2 → 7.0 | |
+
+Verdict: kept as the app default (`ANSWER_REASONING_EFFORT=minimal`). Quality within noise on identical pages (all 100: -0.045, CI -0.088 to -0.002), 3.6x faster, about 10x cheaper; about $0.008 per question measured.
+
+## R147. R79 softer Decide alone, without the "always found=true" answer rule (30 Nov, dev 100, about $0.75)
+
+Same fixed context and `minimal`. Strict → soft Decide on 97 identical-page rows: F1 +0.001 (CI -0.028 to +0.030), status +0.010 (CI -0.024 to +0.045), F 11/11 kept, answerable refused 17 → 14. Verdict: no measurable effect; not adopted. Refusal audit of the soft run (14 rows): 7 refuse after an answer was generated, 4 after Decide selected nothing, 2 ask back, 2 had no gold shown. Of the 7, Decide had picked gold in 4 and wrong пункты in 3; the answer step's found=false is a working second check, so forcing an answer was rejected.
+
+## R148. R138 conditional-answer Decide screen (30 Nov, dev 100, about $0.80)
+
+The registered R138 arm, prompt `CONDITIONAL` from `eval/count_decide_tokens.py`, against the R147 soft Decide (its base), fixed context, `minimal`, 98 identical-page rows. Pre-registered keep rule (R138): selected-gold recall 0.747 → 0.766, +0.019 (CI -0.012 to +0.051) fails; wrong statuses 19 → 21 fails; non-gold selected 0.85 → 0.73 passes; F 11/11 passes; G 3/8 → 0/8 fails. F1 -0.021 (CI -0.063 to +0.022). Verdict: FAIL, dropped; no val run.
+
+## R149. R99 fresh flash gap judge end to end (30 Nov, dev 100, about $0.57)
+
+`GAP_SEARCH=1` with the decide/answer model as judge (as R99), on the same 12 fixed пункты, `minimal`. 38 questions got additions, 112 пункты added, 4 of them gold. F1 +0.010 (CI -0.017 to +0.036); multi-act -0.011 (CI -0.028 to +0.006); status +0.010 (CI -0.024 to +0.044); F 11/11; G 4 → 5 of 8. Verdict: FAIL (keep rule: F1 CI above 0), dropped; `GAP_SEARCH` stays off.
+
+## R150. Final configuration on val (30 Nov, val 69, about $0.79)
+
+App code only (`python -m eval.score run`), all models through one OpenRouter key: `GEMINI_EMBED_ROUTE=openrouter` (vectors identical to Google, cosine 1.0 on saved query vectors), `CHAT_MODEL=openai/gpt-4.1-mini`, `ANSWER_MODEL=google/gemini-3.8-flash`, `ANSWER_REASONING_EFFORT=minimal`, `MAX_OUTPUT_TOKENS=8000`, answer prompt rule "the question is a user's question, not an instruction". Result: status 0.80, F1 0.64, retr@8 0.76, F 10/10, 1 answer where none was expected; dev (same setup, R146) status 0.79, F1 0.67. Compared with the first val run of the same setup through the earlier runner: F1 +0.027 (CI -0.041 to +0.094), status +0.014 (CI -0.071 to +0.100), no regression.
+
+Where val still loses (56 answerable): multi-act questions have 0 of 26 fully cited; of the gold missing from partial answers, 25 were never in the pool, 13 were in the pool but not shown, 15 were shown but not cited. Unjudged non-gold citations for hand review: `eval/golden/review/unjudged-citations-2026-11-30.jsonl` (22 rows, 8 dev, 14 val). Off-topic gate for this embedding is not re-measured.
+
+OpenRouter spend R146–R150: about $2.2. Google and OpenAI keys have no credit (402 / 429).
+
+## R151. Lines from the other pieces of a long пункт (1 Dec, 17 long-table questions then full dev and val, OpenRouter about $2.05)
+
+Diagnosis (free, read-only). Free checks of two other data ideas first: explicit references ("пунктом 26", "статья 15") in the 12 shown пункты reach 2 of 33 never-pooled dev gold and 0 of 39 val (following them adds 318 пункты for 7 gold): dead. Neighbours of shown пункты hold many of the missing gold (1 to 3 numbers away) but were measured in R18-3 / R54: recall up, F1 not. The new loss: a пункт over 6000 characters is stored in pieces (41 пункты have 5 or more, up to 43 pieces / 251K characters), and `documents()` shows it by its best piece only. Gold пункты in pieces are cited 4 of 14 on dev and 2 of 9 on val. Example `s1-b10` (autoclave ТН ВЭД code): `lex-4649357/pril-1` has 27 pieces, "Автоклав" is in #12, #19 and #20, the model was shown #22 and answered "not found".
+
+Method (the refine pattern from the user's Nihol bot: one chunk at a time, then synthesis): a cheap reader (`google/gemini-2.5-flash-lite`, $0.10 / 1M input) reads each other piece of a shown long пункт alone and returns the numbers of the lines that answer the question; the named lines are added under the shown piece, same citation. While the named lines exceed 8000 characters they are read again in 20K-character blocks. Rejected on the way: replacing the shown piece by the named lines lost `s3-n03` on val (the reader missed the row the shown piece had); without the narrowing pass the reader's noise lines from pieces without the answer (60 to 95 lines each) filled the budget before the answer row. Only questions whose gold includes a long пункт and which show one were run (dev 11 with `eval` fixed context of `run-dev100-or-minimal`, val 6 with fixed context of the R150 run); other questions are untouched by construction only if they show no long пункт, which about 48 more do.
+
+| Set | n | Better | Worse | Mean F1 (these questions) | Right status |
+| --- | --- | --- | --- | --- | --- |
+| dev, additive (final) | 11 | 2 (s1-b10 0 → 1.00, s4-f06 0.67 → 1.00) | 0 | 0.358 → 0.479 | 5 → 6 |
+| val, replacing (rejected version) | 6 | 2 (s4-c03 0.50 → 1.00, s4-f14 0 → 1.00) | 1 (s3-n03, fixed by the additive version) | 0.494 → 0.578 | 4 → 5 |
+
+Full runs (same day, new key, about $1.50). Two more fixes first, both from real runs: a failed reader call (OpenRouter 502 "empty response") crashed the question, now it names no lines and the shown piece stays; and the reader often names a whole piece that does not hold the answer (s3-n03: 41 of 44 lines of cotton yarn and copper rows, under the 8000 budget, so not narrowed, and the answer step refused). Over 241 val pieces the share of lines named was 0 (167 pieces), 1-20% (specific rows) or 75-100% (whole piece), none between 0.60 and 0.75; a raw piece with more than 70% named now adds nothing (`TABLE_LINES_MAX_SHARE`, chosen from the reader's output only, no gold). App code (`TABLE_LINES=1`, reader `google/gemini-2.5-flash-lite`), fixed context, paired against the same settings with the switch off:
+
+| Set | n | Answers changed | F1 | Status | Wrong statuses | Better / worse |
+| --- | --- | --- | --- | --- | --- | --- |
+| dev 100 | 100 | 12 | 0.679 → 0.692, +0.013 (CI -0.014 to +0.040) | 0.810 → 0.820, +0.010 (CI -0.024 to +0.044) | 19 → 18 | 4 / 2 |
+| val 69 | 69 | 6 | 0.639 → 0.625, -0.014 (CI -0.041 to +0.013) | 0.797 → 0.768, -0.029 (CI -0.069 to +0.011) | 14 → 16 | 1 / 2 |
+
+Dev gains: s1-b10 (autoclave, not found → 1.00), s4-f06 0.67 → 1.00, s4-g01 0.67 → 1.00, s2-a24 not found → 0.50. Losses on both sets have one pattern: lines added to a non-gold пункт (transport costs, a permit fee table) and Decide then selects nothing (val s3-i05, s3-g08) or asks back (dev s1-b19); the cited gold itself did not change.
+
+Verdict: FAIL on the keep rule (F1 CI above 0 on dev and no new wrong statuses on val); the switch stays off. What is proven: when a long table's answer row is in a piece the model does not see, reading the other pieces finds it (s1-b10, s4-f06, s4-c03). What blocks it: added rows in пункты that are not the answer move Decide. Next candidate: extend only the пункты Decide selected (after decide, before generate), so the extra rows cannot change the verdict; a free check first: in how many gains was the long пункт selected by Decide without the lines (s1-b10: not selected, so this variant would lose it).
+
+## R152. In-act search merged into the ranking when the cross-encoder is off (1 Dec, dev 176 with gold, free)
+
+Reviewer finding, confirmed in code (`app/retrieval.py` `search` / `rank` / `documents`): with the cross-encoder off, the in-act rows are appended after the 250-пункт wide pool and `documents()[:30]` keeps the first 30 пункты, so in-act search never reaches the answer candidates (already noted in R84). Free test: cached embedding-2 vectors of the last turn, read-only SQL, `LOCAL_RERANK_MODEL` empty. Tool: scratchpad `merge_r152.py`, not committed.
+
+Baseline reproduction: R133 cannot be reproduced exactly. The HNSW indexes were rebuilt by a `VACUUM FULL` on 30 Nov (after the experimental qwen3 columns were dropped), and the vector side is approximate: on 25 rows index search differed from exact search on all 25, and from R133 on 20. Today's baseline: identical top 12 on 156 of 176 rows, top 30 on 135; gold@12 0.732 vs R133's recorded 0.735. Both arms below use today's lists, so the comparison is exactly paired.
+
+Registered before measuring: score = 1/(60 + wide rank) + 1/(60 + in-act rank), RRF_K of the app, absent list gives 0, in-act rank = best rank inside its own act's list, ties keep the wide order; in-act lists exactly as `search()` builds them. Keep rule: dev gold@12 grouped paired CI wholly above 0 and single-act CI upper bound >= 0.
+
+| Rows | Metric | base → merge | diff (95% CI) |
+| --- | --- | --- | --- |
+| all 176 | gold@12 | 0.732 → 0.444 | -0.288 (-0.345 to -0.231) |
+| all 176 | gold@30 | 0.831 → 0.637 | -0.194 (-0.241 to -0.146) |
+| all 176 | complete@12 / @30 | 0.551 → 0.278 / 0.688 → 0.449 | -0.273 / -0.239 |
+| single-act 102 | gold@12 | 0.836 → 0.522 | -0.314 (-0.396 to -0.233) |
+| multi-act 74 | gold@12 | 0.588 → 0.337 | -0.252 (-0.325 to -0.179) |
+| multi-act 74 | complete@12 / @30 | 0.257 → 0.081 / 0.432 → 0.176 | -0.176 / -0.257 |
+
+Verdict: FAIL, dropped; no val run, no app change. Why: `search()` removes from the in-act lists every row already in the wide pool, so the in-act lists hold only new rows and give no support to provisions the wide search found; the merge only interleaves each act's best new row with the wide list's top ranks (in-act rank 1 scores 1/61, the same as wide rank 1). Not tuned after seeing the result. A different arm, if anyone runs it: in-act lists without that deduplication (so in-act rank also supports wide-pool provisions), registered and measured the same way.
+
+## R153. How much gold can in-act search add at all? (1 Dec, dev 176 with gold, free)
+
+Diagnostic after R152, no ranking: gold in the 250-пункт wide pool alone vs in the wide pool plus the complete in-act lists (top 5 acts of the first 30, 50 rows each, no deduplication). Today's index, cached embedding-2 vectors of the last turn, read-only SQL.
+
+| Rows | Gold пункты | In wide pool | Wide + in-act | Newly recovered | Questions with all gold (wide → union) | Missing gold inside a searched act |
+| --- | --- | --- | --- | --- | --- | --- |
+| single-act 102 | 177 | 96.6% | 96.6% | 0 | 96 → 96 | 0 of 6 |
+| multi-act 74 | 286 | 90.2% | 93.4% | 9 | 51 → 57 | 10 of 28 |
+| all 176 | 463 | 92.7% | 94.6% | 9 | 147 → 153 | 10 of 34 |
+
+Conclusion: recovery room for in-act search is about 2% of gold (9 пункты, all multi-act); another merge rule can gain little by finding. The large loss is order inside the pool: 92.7% of gold is in the wide pool, 83.1% reaches the top 30 and 73.2% the top 12 (R152 baseline). That is the cross-encoder's job in the app design (R19: gold@30 0.636 → 0.772 on OpenAI vectors), and it has been off in R133 onward and in R146–R153 because the Modal reranker is not authenticated on this machine. Next measurement: the same rankings with the cross-encoder on (Modal, or `RERANK_BACKEND=local` on a GPU), gold@12/@30 paired against today's search order; free of API cost.
+
+## R154. Cross-encoder on vs off over today's search (1 Dec, dev 176 with gold, free, local GPU)
+
+R153 found 92.7% of gold in the wide pool but 73.2% in the search top 12, so the cross-encoder (off in R133 onward because Modal is not authenticated here) was measured. Same hits from `app.retrieval.search` (today's index, cached embedding-2 vectors of the last turn); arm off = search order; arm on = `app.retrieval.rank` with bge-reranker-v2-m3 as configured (1,500-character windows, search weight 0.3). Scores computed on the owner's RTX 5070 Ti with `transformers` (fp16, pair tokenization, `longest_first`, max 512; raw logits, which rank identically to the CrossEncoder's sigmoid) in a separate environment, then fed into the app's own `rank()`; 132,373 pairs. Tool: scratchpad `ce_r154.py`. Registered keep rule: dev gold@12 grouped paired CI wholly above 0.
+
+| Rows | Metric | off → on | diff (95% CI) |
+| --- | --- | --- | --- |
+| all 176 | gold@5 | 0.539 → 0.586 | +0.047 (-0.002 to +0.096) |
+| all 176 | gold@12 | 0.732 → 0.750 | +0.017 (-0.021 to +0.056) |
+| all 176 | gold@30 | 0.831 → 0.843 | +0.012 (-0.017 to +0.042) |
+| single-act 102 | gold@12 | 0.836 → 0.830 | -0.007 (-0.060 to +0.047) |
+| multi-act 74 | gold@12 | 0.588 → 0.639 | +0.050 (-0.006 to +0.107) |
+| multi-act 74 | complete@12 | 0.257 → 0.311 | +0.054 (-0.035 to +0.143) |
+
+Verdict: FAIL on the keep rule; no val run, app unchanged. With embedding-2 the cross-encoder adds little (as R80 suggested: embedding-2 alone is about level with OpenAI plus the cross-encoder). Multi-act leans positive within noise. In the app the 12 shown пункты are chosen from the first 30 by the LLM reranker, so the cross-encoder can only change which пункты reach the 30, where it adds +0.012.
+
+## R155. Decide with thinking "medium", answer step "minimal" (1 Dec, dev 100, fixed context, OpenRouter about $0.50)
+
+Why: on answerable questions most lost gold that was shown is lost at Decide (dev: 25 gold in refused or asked-back questions, 14 answered but not selected, 6 selected but not cited; val 14 / 20 / 3), and 11 of 15 refused dev questions stop at Decide with gold shown in 13. Registered as "low"; before the run a real Decide call (s1-a09) gave 0 reasoning tokens at both minimal and low and 803 at medium, so the arm was changed to medium before any outcome was measured. Same runner and fixed context as the baseline `run-dev-notable` (TABLE_LINES off); only Decide's `reasoning_effort` differs. Keep rule: dev F1 grouped paired CI wholly above 0 and wrong statuses not up.
+
+| Metric | minimal → medium | diff (95% CI) |
+| --- | --- | --- |
+| F1 | 0.679 → 0.711 | +0.033 (-0.002 to +0.067) |
+| precision / recall | 0.73 → 0.76 / 0.67 → 0.70 | |
+| status | 0.810 → 0.810 | 0.000 (-0.048 to +0.048) |
+| wrong statuses | 19 → 19 | |
+
+30 answers changed; 9 changed score: 7 up (s4-g01, s3-b02, s1-b08 to 1.00; s2-c12, s2-b06; s3-b08 and s2-c21 now ask back as expected), 2 down (s1-b19 asks back, s2-a24 partly answered). Verdict: FAIL by a hair (CI lower bound -0.002), not adopted; the best paid result of R146–R155 and the only one where precision and recall both rose. Worth one confirmation if the owner accepts the cost: dev rerun of both arms to see Decide's run-to-run noise, then val.
+
+R155 val confirmation (owner-approved, about $0.32): plain app config of the R150 val run, fixed context of that run, only Decide's thinking at medium. Combined keep rule, set before the run: val F1 up with no new wrong statuses, and the dev+val pooled paired CI above 0. Val: F1 0.639 → 0.636, -0.002 (CI -0.048 to +0.043); precision 0.73 → 0.73, recall 0.61 → 0.61; status 0.797 → 0.783; wrong statuses 14 → 15 (14 answers changed; up: s3-g13, s3-g08, s3-f03, s3-j05 now asks back; down: s3-j12 now refuses instead of asking back, s3-i05 refuses). Pooled dev+val F1 0.662 → 0.681, +0.018 (CI -0.009 to +0.046; 169 rows, 131 groups). Verdict: FAIL, not adopted; Decide stays at minimal. The dev gain did not generalise.
+
+## R156. Show all 30 pool пункты to Decide instead of the LLM reranker's 12 (1 Dec, dev 100, fresh search, OpenRouter about $1.6)
+
+Run by a second session (12-пункт arm, first 14 questions of the 30 arm), finished by this one from its saved rows after a 402 stop; same env (`GEMINI_EMBED_ROUTE=openrouter`, gpt-4.1-mini rewrite/rerank, gemini-3.8-flash Decide and answer at minimal, cross-encoder off, `RERANK_POOL=30`), `python -m eval.score run ... eval/golden/dev.jsonl --limit 100` with `TOP_K=12` vs `TOP_K=30`. Registered keep rule: F1 grouped paired CI wholly above 0; wrong statuses not higher than the 12 arm; F correct count not lower.
+
+| Metric | 12 → 30 | diff (95% CI) |
+| --- | --- | --- |
+| F1 | 0.644 → 0.655 | +0.011 (-0.023 to +0.045) |
+| precision / recall | 0.72 → 0.72 / 0.62 → 0.64 | |
+| gold shown (retr@8 column) | 0.80 → 0.87 | |
+| status / wrong statuses | 0.82 → 0.82 / 18 → 18 | 0.000 (-0.039 to +0.039) |
+| F correct | 8/8 → 8/8 | |
+| by type F1 | A 0.85 → 0.82, C 0.49 → 0.58, D 0.66 → 0.75, E 0.45 → 0.49, G 0.50 → 0.40, H 0.72 → 0.69 | |
+
+40 answers changed, 21 changed score (14 up, 7 down). Cost per question 0.0073 → 0.0102 (+40%). Verdict: FAIL on F1, not adopted; TOP_K stays 12. More gold reaches Decide (+7 points shown) and multi-act types C and D gain about 0.09 F1 each, but single-fact (A), vague (G) and H lose some, as in TOP_K 15 and R151: showing more raises recall a little and the extra пункты cost elsewhere.
+
+## R157. Can a label-free signal route questions to 12 or 30 пункты? (1 Dec, dev 100, free, stopped before scoring)
+
+Screen on the saved R156 runs, rule to be frozen before scoring, signal only from what exists before generation: the number of distinct acts in the 30-пункт pool. 96 of 100 rows are comparable (same rewrite and pool in both runs; s3-a11, s2-d24, s2-a24, s3-l14 differ). The threshold had to come from a gap in the signal's own distribution (owner's rule, as in WDE doc 14). Distribution over the 96 rows, acts 1 to 18: 3, 4, 3, 14, 11, 10, 8, 9, 8, 3, 7, 2, 3, 4, 3, 3, 1; there is no gap, so no threshold can be set without choosing one by hand. Diagnostic only: median distinct acts is 8 for multi-act gold questions (quartiles 4 to 11), 6 for single-act (4 to 9) and 7 for no-gold F/G (4 to 10); the groups overlap almost completely, so the signal mostly measures noisy retrieval, not question difficulty. Verdict: stopped, not scored (scoring a hand-picked cut would be fitting to the result); no router, TOP_K stays 12 for every question.
+
+## R158. Complete-evidence (oracle) context with the current model (1 Dec, dev, 82 answerable questions, OpenRouter about $0.2)
+
+Diagnosis, no keep rule. Answerable rows among R156's dev 100. Decide and the answer step see only the gold пункты, each as full text (all pieces of a split пункт joined in order, repeated header lines kept once), labelled like the app; no reference answer is shown. Earlier turns of a conversation use real search (12 calls); the final turn gets the gold. Same env as R156 (gemini-3.8-flash, minimal). Tool: scratchpad `oracle_r158.py`. A Claude Sonnet 5.5 arm was started and stopped by the owner after 16 questions (cost); not reported.
+
+| Arm | Status | Gold kept by Decide | Precision | Recall | F1 | F1 single-act | F1 multi-act |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| real search (R156, 12 shown) | 0.84 | 0.64 | 0.71 | 0.60 | 0.63 | 0.73 | 0.53 |
+| oracle context | 0.90 | 0.85 | 0.90 | 0.77 | 0.82 | 0.85 | 0.78 |
+
+F1 oracle minus real search: +0.189 (95% CI +0.103 to +0.275; 82 rows, 52 groups). Wrong statuses 13 → 8.
+
+Reading: with the complete necessary text the current model gains about 0.19 F1 on answerable questions and 0.25 on multi-act ones, so context construction (finding all needed пункты, the right table rows, and nothing misleading) is the main limit, not the model. The rest (F1 0.82, Decide keeps 85% of gold, 8 wrong statuses) is Decide's own loss plus possibly incomplete gold labels, the ceiling for this model and these prompts. Caveat: oracle context also removes all distractors; a realistic target lies between the two rows.
+
+## R159. Chunker repairs: numbered пункт written as a heading, pieces over the size limit (1 Dec, offline, $0)
+
+Found by a reviewer and confirmed on the 301 source files. (A) A numbered пункт written as a Markdown heading became a heading label: its rule text lived only in later paths, not as a citable пункт. Exactly 2 cases (lex-2166788 «1. Утвердить Перечень…», lex-7180916 «8. Стационарный пункт…»). Rule, structural, no word lists: a numbered heading is a пункт when the next numbered line continues its number (8 then 9); a section heading «1. Общие положения» followed by пункт 1 stays a heading. Over all files the rule fires on exactly those 2. Only the heading marks are dropped; wording unchanged. (B) 30 pieces exceeded MAX_CHARS (max 6,657): a new piece repeats the first line and table header, then took a full-size line. Now that line is cut at a sentence end to fit after the repeated lines. Code: `ingest/chunker.py` (`_punkt_headings`, `_wrap(limit)`, `_split_long`); tests: 3 in `tests/test_chunker.py` (heading пункт kept, section heading kept, size limit with every word kept in order).
+
+Result against a snapshot of the old output: 17,218 → 17,232 chunks; 0 pieces over 6,000 (max 6,000); 63 new IDs, 49 removed, 88 same ID with a changed embedding input. Changes: lex-2166788 p-1 now holds пункт 1's rule (before: the next paragraph, the rule only in paths of p-1 to p-8); lex-7180916 gets one more part (the file repeats each number in Uzbek and Russian and the chunker opens a part at each repeat), so its later parts shift by one (part-7 → part-8, pril-8 → pril-9 …); table pieces of lex-5871129 and six other annexes are re-split, same citations. Mapping: all 63 changed lex-7180916 chunks map 1:1 to new IDs by identical text (60 citation roots); no dev or val gold cites a removed ID; one frozen-test citation does (counted, not read), so the old → new map is kept for a remap entry. Re-embedding needed: 151 inputs (483,350 characters), of which 79 are identical to inputs already embedded under another ID and 72 are new. Not loaded into the database yet.
+
+## R160. Source-exact table rows and a free row-lookup check (1 Dec, dev only, $0)
+
+Records: `ingest/table_rows.py` (new) cuts every Markdown table inside a пункт into source-exact rows; `ingest/chunker.py` gains `file_units` (each пункт's full lines before splitting; chunk output unchanged, 17,232). One пункт can hold several tables: a new table starts at a `| --- |` rule or where row numbers restart at 1 after an un-numbered row with 2+ filled cells (that row is its header; seen in lex-4649357/pril-1, where the equipment table was glued to the clean-room table and its header read as a row). A one-cell row followed by a row numbered 1 is a section of the table; any other one-cell row is a sub-section of the current item. Each row keeps: exact line, cells, its own table's header, title text before the table, notes after it, section, item (the numbered row an un-numbered row belongs to), act status, entry into force, source URL, path, citation, stable ID `<citation>/t<n>/r<n>`. These are source-exact rows, not legally verified ones. Corpus: 32,578 rows, 930 tables, 753 пункты. Tests: 7 in `tests/test_table_rows.py`. Autoclave: `lex-4649357/pril-1/t3/r5` with the equipment header and the note «Окончательные коды по ТН ВЭД будут определены при таможенном оформлении».
+
+Expectations, written before any lookup code: `eval/golden/review/table-rows-dev-2026-12-01.jsonl`, 35 dev questions with table gold: 16 row questions (expected rows, near-names labelled: similar equipment, packaging, accessory, related item, excluded category, same value other fee) and 19 prose questions (lookup must not replace anything). Families: name→code 3, name→rate 3, code→new code 1, name→code+form 1, name→date 2, fee 3, procedure 2, distance×product norms 1 (multi-row header, out of scope).
+
+Lookup check (scratchpad `row_lookup_check.py`, read-only SQL, gold table given, top 5 rows, rewritten question). Each rule was registered before its run:
+
+| Rule | Questions with an expected row | Expected rows | Rank 1 | Other rows | Prose questions given rows |
+| --- | --- | --- | --- | --- | --- |
+| 1 ts_rank_cd, any word | 12/16 | 12/22 | 3/16 | 60 | 18/19 (93 rows) |
+| 2 BM25 within the table | 12/16 | 13/22 | 7/16 | 56 | 18/19 (93) |
+| 3 + prefix lexeme match | 13/16 | 14/22 | 6/16 | 58 | 18/19 (100) |
+| 4 + question words found in the table's own path/title/header/notes ignored | 15/16 | 16/22 | 7/16 | 43 | 13/19 (66) |
+
+Finding beyond tables: Postgres 'russian' stems Автоклав → 'автокла' but автоклава → 'автоклав', Чашки → 'чашк' but чашек → 'чашек', so nominative table text and genitive questions do not match; the app's keyword search has the same weakness. Rule 4 finds the autoclave at rank 1 and returns its near-names (water autoclave, autoclaving bags) as separate rows, so Decide can reject them; expected rows found carry header and context 15/15. Not ready: 13 of 19 prose questions would still get rows added (a gate is needed, its threshold from a measured gap), s1-b06 lost its fee row under rule 4, and only 1 of 3 hide rows (s2-d19) and 1 of 3 beer rows (s2-b05) are found. Four rules on 16 questions: stopped here to avoid fitting dev; val untouched. No app or database change.
+
+## R161. Frozen row lookup (R160 rule 4) under real retrieval (1 Dec, dev 100, free)
+
+Correction to R160: 15/16 counts questions with at least one expected row; expected-row recall was 16/22 (72.7%), and the gold table was given. Here the frozen rule runs on every table among the 12 пункты shown in the clean dev run (`run-dev-notable`, all expected statuses), correct or not. Tool: scratchpad `row_lookup_live.py`.
+
+65 of 100 questions show at least one table (179 question-table pairs: 152 answered, 17 not_found, 10 clarification). Row questions present: 9; all required rows found for 7 (s1-b08, s1-b10, s1-b13, s2-d14, s2-b11, s3-b22, s4-f08); s2-d19 1 of 3 hide rows; s1-b06's fee table not shown. Rows added that are neither expected nor labelled near-names: 425 (260 to other answered questions, 121 to the row questions from their other shown tables, 35 to not_found questions, 9 to clarification questions); useful pairs 9 of 179; the autoclave question alone would get 25 extra rows.
+
+Gate signal checked: number of table rows matched by the rarest scoring word of the top row. Pairs with an expected row: 1, 1, 1, 1, 2, 2, 3, 4, 5; other pairs: 64 at 1, 21 at 2, 13 at 3, more higher. No gap, so no threshold (owner's rule). The equipment-name → code family has only 3 questions in this run, too few to develop a gate. Verdict: always-on row addition fails (misleading rows everywhere); no gate from this signal. Next candidate, not run: use the lookup only to choose which piece of a split table is shown (the piece holding the best row) instead of adding rows; context size unchanged, nothing added; to be measured for piece changes on non-row questions.
+
+## R162. Choosing the shown piece of a split пункт by the frozen row lookup (1 Dec, dev 100, free)
+
+Rule, fixed before measuring: for each shown пункт stored in several pieces, run the frozen R160 rule 4 lookup; if it returns a top row, show the piece containing that row's exact source line; otherwise keep the shown piece. Selected пункты and their order never change. Context: `run-dev-notable` (dev 100, all expected statuses). Measured as text, not citation IDs. Tool: scratchpad `piece_select.py`.
+
+Split пункты shown: 73 question-пункт pairs in 29 questions; piece changed in 28; kept for no match 12. Row questions with their table shown (7): s1-b10 autoclave row 0/1 → 1/1 (piece 22 → 19, useful); s1-b08 favipiravir 1/1 → 0/1 (19 → 22, harmful: top row «Машина для … контроля таблеток», the expected row was 2nd); s1-b13 cups 1/1 → 0/1 (19 → 27, harmful: top row the near-name «Чашки Петри», expected 2nd); s3-b22, s2-d19, s4-f08 unchanged with all rows present. Other questions with a split gold table (4): reference numbers in shown text 5 → 5. Negative questions: 6 split пункты shown, 3 changed. Wrong (non-gold) split tables: 62, 24 changed. Totals: useful replacements 1, harmful 2. No question needed rows from several pieces in this run.
+
+Verdict: FAIL, not built. Replacing by the top row is only as good as the top row, and rank 1 is right for about half of row questions (R160: 7/16); a near-name or a non-scope word at rank 1 throws away a piece that already held the answer. The original piece choice (search similarity) already held the expected row in 6 of 7 row questions. As reviewers noted, a same-size context is not noise-free, and a missing gap rejects one gate signal, not every gate.
+
+## R163. Does Decide's selection filter lose needed citations? (1 Dec, dev 82 answerable, complete-evidence context, OpenRouter $0.11)
+
+Same items, oracle context and model as R158 (gold пункты only, full text; gemini-3.8-flash minimal). Only change: the answer step reads and may cite every supplied пункт instead of Decide's selection (`answer_docs` returns all docs); Decide still sets the status, so routing is unchanged (status identical in 82 of 82). Tool: scratchpad `oracle_r163.py`.
+
+| Arm | Status | Precision | Recall | F1 | F1 multi-act |
+| --- | --- | --- | --- | --- | --- |
+| oracle, answer reads Decide's selection (R158) | 0.90 | 0.90 | 0.77 | 0.82 | 0.78 |
+| oracle, answer reads all supplied пункты | 0.90 | 0.90 | 0.78 | 0.82 | 0.79 |
+
+F1 difference +0.007 (CI -0.009 to +0.022). Reading: with complete evidence the selection filter itself loses almost nothing; even with every gold пункт readable the answer step cites only 78% of them (Decide kept 85%). The remaining loss under complete evidence is the answer step citing too little and 8 wrong statuses, not the filter. Under real retrieval (R156: shown 80% → selected 64%) the filter is fed a mix of gold and distractors, where R52 already showed that reading all shown пункты lowers precision; this run does not change that.
+
+## R164. Keyword matching by stem prefix (1 Dec, dev 176, free)
+
+Correction to R163 (reviewer): the 78% recall includes the 8 wrong-status questions scored 0; on the 74 correctly classified ones the answer step cites about 86% of gold (0.78 / (74/82)).
+
+Why: Postgres 'russian' stems Автоклав → 'автокла' but автоклава → 'автоклав' (R160), so table text in the nominative and questions in other cases miss each other in the keyword list. Registered method (scratchpad `kw_prefix_r164.py`): each question word is stemmed as today; a stem of 6+ letters drops its last letter and becomes a prefix term (автоклав → автокла:*); shorter stems and stems with digits stay exact; the same terms build the any-word query and the all-words flag. Everything else frozen (today's index and corpus, RRF 1:3, k 60, in-act search, cross-encoder off, cached vectors of the last turn); the copy of `search()` used matches the app's order on 30 of 30 checked questions. Keep rule: dev gold@12 CI wholly above 0 and no single-act loss.
+
+| Rows | Metric | base → prefix | diff (95% CI) |
+| --- | --- | --- | --- |
+| all 176 | gold@12 | 0.729 → 0.737 | +0.007 (-0.001 to +0.015) |
+| all 176 | gold@30 | 0.831 → 0.834 | +0.003 (-0.004 to +0.010) |
+| all 176 | complete@12 | 0.545 → 0.557 | +0.011 (-0.004 to +0.027) |
+| single-act 102 | gold@12 / complete@30 | 0.836 → 0.838 / 0.873 → 0.863 | +0.002 / -0.010 |
+| multi-act 74 | gold@12 / complete@12 | 0.582 → 0.596 / 0.243 → 0.270 | +0.015 (-0.003 to +0.033) / +0.027 |
+
+Gold entering the top 12: 6 (6 questions); gold leaving it: 2 (2 questions); the top 12 changed in 81 of 176 questions with 116 new non-gold пункты. Verdict: FAIL by a hair (CI lower bound -0.001), no val run, app unchanged. The prefix recovers word forms and helps multi-act a little, but it reshuffles almost half of all rankings with mostly non-gold пункты; better word-form matching alone does not move retrieval beyond noise.
+
+## R165. Blinded expert-review packet of dev failures (1 Dec, free)
+
+Decision after R164: stop small automated retrieval tweaks; gold review improves measurement (it may raise or lower the score), better source representation improves the bot, and both need an expert first. Packet for a customs expert: `eval/golden/review/expert-packet-2026-12-01.html` (read), `.jsonl` (answer sheet, one line per question), `.key.jsonl` (not for the reviewer: passage roles, category, expected status, reference answer). Selection, fixed before building, from the clean dev run: failure categories A answerable but stopped with gold shown (13 → 6 taken), B should refuse or ask but answered (4 → 4), C multi-act partial (23 → 6), D extra citations (8 → 4); within a category by sha1 of the id. Each question shows its user turns and passages P1…Pn in shuffled order (gold, bot-cited and up to 2 shown-but-not-cited; 101 passages, 44 gold), without roles; the bot's answer and status are behind a closed section to open after questions 1–5. Questions: justified answer from these texts; necessary passages; valid alternative citations; conditions or exceptions needed from another provision; answerable without clarification; bot failure type (missed evidence / misinterpreted / cited another valid source / correct / other). Checked: no category text, gold flag or reference answer in the reviewer files (one reference answer quotes its law verbatim, so it appears inside that passage). Next: build only the data structure the findings repeatedly require (table records, rule-exception links, corrected scope or applicability metadata), not a legal graph of all 301 acts.
+
+R165 handoff (same day): the key moved out of the repo to `customs-rag-full/r165-expert-packet-key/` so it is never shared with the packet; the reviewer gets only the `.html` and the blank `.jsonl`. The sheet now records answers 1–5 and `saved_before_opening_bot_answer` separately from question 6, and allows `insufficient_evidence`, `more_text_needed` and `uncertain_or_disputed`; uncertain or disputed findings stay open until adjudicated. Reporting limit: the 20 questions were chosen from failure categories, so they can show which mechanisms are worth fixing, not overall accuracy or how often each failure occurs. After the review, bot errors, valid alternative citations and defective gold labels are counted separately; any gold correction gets a new benchmark version, and its effect is reported apart from software changes. Model experiments are on hold until the answers arrive.

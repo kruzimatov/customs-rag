@@ -18,6 +18,10 @@ class Gaps(BaseModel):
     queries: list[str] = Field(description="One short Russian search query per asked thing the пункты do not state; empty if they state everything")
 
 
+class Lines(BaseModel):
+    lines: list[int]
+
+
 class Sentence(BaseModel):
     text: str
     citation_ids: list[str]

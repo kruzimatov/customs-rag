@@ -93,6 +93,31 @@ revision is justified.
 5. For test, preserve `test-v1.0`; any approved correction becomes a distinct
    `test-v1.1` with both scores reported.
 
+## Repealed-authority audit, dev and val only (29 Nov)
+
+This is a current-law review queue. It does not change `dev.jsonl`,
+`val.jsonl`, or any score. The seven rows below are the complete dev/val set
+whose final gold cites a document now marked `repealed`. The official Lex
+card records `lex-6524632` as having lost force on 26 March 2026 under
+Resolution 114. Its identified replacement is `lex-8096631`, but that
+replacement is deliberately outside the searchable corpus (`research_only`),
+so no current replacement is available to this system at retrieval time.
+
+| Item | Question | Repealed gold citation | Current-law finding | Candidate action |
+| --- | --- | --- | --- | --- |
+| `dev:s0-01` | Who decides at entry whether a trip is bilateral or transit? | `lex-6524632/main/p-3`, `lex-6524632/pril-1/p-5` | Resolution 114 does not reproduce the old border-officer claim. | Keep v1.0 unchanged; find an independent current authority or quarantine for any v1.1. |
+| `dev:s0-04` | Is a Kazakh truck carrying goods from China to Tashkent a bilateral trip? | `lex-6524632/pril-1/p-2` | `lex-8096631/part-1/p-2` supports the same third-country classification, but is not searchable in the current corpus. | Candidate citation swap only in an explicitly declared dev-v1.1 current-law benchmark. |
+| `dev:s0-06` | What is the classification and allowed transit time for a Kazakhstan to Turkmenistan trip through Uzbekistan? | `lex-6524632/pril-1/p-2` | Successor p-2 supports classification; the Customs Code continues to support the time rule. Successor is outside the corpus. | Candidate citation swap only in dev-v1.1. |
+| `dev:s0-08` | What manual border steps determine the transport type? | `lex-6524632/pril-1/p-5` | The manual workflow was superseded by the newer application and information-system process. | Quarantine or write a new question for a later benchmark. Do not substitute automatically. |
+| `dev:s0-09` | What makes a Turkish carrier's direct trip to Samarkand bilateral, and what documents are shown? | `lex-6524632/pril-1/p-2` | Successor p-2 and p-56 cover classification and current documents, but the reference answer needs revision and the successor is outside the corpus. | Candidate answer and citation revision only in dev-v1.1 after separate review. |
+| `dev:s0-15` | What if the truck is Uzbek? | `lex-6524632/pril-1/p-2` | Successor p-2 supports the transit definition, but is outside the corpus. | Candidate citation swap only in dev-v1.1. |
+| `val:s3-l01` | Does a 2026 Uzbek permit remain valid in mid-January 2027? | `lex-6524632/pril-1/p-38` | Successor p-55 states the same 31 January validity rule, but is outside the corpus. | Candidate citation swap only in val-v1.1. |
+
+`lex-1912510` and `lex-828392` are also marked repealed, but have zero
+dev/val gold citations. `lex-5670118` affects test only, which was not read.
+No source is to be reintroduced or replaced in the current corpus as part of
+this audit.
+
 ## From RAGAS R133 (29 Nov): faithful and relevant answers with low citation F1 (dev only)
 - s2-b08 (F1 0.20, gold 7 пункты; ALREADY in equivalents-dev.jsonl: p-14 extra-valid, 2166788 p-5 partial, so RAGAS agrees with the hand labels, nothing to add): the answer cites `lex-6266709/pril-5/p-14` (how digital identification is applied to IMPORTED water and soft drinks, incl. at a customs warehouse before release for free circulation). It answers the question directly and is not in gold. Candidate: add as valid. `lex-2166788/main/p-5` (content of state-language marking) is also on topic; weaker candidate. The answer still misses the state-language marking rules in gold, so part of the loss is real.
 - s2-a07 (F1 0.40): no gold change. The answer misses gold `lex-2989936/pril-1/p-2` (full exemption for up to one year) and gives the general 2-year temporary import term instead, so it is faithful to what it cites but answers the "how long" part wrongly. RAGAS faithfulness cannot catch an incomplete or wrong-focus answer. p-2 was not among the 12 shown, so this is a retrieval miss (neighbour пункт of a cited one). Cited `lex-2876352/main/st-65` (Code article delegating the list) is a defensible supporting citation; optional equivalent.

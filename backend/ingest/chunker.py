@@ -56,11 +56,11 @@ def parse_header(lines):
     return doc, i
 
 
-def _wrap(line):
+def _wrap(line, limit=MAX_CHARS):
     """Cut one over-long line (e.g. a huge table cell) at sentence ends."""
-    while len(line) > MAX_CHARS:
-        cut = max(line.rfind(". ", 0, MAX_CHARS), line.rfind("; ", 0, MAX_CHARS))
-        cut = cut + 1 if cut > 0 else MAX_CHARS
+    while len(line) > limit:
+        cut = max(line.rfind(". ", 0, limit), line.rfind("; ", 0, limit))
+        cut = cut + 1 if cut > 0 else limit
         yield line[:cut]
         line = line[cut:].lstrip()
     yield line
@@ -85,6 +85,8 @@ def _split_long(cid, lines):
         if cur and len(_text(cur + [line])) > MAX_CHARS:
             pieces.append(cur)
             cur = [lines[0]] + [h for h in header if h is not line and h is not lines[0]]
+            *full, line = _wrap(line, MAX_CHARS - len(_text(cur)) - 1)  # the repeated lines take room too
+            pieces += [cur + [part] for part in full]
         cur.append(line)
     pieces.append(cur)
     for k, piece in enumerate(pieces, 1):
@@ -99,7 +101,7 @@ class _Walker:
     """Reads body lines in order and tracks part > section > статья > пункт."""
 
     def __init__(self, doc):
-        self.doc, self.chunks = doc, []
+        self.doc, self.chunks, self.units = doc, [], []  # units: each пункт's full lines before splitting
         self.part, self.n_parts, self.part_label, self.section = "main", 0, "", ""
         self.last_num = 0
         # Russian title (headings before the body; most file titles are Uzbek) and the current annex's name
@@ -201,22 +203,49 @@ class _Walker:
             ru = ""
         labels = [title, ru, self.part_label, self.annex, section, self.st_label, f"п. {num}" if num else ""]
         path = " > ".join(label for label in labels if label)
+        self.units.append({"id": cid, "path": path, "lines": [line for line in lines if line.strip()]})
         for sub_id, text in _split_long(cid, lines):
             self.chunks.append(
                 {"id": sub_id, "lex_id": self.doc["lex_id"], "path": path, "text": text, "inferred": inferred}
             )
 
 
-def chunk_file(path):
+def _punkt_headings(lines):
+    """A numbered пункт written as a Markdown heading, told apart by the numbering: the next numbered line continues
+    it (heading 8 followed by 9). Only the heading marks are dropped; a section heading 1 followed by пункт 1 stays."""
+    out = list(lines)
+    for i, line in enumerate(lines):
+        h = HEADING.match(line.strip())
+        m = h and PUNKT.match(h.group(1).strip())
+        if not m:
+            continue
+        nxt = next((PUNKT.match(x.strip()) for x in lines[i + 1 :] if PUNKT.match(x.strip()) or HEADING.match(x.strip())), None)
+        if nxt and int(nxt.group(1)) == int(m.group(1)) + 1:
+            out[i] = h.group(1).strip()
+    return out
+
+
+def _walk(path):
     lines = Path(path).read_text(encoding="utf-8").splitlines()
     doc, start = parse_header(lines)
     doc["file"] = Path(path).name
     w = _Walker(doc)
-    for line in lines[start:]:
+    for line in _punkt_headings(lines[start:]):
         w.line(line)
     w.close()
     if w.preamble:
         w.emit(f"lex-{doc['lex_id']}/main/preamble", "", None, w.preamble)
+    return doc, w
+
+
+def file_units(path):
+    """(document, each пункт's id, path and full lines before splitting into pieces)."""
+    doc, w = _walk(path)
+    return doc, w.units
+
+
+def chunk_file(path):
+    doc, w = _walk(path)
     seen = Counter()
     for c in w.chunks:
         seen[c["id"]] += 1

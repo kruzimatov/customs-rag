@@ -390,3 +390,71 @@ Configured defaults: `EMBED_PROVIDER=gemini`, `EMBED_MODEL=gemini-embedding-2`, 
 - 29 Nov: RAGAS gold-review candidates checked: s2-b08 add lex-6266709/pril-5/p-14 (candidate, gold-v1.1-candidates.md); s2-a07 no gold change, retrieval miss of neighbour p-2.
 - 29 Nov: s2-b08 p-14 was already labelled extra-valid in eval/golden/equivalents-dev.jsonl; no gold change made.
 - 29 Nov: hand check of 6 lowest RAGAS faithfulness: 5 judge errors, 1 real (s2-d10 own arithmetic). Next lever: multi-act retrieval (0.59 at 12), not started. Notes and RAGAS CSVs not committed (commit was blocked by the permission check).
+
+### R134 multi-act missing-act diagnosis, 29 Nov, free
+
+Fresh reproducible dev-only search ranking: `eval/rank-dev-r133-baseline.jsonl`, 176 answerable rows, cached `gemini-embedding-2:1536` query vectors, local Postgres only, cross-encoder disabled. It reproduces the committed baseline exactly: gold@12 0.735 overall, 0.588 on 74 multi-act items, 0.841 on 102 single-act items; @30 is 0.831 / 0.728 / 0.906. No source, vector, index, or database row was changed.
+
+`eval/multi_act_diagnosis.py` and `reports/multi-act-diagnosis-r133.md` diagnose required acts rather than only provisions. The 74 multi-act items require 173 gold-act appearances. Forty-seven are absent from top 12: 18 first occur at ranks 13-30, 23 at rank 31 or later, six absent from the ranked pool. `lex-2876352` (Customs Code) is missing 12 times; `lex-6524632` accounts for six but is explicitly repealed and therefore a corpus-gap/reporting issue, not a retrieval target. The largest top-12 slot-taking acts are 3916470 (57), 2815342 (36), 4587239 (30), 451458 (24), and 6845307 (22).
+
+Interpretation: another generic quota or score-only top-12 rearrangement cannot address the majority of misses and is already dropped. Next pre-registered free arm: use a read-only act-centroid auxiliary search from existing Gemini chunk vectors, add the best provision from its strongest unrepresented act, and replace only rank 12. Keep only if paired grouped 95% CI is wholly above zero on dev gold@12 and single-act change is not negative beyond noise. Do not run a paid call, sync, or DB write.
+
+### R135 act-centroid auxiliary retrieval, 29 Nov, free, dropped
+
+Pre-registered arm: mean existing Gemini chunk vectors by act, select the highest-scoring act absent from top 12, retrieve its best provision with the same cached query vector, and replace only rank 12. This is not an act quota and uses only read-only local SQL. Keep rule: grouped paired 95% CI wholly above zero on dev gold@12, with no single-act loss beyond noise.
+
+Result on the frozen 176-row R133 baseline: overall 0.735 to 0.729, delta -0.006 (CI -0.015 to +0.003); multi-act 0.588 to 0.581, delta -0.007 (CI -0.024 to +0.009); single-act 0.841 to 0.836, delta -0.005 (CI -0.014 to +0.005). Dropped. Eval code and its test were deleted the same day. Saved output: `eval/act-centroid-r135.jsonl`; diagnosis report: `reports/multi-act-diagnosis-r133.md`. No source, vector, index, or database row changed.
+
+### R136 Decide-stage loss audit, 29 Nov, free
+
+Read-only report of the saved `eval/score-dev-fixed12-flash-tuned.jsonl` trace, not a current-pipeline baseline. In 149 answerable rows, gold recall is pool 0.802, shown top-12 0.747, selected by Decide 0.661, and cited 0.630. Multi-act: 0.679 / 0.611 / 0.520 / 0.466. Single-act: 0.905 / 0.861 / 0.780 / 0.768. There are 36 gold provisions already shown but not selected across 26 questions. Thirteen questions have an empty selection when Decide emitted `not_found` or `clarification_needed` despite shown answerable evidence. 27/36 misses omit the gold act completely; 23/36 belong to multi-act items. The rest are mostly wrong neighbour or companion provisions selected within the gold act. This confirms Decide is an independent bottleneck. No code or model call occurred.
+
+### R137 repealed-gold audit, 29 Nov, free
+
+Dev and val only, test not read. The complete seven-row `lex-6524632` set is now written into `research_notes/Gold corrections and bottlenecks/gold-v1.1-candidates.md` with question, cited point, 26 Mar 2026 lost-force date, successor evidence, and candidate action. Five have a successor provision in research-only `lex-8096631`, one needs an independent current authority, and one asks for a superseded workflow. Because `lex-8096631` is deliberately absent from normal retrieval, none is a current retrieval target and no gold file was edited. `lex-1912510` and `lex-828392` are repealed but have zero dev/val gold citations.
+
+### R138 hand review of 13 false Decide stops, 29 Nov, free
+
+Read the saved question, output, and shown gold evidence for every answerable row with an empty Decide selection. Seven are conditional answers Decide treated as ambiguity or absence: s4-g02 (same 15-day rule), s2-b21 (general restriction plus medicine exception), s3-b13 (common accident duties), s1-b19 (AEO 30 days and no interest), s1-b17 (three or five years by removal ground), s2-d19 (hide category rates), and s4-f08 (potato period codes). Five need evidence that was not shown: s2-b14 (toy applicability/companion rules), s3-a25 (chemical and escort conditions), s3-h09 (preliminary-information details), s2-a16 and s1-b06 (the rate). s1-b10 is neither: its shown appendix has no literal `автоклав`, so it is a gold/chunk-granularity candidate.
+
+One proposed, unimplemented Decide change: conditional-answer-first. Decide selects evidence and answers with labelled branches when every material alternative and outcome is shown; it asks back only when a necessary branch is not answerable from shown evidence, and says not-found only when the required fact, including a number/date, is absent. Later fixed-context dev keep rule: grouped paired selected-gold recall 95% CI wholly above zero; no wrong-status increase; non-gold selections at most +0.25 per answerable item; and no status-accuracy loss on F or G separately. The saved trace is 23/23 correct F and 11/18 correct G, so any F loss fails and G must remain at least 11/18. Confirm on val before an end-to-end run. No API call or code change.
+
+### R139 pool-loss shape and citation-precision audit, 29 Nov, free
+
+Same older saved dev trace, 149 answerable rows. Of 120 gold provisions absent from the 30-provision pool, 78 have the gold act present but wrong provision and 42 have the act absent. At question level: 29 provision-only, 15 act-only, 10 mixed. Single-act is 16 provision versus 3 act-absent provisions; multi-act is 62 provision versus 39 act-absent. Top missing acts: Customs Code 2876352 (21), 5429990 (13), 249633 (7). This says single-act work should target provision ranking, while multi-act needs both act coverage and provision ranking.
+
+Citation precision audit: 84 non-gold citations in answerable rows, 50 in a gold act but not within plus/minus two numeric provisions, 34 from a different act, zero close-neighbour swaps. Equivalents label 22 `same`/`extra-valid`, 13 `partial`, 17 `no`, and 37 are unreviewed. Do not call all 84 precision errors until the 37 are source-reviewed. No model, source, or database change.
+
+### R140 Customs Code strictness, cite-stage, and F/G audit, 29 Nov, free
+
+Hand-read the 12 multi-act rows where fresh search misses Customs Code `lex-2876352`: it is essential complementary evidence in 8 (`s2-a01`, `s3-b13`, `s2-d10`, `s1-a02`, `s0-06`, `s2-d14`, `s2-d24`, `s2-c09`) and supporting context in 4 (`s1-a05`, `s2-b14`, `s3-h09`, `s2-b09`). Most Code loss is therefore genuine retrieval loss; the four supporting cases are a future gold-strictness review queue, not a gold change.
+
+Cite stage: 19 selected gold provisions were not cited across 13 answered rows: s3-a17 (2), s1-a04, s2-d08, s3-c07 (2), s2-d06, s3-g06, s3-l13 (4), s3-c10, s2-b11 (2), s2-b06, s2-b15, s2-c02, s3-h13. It is smaller than the upstream losses and has no single shared pattern. F/G: all 23 F items are correctly `not_found`; seven G items are wrong status (s4-g03, s3-a21, s2-a20, s2-d20, s0-12, s0-13, s2-c20). Keep the separate F/G no-loss gate for any Decide prompt test. No model, source, or database change.
+
+### R141 in-act pool-miss diagnosis and registered rescue arm, 29 Nov, free
+
+Saved 30-pool has 78 gold provisions whose act is present but provision absent. Read-only diagnosis: 24 within-three structural neighbours, 19 same structural section farther away, 15 other in-act, 10 different annex, 8 very short, 2 very long. Full per-miss act rank, restricted in-act vector rank, structure, and length data: `reports/in-act-pool-diagnosis-r141.md` / `.json`. Do not retry dropped neighbour bonus or expansion.
+
+Registered candidate: for acts already in top 12, find their strongest unshown provision using the existing cached-vector in-act search; choose the strongest proposal across those acts and replace only the weakest shown provision from that same act. This preserves per-act slots and is not quota/diversity/centroid/neighbour scoring. First rerun same-code cross-encoder-off Gemini baseline and require exact top-12 reproduction. Keep only if grouped paired dev gold@12 95% CI wholly above zero and single-act CI lower bound >= -0.010. Dev only, no val, no paid calls, no database write.
+
+Baseline rerun completed 176/176 cached-vector rows and reproduced every R134 top-12 list exactly. The registered rescue arm changed all 176 lists and failed: gold@12 0.735 to 0.727, delta -0.008 (CI -0.023 to +0.007); single-act +0.000 (CI -0.022 to +0.023). Dropped. Eval arm code/test deleted the same day. Saved local arm trace: `eval/in-act-rescue-r141.jsonl`. Interpretation: a broad label-free in-act vector sidecar cannot distinguish a needed companion from another close provision.
+
+### R142 label-free Customs Code sidecar trigger screen, 29 Nov, free, dropped before run
+
+Trigger discovered Code acts from corpus title metadata, then required no Code act already in top 12 plus an explicit Customs Code mention in a shown non-Code provision. No golden label, item ID, or Lex ID is hard-coded; only `lex-2876352` is dynamically discovered. It fires on 18/176 dev questions, 10 single-act and 8 multi-act, above the pre-set maximum 16 (2x the eight theoretical essential-miss targets). It reaches only one essential target, s3-b13, so maximum trigger-specific gain is one item. Drop without building/running a sidecar. No val, paid call, code, or DB change.
+
+### R143 exact fixed-context Decide token count, 29 Nov, no generation
+
+Gemini `countTokens` exact input totals for the 190 saved fixed-context dev prompts: baseline 1,250,436 input tokens, $0.937827 input cost; conditional-answer 1,263,166, $0.947375. Combined: 2,513,602 input tokens, $1.885202 input cost. At a registered 320 output-token ceiling per Decide call, each arm has 60,800 output tokens / $0.228000 maximum, so both-arm maximum is $2.341202. Output tokens cannot be exact before generation. Reports: `reports/decide-token-count-r143-baseline.json`, `reports/decide-token-count-r143-conditional.json`. Conditional prompt examples are invented storage cases; test excludes target terms nuclear material, toys, seals, hides, potatoes. No eval run yet.
+
+Approved-run keep rule is frozen: selected-gold recall grouped paired 95% CI wholly above zero; F stays 23/23; G stays >=11/18; non-gold selections +0.25 or less per question. Dev only, no val without a separate decision.
+
+### R144 multi-query legal rephrasings, 29 Nov, dev, Google $0.095807, kept
+
+Owner approved one paid run, cap $0.15. `eval/multiquery.py` (count / alts / embed / rank / test), prompt `eval/prompts.MULTIQUERY`, settings `MULTIQUERY_*` in `eval/settings.py`, test `tests/test_multiquery.py`. Flash wrote 3 legal rephrasings of the saved rewrite per dev row, saved to `eval/multiquery-alts-dev.jsonl`, and embedding-2 vectors were cached. The base query (raw last turn) and the rephrasings each get a keyword list and a vector list, fused with the app RRF (k=60, weights 1:3), cross-encoder off. The base rerun matches the R133 top-12 set on 176/176 rows (s1-b14 has a tie swap at ranks 9 and 10, gold@12 unchanged).
+
+gold@12 0.735 to 0.817, +0.082 (CI +0.046 to +0.118); multi-act 0.588 to 0.664, +0.076 (CI +0.032 to +0.121); single-act 0.841 to 0.928, +0.086 (CI +0.033 to +0.139). Frozen keep rule PASS. Caveat from a free control: the rewrite alone gives 0.786, so over rewrite search the gain is +0.031 (CI +0.002 to +0.060) and multi-act +0.040 (CI +0.000 to +0.081). Cost: Flash 27,077 in + 19,310 out = $0.092720; embeddings 20,577 tokens = $0.003087. Not committed. Val confirmation followed (R145).
+
+### R145 multi-query val confirmation, 29 Nov, val, Google $0.031629, dropped
+
+56 val rows, same arm as R144. Keep rule set before the run: multi minus base + rewrite overall CI wholly above 0. gold@12: raw 0.716, rewrite 0.661, base + rewrite 0.708, multi 0.657. Multi minus base + rewrite -0.050 (CI -0.116 to +0.015); multi-act -0.012 (CI -0.096 to +0.072); single-act -0.083 (CI -0.179 to +0.013). FAIL, dropped. On val the rewrite searches worse than the raw turn, the reverse of dev. Code was never committed; it was deleted from eval/ and a copy is kept at `research_notes/multiquery-r144-r145-dropped.py.txt`. Saved outputs kept in eval/. Cost: Flash 8,760 in + 6,409 out = $0.030604, embeddings 6,837 tokens = $0.001026. R144 + R145 total $0.127436. Do not retry multi-query rephrasing without a new idea. Open lever: the rewrite vs raw-turn direction differs between dev and val, worth a free look.

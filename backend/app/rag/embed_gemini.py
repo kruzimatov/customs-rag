@@ -57,16 +57,42 @@ def _key() -> str:
 
 
 def _post(body: dict[str, object]) -> _BatchResponse:
+    if config.GEMINI_EMBED_ROUTE == "openrouter":
+        return _post_openrouter(body)
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{config.EMBED_MODEL}:batchEmbedContents"
     request = urllib.request.Request(
         url,
         json.dumps(body).encode(),
         {"Content-Type": "application/json", "x-goog-api-key": _key()},
     )
+    return _BatchResponse.model_validate(_send(request))
+
+
+def _post_openrouter(body: dict[str, object]) -> _BatchResponse:
+    """The same model through OpenRouter; its vectors match Google's (cosine 1.0 on saved query vectors, 30 Nov)."""
+    key = os.environ.get(config.OPENROUTER_API_KEY_ENV)
+    if not key:
+        raise RuntimeError(f"{config.OPENROUTER_API_KEY_ENV} is required when GEMINI_EMBED_ROUTE=openrouter")
+    requests = body["requests"]
+    payload = {
+        "model": f"google/{config.EMBED_MODEL}",
+        "input": [r["content"]["parts"][0]["text"] for r in requests],
+        "dimensions": requests[0]["outputDimensionality"],
+    }
+    request = urllib.request.Request(
+        f"{config.OPENROUTER_BASE_URL}/embeddings",
+        json.dumps(payload).encode(),
+        {"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
+    )
+    data = sorted(_send(request)["data"], key=lambda item: item["index"])
+    return _BatchResponse(embeddings=[_Embedding(values=item["embedding"]) for item in data])
+
+
+def _send(request: urllib.request.Request) -> dict:
     for attempt in range(config.GEMINI_EMBED_RETRIES):
         try:
             with urllib.request.urlopen(request, timeout=config.EMBED_TIMEOUT) as response:
-                return _BatchResponse.model_validate(json.load(response))
+                return json.load(response)
         except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as error:
             code = getattr(error, "code", None)
             if code not in (None, 429, 500, 503) or attempt == config.GEMINI_EMBED_RETRIES - 1:

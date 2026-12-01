@@ -1,0 +1,273 @@
+"""R144: multi-query retrieval on dev. Flash writes legal rephrasings of the saved standalone rewrite; the base
+query (last turn, as in the frozen R133 baseline) and each rephrasing get their own keyword and vector lists, and all
+lists are fused with the app's weighted RRF (k, keyword and vector weights from app/config.py). Cross-encoder off.
+
+  python -m eval.multiquery count   free: exact Flash input tokens (countTokens), output estimate
+  python -m eval.multiquery alts    paid Flash: rephrasings -> eval/multiquery-alts-dev.jsonl (resumes, budget guard)
+  python -m eval.multiquery embed   paid embedding-2: rephrasings -> eval/.query-vectors.json (budget guard)
+  python -m eval.multiquery rank    free: base rerun and multi-query arm, reproduction check, paired gold@12
+
+Keep rule, set before the run: overall gold@12 paired 95% CI wholly above 0, multi-act mean gain above 0, single-act CI
+upper bound at least 0. Dev result (docs/RAG_RESEARCH.md R144): PASS, +0.082; about +0.03 over rewrite search.
+
+R145, val (MULTIQUERY_SPLIT=val): primary comparison is the app-like base + rewrite fusion. Keep rule, set before the
+run: multi minus base + rewrite overall gold@12 paired 95% CI wholly above 0. Raw and rewrite alone are also reported.
+"""
+import json
+import logging
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import numpy as np
+from psycopg import sql
+from pydantic import BaseModel, ConfigDict, Field
+
+from app import config
+from app.rag import embed_gemini
+from eval import settings
+from eval.act_quota import VECTORS, RankRow, multi, parts, share
+from eval.models import FinalItem, RunRow, dump, load
+from eval.prompts import MULTIQUERY
+from eval.stats import estimate, paired
+
+EVAL = Path(__file__).parent
+SPLIT = settings.MULTIQUERY_SPLIT
+if SPLIT not in ("dev", "val"):
+    raise ValueError("multiquery runs on dev or val only; test is frozen")
+GOLDEN, REWRITES = EVAL / "golden" / f"{SPLIT}.jsonl", EVAL / f"score-{SPLIT}-e2-flash.jsonl"
+BASELINE = EVAL / "rank-dev-r133-baseline.jsonl"  # frozen dev ranking the dev base rerun must reproduce
+ALTS = EVAL / f"multiquery-alts-{SPLIT}.jsonl"
+OUT = EVAL / f"multiquery-{SPLIT}-{ {'dev': 'r144', 'val': 'r145'}[SPLIT] }.jsonl"
+FLASH = "gemini-3.8-flash"
+API = "https://generativelanguage.googleapis.com/v1beta/models"
+TOP, KEEP = 12, 50  # gold@TOP is scored; KEEP пункты of each list are saved
+EMBED_PREFIX = "task: search result | query: "  # app/rag/embed_gemini query prefix, counted as input
+EMBED_RESERVE = 0.01  # USD kept for embedding the rephrasings (about 40k tokens at $0.15 per 1M)
+PROMPT = MULTIQUERY.format(n=settings.MULTIQUERY_N)
+log = logging.getLogger(__name__)
+
+# mirrors the kw and vec sides of app/retrieval.SEARCH; the base rerun must reproduce the frozen baseline exactly
+KW = sql.SQL("""SELECT c.id FROM chunks c JOIN documents d USING (lex_id), to_tsquery('russian', %(words)s) q,
+  plainto_tsquery('russian', %(text)s) a
+  WHERE c.tsv @@ q AND d.searchable AND (%(rep)s OR d.status IS DISTINCT FROM 'repealed')
+  ORDER BY c.tsv @@ a DESC, ts_rank_cd(c.tsv, q, 1) DESC LIMIT %(n)s""")
+VEC = sql.SQL("""SELECT c.id FROM chunks c JOIN documents d USING (lex_id)
+  WHERE d.searchable AND (%(rep)s OR d.status IS DISTINCT FROM 'repealed') ORDER BY c.{col} <=> %(v)s LIMIT %(n)s""").format(
+    col=sql.Identifier(config.EMBED_COLUMN))
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Alts(Strict):
+    id: str
+    source: str
+    alts: list[str] = Field(min_length=settings.MULTIQUERY_N, max_length=settings.MULTIQUERY_N)
+    numbers_kept: bool
+    input_tokens: int
+    output_tokens: int
+    thought_tokens: int
+
+
+class Result(Strict):
+    id: str
+    group: str
+    type: str
+    gold: list[str]
+    base: list[str]
+    multi: list[str]
+    rewrite: list[str] = []
+    base_rewrite: list[str] = []
+
+
+def numbers(text: str) -> set[str]:
+    return set(re.findall(r"\d+", text))
+
+
+def _post(url: str, body: dict) -> dict:
+    request = urllib.request.Request(url, json.dumps(body).encode(),
+                                     {"Content-Type": "application/json", "x-goog-api-key": embed_gemini._key()})
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(request, timeout=config.CHAT_TIMEOUT) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as error:
+            if error.code not in (429, 500, 503) or attempt == 3:
+                raise RuntimeError(f"Gemini {error.code}: {error.read().decode()[:500]}") from error
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == 3:
+                raise
+        log.warning("Gemini call failed, retry %d", attempt + 1)
+        time.sleep(2 ** attempt * 5)
+    raise RuntimeError("unreachable")
+
+
+def _request(question: str) -> dict:
+    return {"systemInstruction": {"parts": [{"text": PROMPT}]}, "contents": [{"role": "user", "parts": [{"text": question}]}]}
+
+
+def sources() -> dict[str, str]:
+    """Saved standalone rewrite per dev item with gold, in golden order."""
+    saved = {r.id: r.question for r in load(REWRITES, RunRow)}
+    return {i.id: saved[i.id] for i in load(GOLDEN, FinalItem) if i.citations}
+
+
+def cost(rows: list[Alts]) -> float:
+    price_in, price_out = settings.MODEL_PRICES[FLASH]
+    return sum(r.input_tokens * price_in + (r.output_tokens + r.thought_tokens) * price_out for r in rows) / 1e6
+
+
+def count() -> None:
+    todo = sources()
+    with ThreadPoolExecutor(8) as ex:
+        tokens = list(ex.map(lambda q: _post(f"{API}/{FLASH}:countTokens", {"generateContentRequest": {
+            "model": f"models/{FLASH}", **_request(q)}})["totalTokens"], todo.values()))
+    question = sum(len(q) for q in todo.values()) / len(todo)
+    price_in, price_out = settings.MODEL_PRICES[FLASH]
+    print(f"{len(todo)} questions, exact input {sum(tokens)} tokens = ${sum(tokens) * price_in / 1e6:.6f}; "
+          f"mean question {question:.0f} chars; output cap {settings.MULTIQUERY_OUT_TOKENS}/call = "
+          f"${len(todo) * settings.MULTIQUERY_OUT_TOKENS * price_out / 1e6:.4f} at most")
+
+
+def alts() -> None:
+    done = load(ALTS, Alts) if ALTS.exists() else []
+    seen = {r.id for r in done}
+    worst = settings.MULTIQUERY_OUT_TOKENS * settings.MODEL_PRICES[FLASH][1] / 1e6
+    todo = sources()
+    for item_id, question in todo.items():
+        if item_id in seen:
+            continue
+        projected = cost(done) / len(done) * len(todo) + EMBED_RESERVE if len(done) >= 10 else 0.0
+        if cost(done) + worst > settings.MULTIQUERY_BUDGET or projected > settings.MULTIQUERY_BUDGET:
+            print(f"STOP: spent ${cost(done):.6f}, projected ${projected:.4f}; the ${settings.MULTIQUERY_BUDGET} budget would pass")
+            return
+        body = _request(question) | {"generationConfig": {
+            "temperature": 0, "maxOutputTokens": settings.MULTIQUERY_OUT_TOKENS, "responseMimeType": "application/json",
+            "responseSchema": {"type": "ARRAY", "items": {"type": "STRING"}},
+            "thinkingConfig": {"thinkingLevel": "low"}}}
+        response = _post(f"{API}/{FLASH}:generateContent", body)
+        usage = response["usageMetadata"]
+        text = "".join(p.get("text", "") for p in response["candidates"][0]["content"]["parts"])
+        written = [a.strip() for a in json.loads(text)]
+        row = Alts(id=item_id, source=question, alts=written, numbers_kept=all(numbers(question) <= numbers(a) for a in written),
+                   input_tokens=usage["promptTokenCount"], output_tokens=usage.get("candidatesTokenCount", 0),
+                   thought_tokens=usage.get("thoughtsTokenCount", 0))
+        done.append(row)
+        dump(ALTS, [row], mode="a")
+        if len(done) % 20 == 0:
+            print(f"{len(done)} written, ${cost(done):.6f}", flush=True)
+    print(f"{len(done)} rows; {sum(not r.numbers_kept for r in done)} drop a number; Flash "
+          f"{sum(r.input_tokens for r in done)} in + {sum(r.output_tokens for r in done)} out + "
+          f"{sum(r.thought_tokens for r in done)} thinking tokens = ${cost(done):.6f}")
+
+
+def embed() -> None:
+    rows = load(ALTS, Alts)
+    cache = json.loads(VECTORS.read_text())
+    key = f"{config.EMBED_MODEL}:{config.EMBED_DIMENSIONS}"
+    todo = sorted({a for r in rows for a in r.alts if f"{key}|{a}" not in cache})
+    url = f"{API}/{config.EMBED_MODEL}:countTokens"
+    tokens = sum(_post(url, {"contents": [{"parts": [{"text": EMBED_PREFIX + t}]} for t in todo[i : i + 100]]})["totalTokens"]
+                 for i in range(0, len(todo), 100))
+    embed_cost = tokens * settings.MODEL_PRICES[config.EMBED_MODEL][0] / 1e6
+    print(f"{len(todo)} rephrasings to embed, exact {tokens} tokens = ${embed_cost:.6f}; Flash spent ${cost(rows):.6f}")
+    if cost(rows) + embed_cost > settings.MULTIQUERY_BUDGET:
+        print("STOP: embedding would pass the budget")
+        return
+    for text, vector in zip(todo, embed_gemini.embed(todo, "query"), strict=True):
+        cache[f"{key}|{text}"] = vector.tolist()
+    VECTORS.write_text(json.dumps(cache))
+    print(f"total Google cost ${cost(rows) + embed_cost:.6f}")
+
+
+def fuse(lists: list[tuple[list[str], float]], k: int) -> list[str]:
+    """Weighted RRF over chunk-row lists, then the first KEEP distinct пункты; ties keep first-seen order."""
+    score: dict[str, float] = {}
+    for ids, weight in lists:
+        for n, i in enumerate(ids, 1):
+            score[i] = score.get(i, 0.0) + weight / (k + n)
+    return list(dict.fromkeys(i.split("#")[0] for i in sorted(score, key=lambda i: -score[i])))[:KEEP]
+
+
+def side_lists(conn, text: str, vector: np.ndarray) -> list[tuple[list[str], float]]:
+    from app.retrieval import _or_query
+
+    p = {"words": _or_query(text), "text": text, "v": vector, "n": config.SEARCH_DEPTH, "rep": config.RETRIEVE_REPEALED}
+    return [([r[0] for r in conn.execute(KW, p)], config.KEYWORD_WEIGHT), ([r[0] for r in conn.execute(VEC, p)], config.VECTOR_WEIGHT)]
+
+
+def rank() -> None:
+    from app.db import pool
+
+    cache = json.loads(VECTORS.read_text())
+    key = f"{config.EMBED_MODEL}:{config.EMBED_DIMENSIONS}"
+    written = {r.id: r.alts for r in load(ALTS, Alts)}
+    source = sources()
+    items = [i for i in load(GOLDEN, FinalItem) if i.citations]
+    rows = []
+    with pool.connection() as conn:
+        for i in items:
+            base = side_lists(conn, i.turns[-1], np.array(cache[f"{key}|{i.turns[-1]}"]))
+            rw = side_lists(conn, source[i.id], np.array(cache[f"{key}|{source[i.id]}"]))
+            more = [lst for a in written[i.id] for lst in side_lists(conn, a, np.array(cache[f"{key}|{a}"]))]
+            rows.append(Result(id=i.id, group=i.group, type=i.type, gold=[c.split("#")[0] for c in i.citations],
+                               base=fuse(base, config.RRF_K), multi=fuse(base + more, config.RRF_K),
+                               rewrite=fuse(rw, config.RRF_K), base_rewrite=fuse(base + rw, config.RRF_K)))
+    dump(OUT, rows)
+    report(rows)
+
+
+def report(rows: list[Result]) -> None:
+    print(f"{SPLIT}: RRF k={config.RRF_K}, keyword weight {config.KEYWORD_WEIGHT}, vector weight {config.VECTOR_WEIGHT}")
+    if SPLIT == "dev":
+        frozen = {r.id: [x.id for x in r.ranked[:TOP]] for r in load(BASELINE, RankRow)}
+        print(f"base rerun top {TOP} identical to {BASELINE.name}: {sum(frozen[r.id] == r.base[:TOP] for r in rows)}/{len(rows)}")
+    as_rank = [RankRow(id=r.id, group=r.group, type=r.type, gold=r.gold, ranked=[]) for r in rows]
+    by_id = {r.id: r for r in rows}
+    arms = ["base", "rewrite", "base_rewrite"] if rows[0].base_rewrite else ["base"]
+    verdict: dict[tuple[str, str], object] = {}
+    for name, part in parts(as_rank):
+        g = [r.group for r in part]
+        score = {a: [share(r.gold, getattr(by_id[r.id], a)[:TOP]) for r in part] for a in arms + ["multi"]}
+        print(f"  gold@{TOP} {name:<10} n={len(part)} " + ", ".join(f"{a} {sum(v) / len(v):.3f}" for a, v in score.items()))
+        for a in arms:
+            verdict[name, a] = d = paired(score["multi"], score[a], g)
+            print(f"  {'':<19}multi - {a} {d.mean:+.3f} (95% CI {d.ci[0]:+.3f} to {d.ci[1]:+.3f})")
+    if SPLIT == "dev":
+        keep = verdict["all", "base"].ci[0] > 0 and verdict["multi-act", "base"].mean > 0 and verdict["single-act", "base"].ci[1] >= 0
+    else:
+        keep = verdict["all", "base_rewrite"].ci[0] > 0
+    print(f"{SPLIT} keep rule: {'PASS' if keep else 'FAIL'}; multi-act rows {sum(map(multi, as_rank))}")
+
+
+def selftest() -> None:
+    assert fuse([(["a#1", "b", "a#2"], 1.0)], 60) == ["a", "b"]
+    assert fuse([(["a", "b"], 1.0), (["b", "a"], 3.0)], 60) == ["b", "a"]
+    assert numbers("до 15 дней, 2026 год") == {"15", "2026"}
+    assert "{" not in PROMPT and str(settings.MULTIQUERY_N) in PROMPT
+    print("ok")
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+    {"count": count, "alts": alts, "embed": embed, "rank": rank, "test": selftest}[sys.argv[1]]()
+
+# --- eval/prompts.py MULTIQUERY ---
+# MULTIQUERY = """You prepare searches over Uzbekistan's customs and related regulations (Russian text).
+# 
+# Rewrite the user's question as {n} alternative search queries in formal Russian legal language, the way a law or
+# regulation would word the same request. Keep every fact of the question: numbers, amounts, dates, deadlines, goods,
+# countries, persons and the customs regime. Do not add facts, do not answer, and do not name an article or act the
+# question does not name. Each version uses different legal terms for the same request.
+# Return a JSON list of exactly {n} strings."""
+# --- eval/settings.py ---
+# MULTIQUERY_N = int(os.environ.get("MULTIQUERY_N", "3"))  # eval/multiquery.py: legal rephrasings per question
+# MULTIQUERY_OUT_TOKENS = int(os.environ.get("MULTIQUERY_OUT_TOKENS", "600"))  # cap per rephrasing call, thinking included
+# MULTIQUERY_BUDGET = float(os.environ.get("MULTIQUERY_BUDGET", "0.15"))  # USD, Google; the run stops before passing it
+# MULTIQUERY_SPLIT = os.environ.get("MULTIQUERY_SPLIT", "dev")  # eval/multiquery.py: dev or val; test is frozen

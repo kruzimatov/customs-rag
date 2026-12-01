@@ -14,6 +14,9 @@ GEMINI_API_KEY_ENV = os.environ.get("GEMINI_API_KEY_ENV", "GEMINI_API_KEY")
 GEMINI_EMBED_BATCH = int(os.environ.get("GEMINI_EMBED_BATCH", "100"))
 GEMINI_EMBED_PIECE_CHARS = int(os.environ.get("GEMINI_EMBED_PIECE_CHARS", "13000"))
 GEMINI_EMBED_RETRIES = int(os.environ.get("GEMINI_EMBED_RETRIES", "6"))
+GEMINI_EMBED_ROUTE = os.environ.get("GEMINI_EMBED_ROUTE", "google")  # google (GEMINI_API_KEY) or openrouter (same vectors, one key for everything)
+OPENROUTER_BASE_URL = os.environ.get("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
+OPENROUTER_API_KEY_ENV = os.environ.get("OPENROUTER_API_KEY_ENV", "OPENROUTER_API_KEY")
 EMBED_MAX_TOKENS = int(os.environ.get("EMBED_MAX_TOKENS", "1024"))  # local model: longer text is cut
 EMBED_BATCH = int(os.environ.get("EMBED_BATCH", "16"))  # local model: texts per forward pass
 EMBED_BACKEND = os.environ.get("EMBED_BACKEND", "modal")  # local model runs on: modal (gpu/embedder.py) or machine (this computer)
@@ -28,6 +31,10 @@ ANSWER_BASE_URL = os.environ.get("ANSWER_BASE_URL", "https://generativelanguage.
 ANSWER_API_KEY_ENV = os.environ.get("ANSWER_API_KEY_ENV", "GEMINI_API_KEY")
 HNSW_EF_SEARCH = int(os.environ.get("HNSW_EF_SEARCH", "100"))
 CHAT_TIMEOUT = float(os.environ.get("CHAT_TIMEOUT", "60"))  # seconds per chat call (app and eval tools)
+MAX_OUTPUT_TOKENS = int(os.environ.get("MAX_OUTPUT_TOKENS", "8000"))  # cap per chat call; Gemini counts its thinking in it, so keep it high
+# Thinking of the decide/answer model. "minimal": same quality within noise on dev, 3.6x faster, about 10x cheaper
+# (Gemini 3.8 flash via OpenRouter, 30 Nov). Empty sends no setting (the provider default thinks a lot).
+ANSWER_REASONING_EFFORT = os.environ.get("ANSWER_REASONING_EFFORT", "minimal") or None
 EMBED_TIMEOUT = float(os.environ.get("EMBED_TIMEOUT", "60"))  # seconds per embedding call
 
 # Staged search (measured on dev, docs/RAG_RESEARCH.md rounds 18 and 19)
@@ -55,6 +62,17 @@ GAP_PER_QUERY = int(os.environ.get("GAP_PER_QUERY", "2"))  # new пункты ke
 GAP_LOOK = int(os.environ.get("GAP_LOOK", "5"))  # new пункты per gap query considered; unseen acts among them go first
 GAP_MAX_ADD = int(os.environ.get("GAP_MAX_ADD", "4"))  # most пункты added to the shown ones
 GAP_OUT_TOKENS = int(os.environ.get("GAP_OUT_TOKENS", "150"))  # cap on the judge's answer
+# R151, 1 Dec: a reader adds the matching lines of a long пункт's other pieces to the shown piece (app/rag/table_lines.py).
+# Full runs: dev F1 +0.013 (CI -0.014 to +0.040), val -0.014 (CI -0.041 to +0.013): failed the keep rule, so off.
+TABLE_LINES = os.environ.get("TABLE_LINES", "0") == "1"
+TABLE_LINES_MODEL = os.environ.get("TABLE_LINES_MODEL", "gemini-2.5-flash-lite")  # on ANSWER_BASE_URL; "google/gemini-2.5-flash-lite" on OpenRouter
+TABLE_LINES_CHARS = int(os.environ.get("TABLE_LINES_CHARS", "8000"))  # most characters of header plus added lines per пункт
+TABLE_LINES_BLOCK = int(os.environ.get("TABLE_LINES_BLOCK", "20000"))  # characters per read when the named lines are narrowed again
+# share of a piece's lines above which the reader's pick is noise: over 241 val pieces it named 1-20% (specific rows)
+# or 75-100% (whole piece); none fell between 0.60 and 0.75 (label-free, 1 Dec)
+TABLE_LINES_MAX_SHARE = float(os.environ.get("TABLE_LINES_MAX_SHARE", "0.7"))
+TABLE_LINES_WORKERS = int(os.environ.get("TABLE_LINES_WORKERS", "8"))  # pieces read at the same time
+TABLE_LINES_OUT_TOKENS = int(os.environ.get("TABLE_LINES_OUT_TOKENS", "400"))  # cap on the reader's answer (a list of line numbers)
 
 MIN_SIMILARITY = float(os.environ.get("MIN_SIMILARITY", "0.45"))  # evidence gate; off-topic question 0.31, real ones 0.61-0.66
 MAX_ATTEMPTS = int(os.environ.get("MAX_ATTEMPTS", "2"))  # first answer + one retry

@@ -155,6 +155,16 @@ BY_ID = """SELECT id, lex_id, path, text, NULL FROM chunks WHERE split_part(id, 
            ORDER BY id = ANY(%(pieces)s) DESC, split_part(id, '#', 1), coalesce(nullif(split_part(id, '#', 2), ''), '0')::int"""
 
 
+PIECES = """SELECT id, text FROM chunks WHERE split_part(id, '#', 1) = %(id)s
+            ORDER BY coalesce(nullif(split_part(id, '#', 2), ''), '0')::int"""
+
+
+def pieces(citation: str) -> list[tuple[str, str]]:
+    """Every piece of one пункт as (piece ID, text) in number order; one row when the пункт was not split."""
+    with pool.connection() as conn:
+        return conn.execute(PIECES, {"id": citation}).fetchall()
+
+
 def neighbour_ids(citations: list[str], span: int, skip: set[str]) -> list[str]:
     """IDs within `span` пункт numbers of each citation, in order, without the ones in `skip`."""
     out: dict[str, None] = {}
