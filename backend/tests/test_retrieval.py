@@ -41,12 +41,14 @@ def test_rank_keeps_search_order_when_the_reranker_is_off(monkeypatch):
 
 
 def test_rank_sorts_by_reranker_score(monkeypatch):
+    monkeypatch.setattr(config, "LOCAL_RERANK_MODEL", "test-model")
     monkeypatch.setattr(config, "RERANK_SEARCH_WEIGHT", 0)
     monkeypatch.setattr("app.rag.rerank.scores", lambda question, texts: [0.1, 0.9, 0.5, 0.2])
     assert [h.id for h in rank("q", HITS)] == ["b/p-1", "a/p-1#1", "c/p-2", "a/p-1#2"]
 
 
 def test_rank_keeps_the_best_window_as_snippet(monkeypatch):
+    monkeypatch.setattr(config, "LOCAL_RERANK_MODEL", "test-model")
     monkeypatch.setattr(config, "RERANK_WINDOW_CHARS", 4)
     long = Hit(id="x/p-1", lex_id="x", path="path", text="aaaabbbbcccc")
     monkeypatch.setattr("app.rag.rerank.scores", lambda question, texts: [float("bbbb" in t) for t in texts])
@@ -110,6 +112,7 @@ def test_windows_cover_long_text():
 
 
 def test_rank_blends_search_rank(monkeypatch):
+    monkeypatch.setattr(config, "LOCAL_RERANK_MODEL", "test-model")
     monkeypatch.setattr("app.rag.rerank.scores", lambda question, texts: [0.50, 0.49, 0.48, 0.9])
     monkeypatch.setattr(config, "RERANK_SEARCH_WEIGHT", 0)
     assert rank("q", HITS)[0].id == HITS[3].id  # cross-encoder alone: its favourite wins

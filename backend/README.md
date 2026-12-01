@@ -8,14 +8,21 @@ Demo version. Research log: `docs/RAG_RESEARCH.md`. Early design and plan (histo
 
 ## Results
 
-Held-out test set, 114 questions:
+Current setup (gemini-embedding-2 search, gpt-4.1-mini rewrite and reranker, gemini-3.8-flash decide and answer,
+all through one OpenRouter key), measured 30 Nov (R150, R146):
 
-| Metric | Score |
-|---|---|
-| Citation F1 (cited пункты vs. the correct ones) | 0.64 (95% CI 0.57 to 0.70) |
-| Status accuracy (answer, not found, or ask back) | 0.87 |
+| Metric | val (69) | dev (100) |
+|---|---|---|
+| Citation F1 (cited пункты vs. the correct ones) | 0.64 | 0.67 |
+| Status accuracy (answer, not found, or ask back) | 0.80 | 0.79 |
 
-Measured with gap search on (`GAP_SEARCH=1`). The code default is off, because on dev its gain was within noise.
+About 7 seconds and $0.008 per question. The current setup has not been run on the frozen test split.
+
+Earlier setup (OpenAI embeddings and gpt-4.1, gap search on), held-out test set, 114 questions:
+citation F1 0.64 (95% CI 0.57 to 0.70), status accuracy 0.87, about $0.031 per question.
+
+Diagnostic ceiling (R158): when the model is given only the correct пункты instead of searching, F1 is 0.82
+on 82 answerable dev questions (0.63 with real search). Most of the remaining loss is in finding the right пункты.
 
 Known limitation: when an answer needs a second пункт (a condition, an exception, or another act),
 the bot often misses it, because that пункт is worded differently from the question.
@@ -26,7 +33,7 @@ Development is paused. Experiment history: `docs/RAG_RESEARCH.md`.
 
 - Python 3.13 and [uv](https://docs.astral.sh/uv/) (or pip)
 - Docker (for Postgres + pgvector)
-- An OpenAI API key
+- An [OpenRouter](https://openrouter.ai) API key
 
 ## Run the demo
 
@@ -36,7 +43,7 @@ uv venv -p 3.13 && uv pip install -r requirements.txt
 #    Only to run the reranker or embedder on this machine (RERANK_BACKEND=local, EMBED_BACKEND=machine):
 #    uv pip install -r requirements-local.txt
 
-# 2. Settings: copy, then put your OpenAI key into .env
+# 2. Settings: copy, then put your OpenRouter key into .env
 cp .env.example .env
 
 # 3. Database (Postgres 17 + pgvector on localhost:5433; tables are created automatically)
@@ -44,17 +51,17 @@ docker compose up -d
 
 # 4. Load the corpus: chunk 301 files and embed them (one time)
 .venv/bin/python -m ingest.load md_files
-#    It prints the token count (~8.8M tokens, about $1.15 with text-embedding-3-large, the model all eval numbers use) and asks before paying.
+#    It prints the token count (~8.8M tokens) and asks before paying.
 
 # 5. Chat
 .venv/bin/streamlit run ui/streamlit_app.py
 ```
 
-Open http://localhost:8501. Each question costs about 3 cents (gpt-4.1 for decide and answer; $0.031 per question measured on the test run).
+Open http://localhost:8501. Each question costs about $0.008 (measured on dev, R146).
 
-The first question downloads the cross-encoder `BAAI/bge-reranker-v2-m3` (about 2 GB) and runs it on this machine
-(`RERANK_BACKEND=local`). To run it on a GPU instead, set `RERANK_BACKEND=modal` after a one-time
-`modal setup` and `modal deploy gpu/reranker.py` (uses your Modal credit, not OpenAI).
+The cross-encoder is off (`LOCAL_RERANK_MODEL=` empty): with gemini-embedding-2 it added only +0.012 gold@30 (R154).
+To turn it on, set `LOCAL_RERANK_MODEL=BAAI/bge-reranker-v2-m3` and `RERANK_BACKEND=local` (GPU machine) or
+`RERANK_BACKEND=modal` after a one-time `modal setup` and `modal deploy gpu/reranker.py`.
 
 ## REST API
 
@@ -90,14 +97,14 @@ Response:
 
 ```
 md_files/*.md -> ingest/chunker.py   one chunk per пункт, citation ID like lex-2876352/main/st-18/p-1
-              -> ingest/load.py      OpenAI embeddings -> Postgres (pgvector + Russian full-text)
+              -> ingest/load.py      gemini-embedding-2 vectors -> Postgres (pgvector + Russian full-text)
 
 question -> app/graph.py (LangGraph)
             rewrite (typos, abbreviations, follow-ups; asks back on one-word messages)
             -> app/retrieval.py: keyword + vector search merged with RRF (250 пункты),
                plus a vector search inside the 5 best acts
-            -> cross-encoder (app/rag/rerank.py) scores each пункт by its best 1,500-char window,
-               blended with the search rank
+            -> optional cross-encoder (app/rag/rerank.py, off by default) scores each пункт
+               by its best 1,500-char window, blended with the search rank
             -> LLM reranker picks the 12 пункты the answer sees, from the top 30
             -> not found for off-topic questions (best similarity under 0.45)
             -> decide (ANSWER_MODEL): verdict and the пункты that state each asked item;
@@ -135,7 +142,7 @@ Golden questions live in `eval/golden/` (dev, val and a frozen test split). The 
 .venv/bin/python -m eval.score report OUT.jsonl
 ```
 
-Models: `CHAT_MODEL` (rewrite, LLM reranker, default gpt-4.1-mini) and `ANSWER_MODEL` (decide and answer, default gpt-4.1).
+Models: `CHAT_MODEL` (rewrite, LLM reranker, gpt-4.1-mini) and `ANSWER_MODEL` (decide and answer, gemini-3.8-flash).
 Two small measured gains are switches in `app/config.py`, off until a combined run confirms them: `GAP_SEARCH`
 (a judge names what the shown пункты miss, each gap is searched) and `DECIDE_NEIGHBOURS` (neighbours of Decide's picks
 also go to the answer). Settings and prompts used only by eval tools live in `eval/settings.py` and `eval/prompts.py`.
@@ -144,5 +151,5 @@ Dropped experiments were removed from the code; their results are in `docs/RAG_R
 ## Not done yet
 
 - `as_of_date` in `POST /ask` is accepted but ignored; answers use the current text of each act.
-- Each act's status (in force / repealed) is stored, but search does not filter or flag repealed acts.
+- Repealed acts are left out of search (`RETRIEVE_REPEALED=0`); amended versions of an act are not tracked.
 - Amended пункты are not flagged.

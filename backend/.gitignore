@@ -16,3 +16,8 @@ eval/.llm-cache.sqlite
 eval/.query-vectors.json
 CLAUDE.md
 eval/.rerank-cache.json
+
+# local tool settings
+.agents/
+.claude/
+.vscode/
