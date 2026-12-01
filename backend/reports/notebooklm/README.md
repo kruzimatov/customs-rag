@@ -22,7 +22,7 @@ Built by `python -m eval.notebooklm` (sources, sheet). No API calls, nothing pai
 4. Score (offline, from the repo root):
    ```
    python -m eval.notebooklm score reports/notebooklm/questions-filled.xlsx eval/golden/test.jsonl \
-       reports/notebooklm/ids.txt --system R58=eval/score-test-gap41.jsonl
+       reports/notebooklm/ids.txt --system R58=eval/runs/score-test-gap41.jsonl
    ```
    Prints status accuracy, precision, recall, F1 per type for NotebookLM and R58 on the same questions,
    the paired difference with a 95% CI clustered by group, how many cited IDs do not exist,

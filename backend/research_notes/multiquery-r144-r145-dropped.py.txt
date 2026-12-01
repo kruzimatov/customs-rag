@@ -3,7 +3,7 @@ query (last turn, as in the frozen R133 baseline) and each rephrasing get their 
 lists are fused with the app's weighted RRF (k, keyword and vector weights from app/config.py). Cross-encoder off.
 
   python -m eval.multiquery count   free: exact Flash input tokens (countTokens), output estimate
-  python -m eval.multiquery alts    paid Flash: rephrasings -> eval/multiquery-alts-dev.jsonl (resumes, budget guard)
+  python -m eval.multiquery alts    paid Flash: rephrasings -> eval/runs/multiquery-alts-dev.jsonl (resumes, budget guard)
   python -m eval.multiquery embed   paid embedding-2: rephrasings -> eval/.query-vectors.json (budget guard)
   python -m eval.multiquery rank    free: base rerun and multi-query arm, reproduction check, paired gold@12
 

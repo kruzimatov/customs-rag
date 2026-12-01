@@ -146,7 +146,8 @@ Models: `CHAT_MODEL` (rewrite, LLM reranker, gpt-4.1-mini) and `ANSWER_MODEL` (d
 Two small measured gains are switches in `app/config.py`, off until a combined run confirms them: `GAP_SEARCH`
 (a judge names what the shown пункты miss, each gap is searched) and `DECIDE_NEIGHBOURS` (neighbours of Decide's picks
 also go to the answer). Settings and prompts used only by eval tools live in `eval/settings.py` and `eval/prompts.py`.
-Dropped experiments were removed from the code; their results are in `docs/RAG_RESEARCH.md`, their code in commit 4decbe2.
+Dropped experiments were removed from the code; their results are in `docs/RAG_RESEARCH.md`, their code and data
+in commit 4decbe2 (up to R64) and tag `pre-cleanup` (up to R165). Saved run results are in `eval/runs/`.
 
 ## Not done yet
 

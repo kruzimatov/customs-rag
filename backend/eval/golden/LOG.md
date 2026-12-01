@@ -151,7 +151,7 @@ Seed plan (`golden_tools plan`, written to `plan-stage3.jsonl`)
 ## First score: system v0 on the 130 final items (12 Nov 2026)
 
 - `eval/score.py` runs each item through the real graph (in-memory chat memory, nothing written to the app's tables) and reports status accuracy, citation precision, recall and F1, and retrieval recall@8. F1 counts 0 when the status is wrong; F and G score 1 when the status is right.
-- Cost measured: 1,123,102 input + 24,235 output tokens on gpt-4.1-mini = $0.488, $0.0038 per item; about 3.5 s per item. Results in `eval/score-v0-130.jsonl`.
+- Cost measured: 1,123,102 input + 24,235 output tokens on gpt-4.1-mini = $0.488, $0.0038 per item; about 3.5 s per item. Results in `eval/runs/score-v0-130.jsonl`.
 
 | type | n | status | prec | recall | F1 | retr@8 |
 |---|---|---|---|---|---|---|
@@ -544,13 +544,13 @@ Stage 4 generation, batch-04e (generator v5, reserve outside the v1.0 split)
 - Left unjudged as a reserve by the user: judge, review and finalize only when a v1.0 item needs replacing.
 - split is now frozen: test.sha256 holds the test hash; later runs add new final items to dev only and refuse if test.jsonl changed. Re-splitting needs split --reshuffle.
 
-Dev baseline on the v1.0 dev split (eval/score-dev-baseline.jsonl, commit 303235c)
+Dev baseline on the v1.0 dev split (eval/runs/score-dev-baseline.jsonl, commit 303235c)
 - 217 items, text-embedding-3-large + LLM reranker (pool 30, top 8). Cost $1.2250, $0.0056 per item.
 - all: status 0.82, P 0.51, R 0.47, F1 0.46, retrieval recall@8 0.61.
 - per type F1: A 0.61, B 0.55, C 0.40, D 0.63, E 0.43, F 0.25 (status 0.25), G 0.00 (status 0.00), H 0.53.
 - G analysis: all 18 answered, none clarified. The clarify decision lives only in rewrite, before retrieval, and only for messages too vague to search. G questions are clear to search; they are ambiguous only against the law (the пункт branches on a fact the user did not give). The deciding пункт was retrieved in 13 of 18 and cited in 11. Of the 18 answers, about 6 list every branch (s2-d21, s2-a21, s3-c09, s2-b20, s1-a14, s3-a14), about 8 pick one branch or assume one, 4 come from wrong пункты after a retrieval miss (s0-12, s0-13, s2-a20, s3-b08).
 
-Experiment exp/clarify-after-retrieve on dev (eval/score-dev-clarify.jsonl, branch commit b721119)
+Experiment exp/clarify-after-retrieve on dev (eval/runs/score-dev-clarify.jsonl, branch commit b721119)
 - Change: Answer schema gets clarification; the answer prompt asks one question when the пункты branch on a fact the user did not state; after_generate routes to clarify.
 - Run interrupted at 135 items (laptop away) and resumed; resume printed $0.4742 for the last 82 items, the first part's cost was not captured (about $0.78 at the same rate).
 - all: status 0.78 (baseline 0.82), F1 0.47 (0.46), recall@8 0.60 (0.61).
@@ -558,7 +558,7 @@ Experiment exp/clarify-after-retrieve on dev (eval/score-dev-clarify.jsonl, bran
 - 12 false clarifications on A-D and F items. Most only restate the question back ("Нужно ли ...?") instead of naming cases from the пункты.
 - Verdict: not merged. Net loss on status and the clarifying questions are poor. Next try needs a stricter test: clarify only when the shown пункты state different rules for named cases and the question names none of them.
 
-Experiment exp/clarify-v2, screen on 60 dev items (eval/score-screen-clarify-v2.jsonl, branch commit 22eb322)
+Experiment exp/clarify-v2, screen on 60 dev items (eval/runs/score-screen-clarify-v2.jsonl, branch commit 22eb322)
 - Screen set: all 18 G, the 12 items v1 wrongly clarified, 30 random others (seed 7). Cost $0.3370.
 - Change from v1: prompt only. Clarify only when the пункты state different rules for named cases the question leaves open; never ask the user to confirm their own question.
 - Result (status / F1, baseline vs v1 vs v2): G 18: 0.00/0.00, 0.11/0.11, 0.00/0.00. v1-false 12: 0.92/0.42, 0.00/0.00, 0.92/0.37. random 30: 0.90/0.53, 0.90/0.58, 0.93/0.58. all 60: 0.63/0.35, 0.48/0.32, 0.65/0.36.
@@ -571,14 +571,14 @@ Retrieval analysis for B, C, E (baseline dev run; pool check cost under $0.01, e
 - So a bigger TOP_K or a better reranker recovers little; the gold never becomes a candidate.
 - E misses sit next to retrieved пункты (24 within 2 numbers in the same container); C misses are in other documents (3 within 2). About 55 misses across types are статьи or annexes without a пункт number.
 
-Experiment exp/neighbours, dev sample of 106 items (eval/score-screen-neighbours.jsonl, branch commit ce5c856)
+Experiment exp/neighbours, dev sample of 106 items (eval/runs/score-screen-neighbours.jsonl, branch commit ce5c856)
 - Change: after reranking, add the пункты within 2 numbers of the top 3 results (same document and container) to the answer context, about 7 extra per question. Cost $0.6242.
 - Sample: all 76 B, C, E dev items plus 30 random others (seed 7).
 - B+C+E (status, P, R, F1, recall@context), baseline vs neighbours: 0.97 0.59 0.43 0.47 0.51 vs 0.99 0.58 0.44 0.47 0.58. Others 30: F1 0.36 vs 0.38. All 106: F1 0.44 vs 0.45.
 - Gold reaching the model rose (0.51 to 0.58), F1 did not: 28 gold newly in context, 13 of them cited; 31 neighbour пункты cited, 21 of them not gold. E precision fell 0.57 to 0.49.
 - Verdict: not merged. Retrieval gain is real, but appending neighbours adds noise the answer step cites. Next idea: add neighbours to the reranker pool instead, so the reranker keeps only the useful ones in the 8.
 
-Experiment exp/neighbours-rerank, same 106-item dev sample (eval/score-screen-neighbours-rerank.jsonl, branch commit 101925a)
+Experiment exp/neighbours-rerank, same 106-item dev sample (eval/runs/score-screen-neighbours-rerank.jsonl, branch commit 101925a)
 - Change: neighbours (±2) of the top 3 hybrid candidates join the reranker pool (about 42 instead of 30); the reranker still keeps 8. Cost $0.5833.
 - B+C+E F1 0.47 (baseline 0.47), others 0.39 (0.36), all 106 F1 0.45 (0.44). Gold in the 8: 0.51, same as baseline: the reranker drops the neighbours it was given.
 - Verdict: not merged. Neighbour work stops here: appended neighbours add noise, pooled neighbours get dropped.
@@ -591,7 +591,7 @@ Free retrieval tuning (eval/tune_retrieval.py; one-time $0.003 for 175 dev quest
 - deeper pool, 1:3 n=100: @50 0.705, @100 0.761, @150 0.819. About a fifth of gold is not even in the top 150.
 - The keyword side mostly adds junk at equal weight. Pool recall gain is modest (+0.03 at 30); order inside the pool improves a lot (+0.12 at 8).
 
-Experiment exp/f-notfound, dev sample of 54 items (eval/score-screen-f.jsonl, branch commit 3ca0d08)
+Experiment exp/f-notfound, dev sample of 54 items (eval/runs/score-screen-f.jsonl, branch commit 3ca0d08)
 - Change: one answer-prompt rule: answer only when a пункт states exactly what was asked for the same subject; a different fee or permit, a general rule or a related fact means found=false. Cost $0.3056.
 - Sample: all 24 F plus 30 random others (seed 7). Bar set before the run: F status at least 0.50, others lose at most 2.
 - F status 0.25 to 0.38 (3 more items right). Others 30: status 0.83, F1 0.60, unchanged, no item lost or gained.
@@ -607,7 +607,7 @@ Proposal, not run (paid runs frozen): answer check after generate
 - Test cost: build it on exp/f-notfound and rerun the same 54-item sample. Rewrite, reranker and generate are already in the LLM cache from that run, so only the new check calls are paid: about 54 x 800 tokens, about $0.02.
 - Pass bar, set before any run: F status at least 0.50 (12 of 24), the 30 others lose at most 1 correct status. Otherwise drop it.
 
-Experiment exp/answer-check (on top of exp/f-notfound), same 54-item sample (eval/score-screen-answer-check.jsonl, branch commit 483cf05)
+Experiment exp/answer-check (on top of exp/f-notfound), same 54-item sample (eval/runs/score-screen-answer-check.jsonl, branch commit 483cf05)
 - Change: after verify, one short call sees only the question and the sentences and says whether they state the asked item; if not, not_found.
 - Cost $0.0061: rewrite, reranker and generate all came from the LLM cache, only the 54 checks were paid. Production adds about 1,000 tokens per answered question.
 - F status 0.25 (baseline) / 0.38 (F rule) / 0.71 (check): 17 of 24. Others 30: status 0.83 / 0.83 / 0.73, F1 0.60 / 0.60 / 0.58. All 54 F1 0.44 / 0.50 / 0.63.
@@ -615,7 +615,7 @@ Experiment exp/answer-check (on top of exp/f-notfound), same 54-item sample (eva
 - v2 (branch commit 6dc1a13): the check also accepts answers that imply the asked item or give the rule that settles it. Cost $0.0087. F status 0.75 (18 of 24); others 30 status 0.77, F1 0.60 (baseline 0.83, 0.60); all 54 F1 0.67 (baseline 0.44). Lost 2 others, both two-turn follow-ups (s3-c03, s3-a02). Bar (lose at most 1) missed by one item; not merged.
 - v3 (branch commit 0e184a5): the check also sees the user's own message, so a follow-up answered by a rule passes. Cost $0.0080. F status 0.67 (16 of 24); others 30 status 0.80, F1 0.60; all 54 F1 0.63. Lost 1 other (s3-c03). Bar met: F at least 0.50, others lose at most 1. Next before merge: full dev run.
 
-Answer check v3, full dev run (eval/score-dev-answer-check.jsonl, branch commit 0e184a5): stopped at 112 of 217
+Answer check v3, full dev run (eval/runs/score-dev-answer-check.jsonl, branch commit 0e184a5): stopped at 112 of 217
 - OpenAI returned 429 "You have no credits remaining" at item 113. Cost of the 112 items not printed (the run died before the summary).
 - On the 112 done (baseline vs check), status / F1: A 1.00/0.74 vs 1.00/0.74; B 0.93/0.48 vs 1.00/0.53; C 1.00/0.39 vs 0.89/0.40; D 1.00/0.52 vs 0.73/0.36; E 1.00/0.39 vs 0.91/0.42; F 0.20/0.20 vs 0.70/0.70; G 0/0 vs 0/0; H 1.00/0.47 vs 0.73/0.42; all 0.82/0.43 vs 0.79/0.47.
 - Bar (F1 above baseline, status above baseline, no type but F drops more than 0.05 in status) already fails on these 112: status 0.79, D -0.27, H -0.27, C -0.11, E -0.09. The check rejects good D (numbers) and H (follow-up) answers far more often than the 54-item sample showed. Not merged.

@@ -9,7 +9,7 @@ direct official Lex text that supports the proposed status or citation.
 - Current gold: `eval/golden/test.jsonl`.
 - External baseline: `reports/notebooklm/questions-complete-2026-11-27.xlsx`
   (SHA-256 `449b8a81d7e5563fa76cdfe36c4609af1af56bec407cef02e8e46f9a5a63bdc4`).
-- Comparator: R58, `eval/score-test-gap41.jsonl`.
+- Comparator: R58, `eval/runs/score-test-gap41.jsonl`.
 - All 70 external answers had an explicit status and cited no ID outside the
   uploaded corpus.
 - This comparison is diagnostic only. It is not permission to tune against or

@@ -1050,7 +1050,7 @@ Gold recall of the full app pipeline on dev (175 items with gold, 107 groups, of
 
 - The embedding model makes no difference once keywords, in-act search and the cross-encoder are added. The $1.30 re-embed on the new paths changed nothing, so the morning gain (0.611 to 0.635 @8) came from the path text on the keyword and reranker side.
 
-Paid dev run: TOP_K=12, EMBED_COLUMN=embedding_large_v2, local cross-encoder on, gpt-4.1-mini. 217 items, measured cost $1.152 (2,647,751 input + 58,084 output tokens). Output `eval/score-dev-k12.jsonl`. Paired with `eval/score-dev-baseline.jsonl` (same items, same gold, 122 groups):
+Paid dev run: TOP_K=12, EMBED_COLUMN=embedding_large_v2, local cross-encoder on, gpt-4.1-mini. 217 items, measured cost $1.152 (2,647,751 input + 58,084 output tokens). Output `eval/score-dev-k12.jsonl`. Paired with `eval/runs/score-dev-baseline.jsonl` (same items, same gold, 122 groups):
 
 | metric | K=12 run | baseline | difference (95% CI) |
 |---|---|---|---|
@@ -1063,7 +1063,7 @@ Paid dev run: TOP_K=12, EMBED_COLUMN=embedding_large_v2, local cross-encoder on,
 - By type, F1 rises most for F (0.250 to 0.417), E (0.426 to 0.557) and C (0.395 to 0.487); D drops (0.629 to 0.574, n=23, within noise). G stays 0.
 - Next: confirm on val before making K=12 the default; the reranker now runs on Modal (`RERANK_BACKEND=modal`, scores equal to local within 0.001).
 
-Val confirmation (69 items, 65 groups; reranker on Modal). New setup (TOP_K=12, cross-encoder) vs old style (TOP_K=8, cross-encoder off), same chunks and vectors. Cost $0.352 + $0.269. Outputs `eval/score-val-k12.jsonl`, `eval/score-val-k8-norerank.jsonl`.
+Val confirmation (69 items, 65 groups; reranker on Modal). New setup (TOP_K=12, cross-encoder) vs old style (TOP_K=8, cross-encoder off), same chunks and vectors. Cost $0.352 + $0.269. Outputs `eval/runs/score-val-k12.jsonl`, `eval/runs/score-val-k8-norerank.jsonl`.
 
 | metric | new | old style | difference (95% CI) |
 |---|---|---|---|
@@ -1361,7 +1361,7 @@ Verdict: mix (question vector plus made-up пункт vector, normalised) passes
 
 Why: the R32 gain (+0.063) was void because the prompt held dev details. Leak check before the run: the two prompt examples ("Какие сроки?" import vs transit; giraffe duty) match no dev or val question; test not read. User decision: vague questions get one clarifying question (ask back), not an answer for every case.
 Rule set before the run: dev paired 95% CI above zero AND answerable items wrongly stopped at most base + 2; then val gain >= 0 and wrongly stopped at most base + 1.
-Run: first 100 dev items, contexts from score-dev-k12.jsonl (about 20 rewritten questions not found there used real search in both arms). Files: eval/score-dev-fixed-base.jsonl ($0.06), eval/score-dev-fixed-decide-clean.jsonl ($0.31).
+Run: first 100 dev items, contexts from score-dev-k12.jsonl (about 20 rewritten questions not found there used real search in both arms). Files: eval/runs/score-dev-fixed-base.jsonl ($0.06), eval/runs/score-dev-fixed-decide-clean.jsonl ($0.31).
 - F1 base 0.527, decide 0.591: +0.064 ±0.033 (95% CI 0.0005 to 0.128). Passes the first condition, only just.
 - Status right 86 to 89 of 100. Vague (G) asked back 0 to 5 of 10, F1 0.00 to 0.50; not in documents (F) right 5 to 7 of 8, F1 0.62 to 0.88.
 - Answerable items wrongly stopped 1 to 5 (3 asked back, 2 not found). Fails the second condition (allowed 3). A 0.78 to 0.72, H 0.63 to 0.56.
@@ -1370,7 +1370,7 @@ Verdict: dropped by the pre-set rule, val not run. The wording trades wrong answ
 ## R35 decide2: use a case the question already gives (17 Nov, dev items 101-217, fixed context, paid $0.73)
 
 Why: in R34 the 3 answerable items stopped by the prompt were false ask-backs (case already stated, same answer for every case, or invented cases). decide2 adds to rule b): use a stated or implied case, answer when every case has the same answer, never ask about cases the пункты do not distinguish; plus an invented contrast example ("Какие сроки при транзите?": sufficient). Tested on the 117 dev items the R34 analysis did not look at; same pre-set rule.
-Files: eval/score-dev2-fixed-base.jsonl ($0.29, cache missed), eval/score-dev2-fixed-decide2.jsonl ($0.44). About 25 items used real search in both arms.
+Files: eval/runs/score-dev2-fixed-base.jsonl ($0.29, cache missed), eval/runs/score-dev2-fixed-decide2.jsonl ($0.44). About 25 items used real search in both arms.
 - F1 base 0.540, decide2 0.558: +0.018 ±0.017 (95% CI -0.015 to 0.051). Fails the first condition.
 - Answerable items wrongly stopped 1 and 1 (same item s1-b08, not_found): passes the second.
 - Status right 97 to 98 of 117. G asked back 0 to 1 of 8 (2 now not_found). F not found 5 of 16 in both: 11 F items still answered.
@@ -1438,7 +1438,7 @@ Verdict: fails the pre-set rule (top 12 must rise). It does recover 6 missed act
 
 ## R42 Missed-act gold: in the pool or not, and a per-act cap (17 Nov, dev, $0)
 
-Of the 61 "other act" misses (R40), checked against the HyDE base arm's search pool (eval/hyde-dev.json, median 348 rows): 18 gold пункты are in the pool but ranked out by the cross-encoder, 27 are in an act that is in the pool (пункт not), 16 are in acts search never finds.
+Of the 61 "other act" misses (R40), checked against the HyDE base arm's search pool (eval/runs/hyde-dev.json, median 348 rows): 18 gold пункты are in the pool but ranked out by the cross-encoder, 27 are in an act that is in the pool (пункт not), 16 are in acts search never finds.
 Per-act cap on the 12 (at most 4, 6 or 8 пункты per act, filled from the cross-encoder's 30): -0.021, -0.007, -0.002 gold @12, multi-act items within noise. The missing-act gold is mostly below the 30, so a cap on the 30 cannot reach it; diversity would have to act on the full pool, which round-robin decomposition already approximated (R41).
 
 ## R43 Does messy chunk text hurt, and what would K=15 add (17 Nov, dev, $0)
@@ -1467,7 +1467,7 @@ Dev, same search and cached vectors, only the cross-encoder changed (176 questio
 
 ## R48 K=15 shown пункты vs K=12 (18 Nov, dev 217, paid about $1.75)
 
-Pair on today's search: TOP_K=15 full run (eval/score-dev-k15.jsonl), K=12 answer step on the same search (eval/score-dev-k15-fixed12.jsonl, first 12 of the same candidates). The saved K=12 run (15 Nov) predates three search changes, so it was not reused. Run stopped twice on network drops and resumed from saved rows.
+Pair on today's search: TOP_K=15 full run (eval/runs/score-dev-k15.jsonl), K=12 answer step on the same search (eval/runs/score-dev-k15-fixed12.jsonl, first 12 of the same candidates). The saved K=12 run (15 Nov) predates three search changes, so it was not reused. Run stopped twice on network drops and resumed from saved rows.
 Rule set before the run: keep only if F1 rises by more than twice its paired SE; then val.
 - Strict F1 0.556 to 0.561: +0.004 ±0.017 (95% CI -0.030 to 0.038). Precision 0.572 both, recall +0.011 ±0.016, status 0.834 both.
 - With valid extras: F1 0.590 to 0.596, +0.006 ±0.017.
@@ -1575,7 +1575,7 @@ cover the test run (about $2.30). Left as the next step for the report.
 - Free re-fill from saved lists: gain and noise move together (1 per query cap 2: +0.041, 1.7 noise; 2 per query cap 4: +0.078, 3.4 noise; 3 per query cap 6: +0.119, 5.1 noise). Whether Decide skips the noise needs an F1 run.
 - F1 check (19 Nov, mini Decide and answer, fixed 12 from score-dev-k12 where the rewrite matched, same fresh search otherwise; 104 items; OpenAI $0.83 for both arms): F1 0.560 to 0.580, +0.020 (CI -0.018 to 0.058). Precision +0.013, recall +0.029, status 99 = 99. Multi-act +0.023 (CI -0.021 to 0.066), single-act +0.014.
 - Stages: gold in context 0.701 to 0.757, picked 0.582 to 0.607, cited 0.550 to 0.579. Non-gold cited unchanged (1.06 to 1.06): Decide filtered the added noise. But mini picked only about half the added gold.
-- Verdict: harmless and positive, not beyond noise. Stays a switch, off. Not for the test run under the rule that only a change beating noise goes forward. Files: eval/score-dev-gap-base-mini.jsonl, eval/score-dev-gap-mini.jsonl.
+- Verdict: harmless and positive, not beyond noise. Stays a switch, off. Not for the test run under the rule that only a change beating noise goes forward. Files: eval/runs/score-dev-gap-base-mini.jsonl, eval/runs/score-dev-gap-mini.jsonl.
 
 ## R58. Final test run (19 Nov, test 114, gpt-4.1 Decide and answer, GAP_SEARCH=1, fresh search, OpenAI $3.57 + $0.21 smoke)
 
@@ -1600,7 +1600,7 @@ cover the test run (about $2.30). Left as the next step for the report.
 Switch DECIDE_RULE (strict default, prompt unchanged). Base rerun with current code: eval/score-dev-decide-strict-mini.jsonl ($0.64).
 - quote (each named пункт with copied words; code keeps it only if the words are in it, `graph.proven`): F1 0.565 to 0.574, +0.009 (CI -0.017 to 0.035). Precision +0.015, recall 0.000, status -0.005. F right 11 to 9, G 5 to 6, answerable wrongly stopped 10 = 10. Cited non-gold 0.89 to 0.77. Dropped: Decide quotes real words from related пункты, so the check passes on F questions.
 - cover (name every пункт a complete answer needs, other acts included): stopped at 107 of 217 on the user's OK. F1 -0.029 (CI -0.078 to 0.020), precision -0.037 (breaks the keep rule), recall -0.024, picked gold 0.626 to 0.592, answerable wrongly stopped 5 to 8. Dropped: asking for more пункты added wrong ones and did not recover the dropped gold.
-- Conclusion: neither wording moves Decide's misses. With R59 (confident wrong verdicts), the remaining Decide loss looks like model judgment, not prompt wording. Files: eval/score-dev-decide-quote-mini.jsonl, eval/score-dev-decide-cover-mini.jsonl (partial).
+- Conclusion: neither wording moves Decide's misses. With R59 (confident wrong verdicts), the remaining Decide loss looks like model judgment, not prompt wording. Files: eval/runs/score-dev-decide-quote-mini.jsonl, eval/runs/score-dev-decide-cover-mini.jsonl (partial).
 
 ## R61. Decide confidence gate (20 Nov), dropped
 
@@ -1724,7 +1724,7 @@ Idea: rank and show sections (the path minus the пункт: an article's chapte
 
 ## R69. gpt-5.6-sol Decide, reranker score checks, gold roles (22 Nov, dev, OpenAI about $1.52 to $2.00)
 
-- gpt-5.6-sol Decide on the R67 questions (40, same 12 пункты, prompt and DECIDE_RULE strict; temperature not sent, reasoning model; 288,318 in + 18,512 out tokens; price $4/$20 or $5/$30 per 1M, sources disagree; 3 min 48 s). Output: eval/decide-dev-gpt56sol.jsonl.
+- gpt-5.6-sol Decide on the R67 questions (40, same 12 пункты, prompt and DECIDE_RULE strict; temperature not sent, reasoning model; 288,318 in + 18,512 out tokens; price $4/$20 or $5/$30 per 1M, sources disagree; 3 min 48 s). Output: eval/runs/decide-dev-gpt56sol.jsonl.
 
 | | gpt-4.1 (R67) | gpt-5.6-sol |
 |---|---|---|
@@ -1772,7 +1772,7 @@ Mentor's review: single small gains stay inside dev noise (about ±0.035), so st
 - Val is used up by pooling (no separate confirmation); accepted because val alone (69, about ±0.08) cannot confirm a +0.03 effect.
 - Screen before the full run (gpt-4.1 Decide only, both arms, no answer step): the 61 questions where the stack adds gold (86 gold пункты), 20 answerable where it adds none and 20 that expect not found or ask back (seed 71). Dry count: 0.60M input tokens today, 2.35M stack, about $6.3. Go to the full run only if: at least half of the 86 added gold are picked, gold picked with 12 drops by at most 3%, non-gold picks rise by at most 0.5 per question, and wrong statuses on the 20 no-gold questions rise by at most 2. Otherwise stop: the design is finished.
 - Result (22 Nov, OpenAI $5.66, 2.75M input tokens; 42 of the 101 base calls came from cache): stop. Gain set (61): gold picked 106 to 137; added gold picked 36 of 86 (42%, rule: at least half); gold already picked with 12 fell 132 to 126 over the answerable sets (-4.5%, rule: at most 3%). Non-gold picks +0.21 per question (rule passed). No-gold set (20): non-gold picks 0.10 to 0.90 per question, wrong status 4 to 6 (+2, rule passed at its limit). Same set (20): gold 26 to 25, non-gold 1.75 to 1.00.
-- Verdict: dropped, the full $23 run is not made. Scaled to 286 the net gain is about +0.015 to +0.02 F1, under what the run could detect. Reading: shown the companion пункты, gpt-4.1 still picks only about 4 in 10, and a longer context costs it some gold it found among 12; retrieval alone cannot close the companion gap. Switch and code stay only on branch exp/stacked-decide (commits 50054b8, 4a93d85); main never had them. Files: eval/decide-r71-screen.jsonl, eval/decide-r71-screen.sets.json, eval/decide_stack_r71.py (copied from the scratchpad; it imports `graph.stack_documents`, so it runs only on that branch).
+- Verdict: dropped, the full $23 run is not made. Scaled to 286 the net gain is about +0.015 to +0.02 F1, under what the run could detect. Reading: shown the companion пункты, gpt-4.1 still picks only about 4 in 10, and a longer context costs it some gold it found among 12; retrieval alone cannot close the companion gap. Switch and code stay only on branch exp/stacked-decide (commits 50054b8, 4a93d85); main never had them. Files: eval/runs/decide-r71-screen.jsonl, eval/runs/decide-r71-screen.sets.json, eval/decide_stack_r71.py (copied from the scratchpad; it imports `graph.stack_documents`, so it runs only on that branch).
 
 ## R72. Per-act quota in the top 30, forward links on top, act vs пункт split, question-gold overlap (25 Nov, dev, $0)
 
@@ -1810,7 +1810,7 @@ Setup: 148 of 176 dev questions with gold (28 have no cached vector for the last
 
 ## R73. NotebookLM outside baseline on test, and two test gold fixes (25 Nov, test 39 of 70, $0)
 
-Test split read with the owner's approval. The owner asked the 70-question sheet in NotebookLM (39 answered so far); scored with `python -m eval.notebooklm score` against R58 (eval/score-test-gap41.jsonl), 34 groups.
+Test split read with the owner's approval. The owner asked the 70-question sheet in NotebookLM (39 answered so far); scored with `python -m eval.notebooklm score` against R58 (eval/runs/score-test-gap41.jsonl), 34 groups.
 - Old gold: NotebookLM F1 0.64 (P 0.59, R 0.76, status 0.90); R58 0.65 (P 0.73, R 0.64, status 0.85). Difference -0.010 (CI -0.107 to +0.087). NotebookLM cites more (recall up, precision down); R58 is better on A (0.88 vs 0.68), NotebookLM on C (0.38 vs 0.18) and E (0.76 vs 0.58). All answers parsed, 0 invented IDs.
 - Audit of 8 flagged items (reports/notebooklm/gold-review.md), owner approved: 2 gold additions (s4-c12, s4-c11), 4 extra-valid пункты in eval/golden/equivalents-test.jsonl, 0 status changes. Log: eval/golden/LOG.md, 25 Nov.
 - After the fix, on the 39: NotebookLM 0.65 vs R58 0.67 strict, -0.016 (CI -0.112 to +0.080); lenient 0.659 vs 0.670, -0.012 (CI -0.108 to +0.085).
@@ -1925,7 +1925,7 @@ Keep rule, set before the run: gold@12 +0.02 or more with CI above 0. Compared w
 - Search only, no cross-encoder (25 Nov, free; dev + val pooled, 204 questions, groups per split; the owner's point that the paper invested in embeddings, not reranking): Gemini vectors gold@5 0.514 vs 0.425 (+0.088, CI +0.026 to +0.150), gold@12 0.727 vs 0.574 (+0.153, CI +0.103 to +0.204), gold@30 0.849 vs 0.678 (+0.172, CI +0.122 to +0.221). The embedder matters a lot on its own; our cross-encoder closes almost all of that gap for OpenAI vectors. Gemini search alone (0.727 @12) is about level with OpenAI plus cross-encoder (dev 0.734, val 0.706). Design option, not yet decided: Gemini vectors with no Modal reranker (one Google call per question instead of a GPU call), or Gemini plus reranker (best @30). Needs an end-to-end F1 comparison before any switch.
 
 ## R78. Gemini 3.8 Flash as the Decide and answer model vs gpt-4.1 (25 Nov, val 65 single-turn, fixed 12 from score-val-fixed12-decide-41, $0.43 Google, $0 OpenAI)
-Switch R78 in app/config.py (ANSWER_BASE_URL, ANSWER_API_KEY_ENV): Decide and answer through Google's OpenAI-compatible endpoint; defaults unchanged, replay of the saved gpt-4.1 val run identical 65 of 65 with 0 tokens. The owner asked for no OpenAI spend, so the baseline is the saved gpt-4.1 val run (same пункты, same prompts, cached rewrite), and val is the screen here, not a confirmation. Keep rule, set before the run: F1 paired CI above 0, precision not lower, wrong statuses not up by 5 or more. Output eval/score-val-fixed12-flash38.jsonl.
+Switch R78 in app/config.py (ANSWER_BASE_URL, ANSWER_API_KEY_ENV): Decide and answer through Google's OpenAI-compatible endpoint; defaults unchanged, replay of the saved gpt-4.1 val run identical 65 of 65 with 0 tokens. The owner asked for no OpenAI spend, so the baseline is the saved gpt-4.1 val run (same пункты, same prompts, cached rewrite), and val is the screen here, not a confirmation. Keep rule, set before the run: F1 paired CI above 0, precision not lower, wrong statuses not up by 5 or more. Output eval/runs/score-val-fixed12-flash38.jsonl.
 
 | | gemini-3.8-flash | gpt-4.1 | difference (95% CI, 61 groups) |
 |---|---|---|---|
@@ -2045,14 +2045,14 @@ eval/recheck_e2.py, rewrite search (base gold@12 0.794). Keep rule, set before t
 - Verdict: dropped by the rule. Swap misses it narrowly (CI touches 0, one half flat). Not re-tuned after seeing the result, to avoid fitting dev; it may be revisited only as one arm of a future stacked test set before the run.
 
 ## R92. Flash Decide screen, 12 vs 15 пункты shown (26 Nov, dev, Google about $0.60, no OpenAI)
-eval/read20_screen.py with ARMS (12, 15), output eval/read15-screen-dev.jsonl. Embedding-2 rewrite search, no reranker, flash with the R79 tuned Decide prompt. 16 gain items (ranks 13 to 15 hold gold not in the 12) + 20 control (seed 85). Rule set before the run (R71's): added gold picked at least 50%; gold picked with 12 drops at most 3%; non-gold picks rise at most 0.5 per item; control wrong statuses rise at most 2.
+eval/read20_screen.py with ARMS (12, 15), output eval/runs/read15-screen-dev.jsonl. Embedding-2 rewrite search, no reranker, flash with the R79 tuned Decide prompt. 16 gain items (ranks 13 to 15 hold gold not in the 12) + 20 control (seed 85). Rule set before the run (R71's): added gold picked at least 50%; gold picked with 12 drops at most 3%; non-gold picks rise at most 0.5 per item; control wrong statuses rise at most 2.
 - Added gold picked: 11 of 16 (69%), passes (gpt-4.1 in R71: 42%).
 - Gold picked with 12 still picked with 15: 36 of 39, drop 7.7%, FAILS (3 пункты).
 - Non-gold picks per item 0.75 to 0.81 (+0.06), passes. Control wrong statuses 5 to 4, passes.
 - Net gold picked: +11 - 3 = +8 over 36 items.
 - Verdict by the rule: stop, TOP_K stays 12. The failing check rests on 3 пункты, and flash at temperature 0 is not fully repeatable, so part of the drop may be run noise; not measured. Flash uses the extra пункты far better than gpt-4.1 did.
 - Report bug fixed: the item filter still keyed on the old 20 arm (0 items, division by zero).
-- Noise check (same day, about $0.30): the 12 arm rerun on the same 36 items (eval/read15-screen-dev-rerun12.jsonl). Gold picked 39 then 40; all 39 from run 1 picked again (drop 0.0%); status changed on 1 item. Flash is close to repeatable here, so the 3 gold lost with 15 are most likely a real distraction effect, not noise. The fail stands; net still +8 gold picked. Only an end-to-end F1 run (about $3) can say whether +11 found outweighs 3 lost.
+- Noise check (same day, about $0.30): the 12 arm rerun on the same 36 items (eval/runs/read15-screen-dev-rerun12.jsonl). Gold picked 39 then 40; all 39 from run 1 picked again (drop 0.0%); status changed on 1 item. Flash is close to repeatable here, so the 3 gold lost with 15 are most likely a real distraction effect, not noise. The fail stands; net still +8 gold picked. Only an end-to-end F1 run (about $3) can say whether +11 found outweighs 3 lost.
 
 ## R93. R57's saved gap queries on embedding-2 (26 Nov, dev 104 = 74 multi-act + 30 single-act, 257 queries embedded, under $0.01 Google)
 eval/gap_recheck.py: base = embedding-2 rewrite top 12; each saved query searched the same way; the app's add rule (2 of the first 5 new per query, unseen acts first, at most 4). The queries were written against the old OpenAI top 12. Keep rule, set before the run: multi-act gold shown vs adding as many next-ranked пункты, paired CI above 0.
@@ -2114,13 +2114,13 @@ eval/annex_names.py: 2,117 chunk paths carry a bare annex label (ПОЛОЖЕН�
 - Fails the rule (CI touches 0). Positive and harmless, but too few missing gold sit there. Not adopted on its own; a data-quality fix worth folding into the next re-ingest.
 
 ## R103. HyDE written by gpt-4.1-mini, the rewrite model (26 Nov, dev 176, OpenAI about $0.10)
-eval/hyde_e2.py with HYDE_WRITER=mini (eval/hyde-mini.json): same HYDE prompt, same rewritten questions; only the writer differs from R98. Rule as R98.
+eval/hyde_e2.py with HYDE_WRITER=mini (eval/runs/hyde-mini.json): same HYDE prompt, same rewritten questions; only the writer differs from R98. Rule as R98.
 - hyde alone: -0.028 (CI -0.066 to +0.011). mix: 0.794 to 0.809, +0.015 (CI -0.015 to +0.045), halves +0.023 / +0.008; multi-act +0.053 (CI +0.019 to +0.088); @30 0.882.
 - Fails overall (flash mix +0.029, CI above 0); multi-act gain about the same as flash. Mini's made-up пункты help less on single-act questions.
 - Decision input: flash writes HyDE (R98); if flash fails or times out, mini's HyDE is a measured second best (+0.015), then the plain question vector.
 
 ## R104. End-to-end dev: HyDE mix vs today's search, Flash Decide and answer (26 Nov, dev 217, $2.81 Google, $0 OpenAI)
-Fixed context from `eval/hyde_fixed.py` (arm A `eval/fixed-dev-e2.jsonl`, arm B `eval/fixed-dev-e2-hyde.jsonl`), run with `eval/e2_run.py` (saved rewrite per last turn, no OpenAI calls; 27 last turns without a saved rewrite ran on their own text in both arms). Outputs `eval/score-dev-e2-flash.jsonl`, `eval/score-dev-e2-hyde-flash.jsonl`. Keep rule, set before the run: F1 gain with paired CI above 0, status not worse.
+Fixed context from `eval/hyde_fixed.py` (arm A `eval/fixed-dev-e2.jsonl`, arm B `eval/fixed-dev-e2-hyde.jsonl`), run with `eval/e2_run.py` (saved rewrite per last turn, no OpenAI calls; 27 last turns without a saved rewrite ran on their own text in both arms). Outputs `eval/score-dev-e2-flash.jsonl`, `eval/runs/score-dev-e2-hyde-flash.jsonl`. Keep rule, set before the run: F1 gain with paired CI above 0, status not worse.
 - All 217: A 0.685, B 0.701, +0.015 (CI -0.018 to +0.049), halves -0.002 / +0.028. Status right 183 vs 186.
 - Multi-act 74: 0.516 to 0.567, +0.051 (CI +0.004 to +0.099), halves +0.069 / +0.033. Single-act 102: -0.014 (CI -0.057 to +0.029).
 - E 21: +0.065 (CI +0.017 to +0.112). C 23: +0.070 (CI -0.015 to +0.155).
@@ -2176,13 +2176,13 @@ Source research only, no gold, corpus, metadata, or test edits. Details: `report
 - For performance, next free step is an oracle-style rank-13-to-30 one-for-one exchange-frontier diagnostic on saved dev traces. It is not a deployable policy unless it yields a pre-registered label-free trigger with zero shown-gold evictions. The next paid step remains Decide exclude mode end-to-end on R104 HyDE context, about $1.34 Google, only after explicit approval.
 
 ## R113. Multi-act exchange frontier oracle (27 Nov, dev 74 multi-act, $0)
-`eval/gold_audit.py frontier` reconstructs each R104 HyDE mix hybrid ranking from cached vectors and local SQL (all 74 reconstructed top 12 exactly), then asks an oracle-only question: can a gold provision at ranks 13 to 30 from an act absent from the recorded top 12 replace the lowest-ranked non-gold shown provision? Output: `eval/exchange-frontier-dev-r113.jsonl`.
+`eval/gold_audit.py frontier` reconstructs each R104 HyDE mix hybrid ranking from cached vectors and local SQL (all 74 reconstructed top 12 exactly), then asks an oracle-only question: can a gold provision at ranks 13 to 30 from an act absent from the recorded top 12 replace the lowest-ranked non-gold shown provision? Output: `eval/runs/exchange-frontier-dev-r113.jsonl`.
 - 11 of 74 multi-act items have such an eligible companion, at ranks 14, 17 to 20, or 30. The other 63 have no candidate meeting this narrow condition.
 - Oracle gold recall: +0.028 (95% CI +0.009 to +0.047). Complete required-act coverage: +0.054 (CI +0.021 to +0.087), halves +0.064 / +0.044. Passes the pre-set headroom screen.
 - This is not a system change: gold chooses both the companion and the non-gold eviction. Next only with owner approval: a new free label-free policy simulator, whose trigger must be declared before its dev result and must preserve shown gold without using labels at runtime.
 
 ## R114. Label-free absent-act exchange policy (27 Nov, dev 74 multi-act, $0)
-`eval/gold_audit.py policy`, registered before the run: add the first rank-13-to-30 provision from an act absent from top 12, remove the lowest-ranked provision from an act represented at least twice, at most once per question. Keep only if complete-act coverage CI above 0 with both halves positive, overall gold recall non-negative, and zero shown-gold evictions. Output: `eval/exchange-policy-dev-r114.jsonl`.
+`eval/gold_audit.py policy`, registered before the run: add the first rank-13-to-30 provision from an act absent from top 12, remove the lowest-ranked provision from an act represented at least twice, at most once per question. Keep only if complete-act coverage CI above 0 with both halves positive, overall gold recall non-negative, and zero shown-gold evictions. Output: `eval/runs/exchange-policy-dev-r114.jsonl`.
 - 68 of 74 questions exchange; 6 exchanges evict shown gold. Gold recall -0.007 (95% CI -0.031 to +0.017). Complete-act coverage +0.014 (CI -0.021 to +0.048), halves +0.042 / -0.016.
 - Verdict: dropped. R113's oracle headroom cannot be turned into this label-free act-diversity rule. It repeats R83's result with a narrower policy: generic diversity cannot identify the right companion provision safely. No allocation end-to-end arm.
 
@@ -2190,27 +2190,27 @@ Source research only, no gold, corpus, metadata, or test edits. Details: `report
 Same fixed HyDE context as R104 arm B, same Flash answer prompt and saved rewrites; only Decide used the R109 exclude wording. Compared with saved R104 B. Pre-set keep rule: overall strict citation F1 paired CI above 0, no material status or precision regression, no multi-act regression.
 - Decide stage passes again: selected gold recall +0.022 (95% CI +0.002 to +0.042). But final cited gold recall +0.010 (CI -0.007 to +0.027), not beyond noise.
 - Strict F1 0.701 to 0.705, +0.004 (CI -0.017 to +0.026): fails. Precision -0.005 (CI -0.031 to +0.021); non-gold final citations 0.502 to 0.590 per item. Correct statuses 186 to 192, but paired status +0.028 (CI -0.0005 to +0.056); multi-act F1 -0.009 (CI -0.040 to +0.022).
-- Verdict: dropped. More retained evidence reaches Decide but does not become reliable final citations. `eval/exclude_screen.py`, `DECIDE_EXCLUDE`, and the eval runner flag were deleted. Saved output `eval/score-dev-e2-hyde-exclude-flash.jsonl` remains for replay and analysis. No val run.
+- Verdict: dropped. More retained evidence reaches Decide but does not become reliable final citations. `eval/exclude_screen.py`, `DECIDE_EXCLUDE`, and the eval runner flag were deleted. Saved output `eval/runs/score-dev-e2-hyde-exclude-flash.jsonl` remains for replay and analysis. No val run.
 
 ## R116. HyDE end-to-end validation confirmation (27 Nov, val 69, approved Google run)
 Same Gemini embedding-2 search and tuned Flash Decide and answer configuration as R104. The only arm difference is fixed retrieval context: normal hybrid versus the R98 HyDE vector mixture. Both arms used the same 69 validation items and saved rewrites. Keep rule registered before scoring: overall strict citation F1 must improve with paired 95% CI wholly above zero; multi-act is reported separately, not a substitute for the overall decision.
 - Overall: strict citation F1 0.670 to 0.662, -0.009 (95% CI -0.038 to +0.021). Status accuracy 0.841 to 0.841; precision 0.750 to 0.751; recall 0.657 to 0.650.
 - Multi-act (26 items): F1 0.496 to 0.515, +0.019 (CI -0.004 to +0.042). The direction is promising but remains statistically inconclusive and cannot offset the overall result.
-- Verdict: dropped. Do not promote HyDE to the default Gemini or application pipeline. Preserve saved arms `eval/score-val-e2-flash.jsonl` and `eval/score-val-e2-hyde-flash.jsonl` for replay. The first HyDE output had a resumable-run artifact during execution; the final paired score used the 69 exact val IDs present in both outputs.
+- Verdict: dropped. Do not promote HyDE to the default Gemini or application pipeline. Preserve saved arms `eval/score-val-e2-flash.jsonl` and `eval/runs/score-val-e2-hyde-flash.jsonl` for replay. The first HyDE output had a resumable-run artifact during execution; the final paired score used the 69 exact val IDs present in both outputs.
 
 ## R117. Root-cause preparation: source currency, complementary headroom, and frozen LLM audit (27 Nov, free)
 No production or gold change. The earlier proposal to normalize 38 local `unknown` document statuses to `in_force` was withdrawn: absence of a Lex repeal banner is insufficient. A header-only live Lex check confirms document-level repeal for `lex-5670118` (21 Jul 2026, Resolution 393; one test item) and `lex-6524632` (26 Mar 2026, Resolution 114; six dev and one val items). The remaining 36 records have no repeal header but no stored positive current-status evidence, so remain `unknown`. Do not edit any gold label until each affected proposition is checked against the replacement text.
 - NotebookLM comparison, completed 39-question shared subset: NotebookLM F1 0.651, R58 F1 0.667, per-question best-of-both oracle 0.763. Each system uniquely wins 12 items, with 15 ties. This is descriptive evidence of complementary headroom, not a tuning target because the subset is test-derived.
-- `eval/llm_audit.py` builds an immutable 30-dev / 20-val, group-aware diagnostic bundle from saved normal-Gemini runs. It excludes contexts containing the two confirmed repealed acts, saves the exact evidence snippets and prompt SHA-256 hashes, and has `dry`, `run`, and `report` modes. The frozen lock `eval/llm-audit-lock.jsonl` has 50 rows. Dry run: 242,679 input tokens and at most 20,000 output tokens, approximately $0.13 with the configured small OpenAI judge. No judge call has been made. The audit measures citation entailment, faithfulness, completeness, reference alignment, and status justification as exploratory diagnostics only; deterministic citation F1 remains primary.
+- `eval/llm_audit.py` builds an immutable 30-dev / 20-val, group-aware diagnostic bundle from saved normal-Gemini runs. It excludes contexts containing the two confirmed repealed acts, saves the exact evidence snippets and prompt SHA-256 hashes, and has `dry`, `run`, and `report` modes. The frozen lock `eval/runs/llm-audit-lock.jsonl` has 50 rows. Dry run: 242,679 input tokens and at most 20,000 output tokens, approximately $0.13 with the configured small OpenAI judge. No judge call has been made. The audit measures citation entailment, faithfulness, completeness, reference alignment, and status justification as exploratory diagnostics only; deterministic citation F1 remains primary.
 
 ## R118. Frozen LLM grounding audit, dev calibration (27 Nov, 30 items, approved OpenAI run)
-The first 30-call prompt was discarded as calibration-only: it let the judge import reference-answer claims into the faithfulness list for refusal cases. The rubric was corrected to extract claims only from the system answer, return no substantive claims for a pure refusal, and hash the complete system rubric plus item prompt. A fresh lock was built; the corrected run is `eval/llm-audit-results-v2.jsonl`.
+The first 30-call prompt was discarded as calibration-only: it let the judge import reference-answer claims into the faithfulness list for refusal cases. The rubric was corrected to extract claims only from the system answer, return no substantive claims for a pure refusal, and hash the complete system rubric plus item prompt. A fresh lock was built; the corrected run is `eval/runs/llm-audit-results-v2.jsonl`.
 - Status justification: 30/30. Citation/claim support: 57 supported, 0 partial, 0 unsupported claims. Completeness: 29 complete, 1 not applicable. Reference alignment: 25 agrees, 2 partially agrees, 3 cannot assess. All model confidence values were high.
 - Interpretation: this is evidence that the sampled answers are grounded in the *shown* evidence, not proof that retrieval found the legally correct source. `s2-d10` demonstrates the distinction: the not-found output is justified by its shown context, but the reference answer requires a tariff rule absent from that context. Do not use this audit as a headline correctness score or as evidence that gold is fully sound.
 - Next: before spending on val, decide whether this calibration is sufficiently coherent for a report-only val confirmation. A stronger calibration would compare citation-entailment labels against a pre-specified manually checked or otherwise independent evidence sample. Deterministic citation F1 remains the promotion score.
 
 ## R119. LLM citation-judge calibration: not reliable enough (27 Nov, 30 dev rows, approved OpenAI run)
-Frozen `eval/cite-judge-calibration-dev.jsonl` used existing labelled citations from the normal Gemini dev run: 12 known wrong, 9 partial, 21 extra-valid, and 1 equivalent citation; rows involving the two confirmed repealed acts were excluded. Cost dry run was about $0.03. `eval/cite-judge-calibration-results.jsonl` was compared only to existing labels, not used to change a result.
+Frozen `eval/runs/cite-judge-calibration-dev.jsonl` used existing labelled citations from the normal Gemini dev run: 12 known wrong, 9 partial, 21 extra-valid, and 1 equivalent citation; rows involving the two confirmed repealed acts were excluded. Cost dry run was about $0.03. `eval/runs/cite-judge-calibration-results.jsonl` was compared only to existing labels, not used to change a result.
 - 88 citation pairs overlap the existing labels. Keep/drop agreement is 62/88, 70%.
 - Critical error pattern: the judge labelled 9 known wrong and 5 known partial citations `NECESSARY`; it emitted `WRONG` zero times. It is generous, not conservative.
 - Simulated post-hoc filtering does not establish a safe effect: dropping judge `WRONG` changes F1 by 0; dropping `WRONG+PARTIAL` changes F1 +0.036 with CI -0.001 to +0.073; necessary-only is +0.006 with CI -0.052 to +0.065.
@@ -2276,7 +2276,7 @@ Keep rule: grouped paired 95% interval for recall@12 wholly above zero, positive
 
 Completed result: 170 rows, 106 golden groups. Recall@12 0.796912 to 0.803550, delta +0.006639, grouped 95% CI approximately [-0.007, +0.021]; both halves positive (+0.00508, +0.00809). Full-gold-set coverage 105/170 to 106/170. Multi-act (68): recall 0.637553 to 0.642630, CI [-0.027,+0.037], complete coverage unchanged at 21/68. Single-act (102): recall 0.903151 to 0.910831, CI [-0.001,+0.017]. Verdict: FAIL, no validation or paid end-to-end run, no production promotion.
 
-Normal SQL versus forced exact: gold recall@12 difference exactly zero on all included rows; mean vector top-depth set overlap 0.999970588. This comparison provides no evidence that approximate retrieval explains the current gold loss. It compares the normal planner path with disabled index scans, without claiming every normal query used HNSW. Saved per-item rankings: `eval/raw-rewrite-dev-check.jsonl`.
+Normal SQL versus forced exact: gold recall@12 difference exactly zero on all included rows; mean vector top-depth set overlap 0.999970588. This comparison provides no evidence that approximate retrieval explains the current gold loss. It compares the normal planner path with disabled index scans, without claiming every normal query used HNSW. Saved per-item rankings: `eval/runs/raw-rewrite-dev-check.jsonl`.
 
 ## R126. Corpus-aware benchmark report (28 Nov, $0)
 `eval/corpus_scope.py` reports a saved run two ways without changing labels: historical strict-ID metrics over all rows, and eligible-corpus metrics excluding a row only when one of its gold acts is non-searchable, missing, or explicitly repealed. It also reports the corpus-gap acts. This is a reporting view, not a higher score and not a replacement for v1.0.
@@ -2314,7 +2314,7 @@ The corpus is frozen for the next embedding run at 301 original source documents
 - Bilingual duplicate-number blocks, a repeated pair of source fields, blank table rows, and one source-order anomaly remain recorded reviewed exceptions. They are not mechanically rewritten because doing so could silently remap citation IDs. The frozen corpus is therefore clean enough to index while preserving evidence and benchmark identity.
 
 ## R131. Corpus-v2 search check (28 Nov, about $1.30 Google for two embeds, checks free)
-Search only, cross-encoder off, dev 176 items with gold (108 groups), baseline R80's saved corpus-v1 ranking (`eval/rank-dev-gemini2.jsonl`).
+Search only, cross-encoder off, dev 176 items with gold (108 groups), baseline R80's saved corpus-v1 ranking (`eval/runs/rank-dev-gemini2.jsonl`).
 - Corpus-v2 live column: gold@12 0.720 vs 0.756, diff -0.036 (CI -0.080 to +0.007); multi-act -0.066 (CI -0.130 to -0.001); single-act -0.015 (noise).
 - Repealed acts allowed: -0.032, so the R122 filter costs about 0.004. Uzbek file titles kept in paths (test column `embedding_gemini2_uz`): -0.031, so the Uzbek-title drop costs about 0.005. HNSW rebuilt (index vs exact top-100 overlap had fallen to 0.99, min 0.75): unchanged, -0.036.
 - Search settings identical to R80. The loss is the corpus content: 11 of 44 lost gold пункты are Customs Code (lex-2876352), whose paths did not change; cleaner paths of other acts outrank it.
@@ -2324,12 +2324,12 @@ Search only, cross-encoder off, dev 176 items with gold (108 groups), baseline R
 - R131 final (29 Nov): R80's search code (commit c4a0360) replayed on today's DB gives 0.734, same as today's code; chunker, md_files and gold unchanged since c4a0360. So the 0.756 DB had been loaded by an older chunker with different paths (why Codex's sync changed 9,622 rows); those paths were never saved. New dev baseline for the committed corpus: gold@12 0.735 (multi-act 0.588, single-act 0.841). Corpus structure work closed (owner).
 
 ## R132. RAGAS diagnostic on saved dev run (29 Nov, about $0.73 OpenAI, diagnostic only)
-Tool `~/Desktop/Projects/Ragas_claude/ragas_eval/run.py`, judge gpt-4.1-mini, first 80 of 127 answered items of `eval/score-dev-fixed12-flash-tuned.jsonl`, contexts = the 12 shown пункты (pieces joined). Per-item scores: `eval/score-dev-fixed12-flash-tuned.ragas.csv`.
+Tool `~/Desktop/Projects/Ragas_claude/ragas_eval/run.py`, judge gpt-4.1-mini, first 80 of 127 answered items of `eval/score-dev-fixed12-flash-tuned.jsonl`, contexts = the 12 shown пункты (pieces joined). Per-item scores: `eval/runs/score-dev-fixed12-flash-tuned.ragas.csv`.
 - Faithfulness mean 0.923 (sd 0.193); 8 items at 0.67 or below. Several of them have citation F1 1.0 (s1-a01, s2-c03, s2-b01), so the judge, not the answer, may be wrong there: calibration by hand is needed before trusting low scores.
 - Answer relevancy mean 0.533 (sd 0.113): not usable as is. The judge often returned 1 generated question instead of 3, and it compares Russian questions by text-embedding-3-small similarity.
 
 ## R133. RAGAS with Gemini judge (29 Nov, Google, diagnostic only)
-Same 80 dev items as R132; judge gemini-3.8-flash (bypass_n), gemini-embedding-2 (78 cached question vectors, 234 new), context budget 6,000 tokens with cited пункты first. Snapshot `eval/score-dev-fixed12-flash-tuned.ragas-gemini-3.8-flash.json`.
+Same 80 dev items as R132; judge gemini-3.8-flash (bypass_n), gemini-embedding-2 (78 cached question vectors, 234 new), context budget 6,000 tokens with cited пункты first. Snapshot `eval/runs/score-dev-fixed12-flash-tuned.ragas-gemini-3.8-flash.json`.
 - Faithfulness 0.936 (sd 0.175, 79 scored); answer relevancy 0.839 (sd 0.054, 78 scored). Relevancy is now usable (mini + 3-small gave 0.533).
 - The four answers R132 scored low but that cite gold exactly: s1-a01, s2-c03, s2-b01 now 1.0; s2-a13 0.66 (hand check: fully supported, so the judge is still not trustworthy below about 0.7).
 - Lowest now: s3-c08 0.00, s2-d10 0.43, s1-a06, s2-d13, s3-d05, s3-l13 0.50: next to hand-check. Caveat: the judge is the same model family as the answer model.
@@ -2341,7 +2341,7 @@ Fresh local search-only baseline: 176 dev answerable rows, cached Gemini embeddi
 
 - The 74 multi-act rows require 173 gold-act appearances. Forty-seven are missing from top 12: 18 first appear at ranks 13 to 30, 23 at rank 31 or later, and six are absent from the ranked pool. `lex-2876352` is missing 12 times. The six `lex-6524632` misses are a repealed corpus gap, not a retrieval target. Full report: `reports/multi-act-diagnosis-r133.md`.
 - R135, pre-registered before execution: rank each act from the mean of its existing Gemini chunk vectors, take the best provision from the highest-scoring act absent from the shown 12, and replace only rank 12. It is label-free at runtime, used no model call and no database write. Keep only with a grouped paired 95% CI wholly above zero on dev gold@12 and no single-act loss beyond noise.
-- Result: overall 0.735 to 0.729, delta -0.006 (95% CI -0.015 to +0.003); multi-act 0.588 to 0.581, delta -0.007 (CI -0.024 to +0.009); single-act 0.841 to 0.836, delta -0.005 (CI -0.014 to +0.005). Verdict: dropped. The centroid arm and its test were deleted; saved arm output is `eval/act-centroid-r135.jsonl`.
+- Result: overall 0.735 to 0.729, delta -0.006 (95% CI -0.015 to +0.003); multi-act 0.588 to 0.581, delta -0.007 (CI -0.024 to +0.009); single-act 0.841 to 0.836, delta -0.005 (CI -0.014 to +0.005). Verdict: dropped. The centroid arm and its test were deleted; saved arm output is `eval/runs/act-centroid-r135.jsonl`.
 
 ## R136. Decide stage-loss audit and R137 repealed-gold audit (29 Nov, free)
 
@@ -2397,7 +2397,7 @@ The largest group is structural neighbours, but neighbour bonus and neighbour ex
 
 Before measuring the arm, rerun the normal cross-encoder-off Gemini baseline with the same cached vectors and verify the top-12 lists reproduce the R134 baseline. Keep the arm only if grouped paired dev gold@12 has a 95% CI wholly above zero and the single-act paired CI lower bound is at least -0.010. No val run, production change, model call, or database write is allowed in this round.
 
-The baseline rerun reproduced all 176 top-12 lists exactly. The arm changed all 176 lists and failed: gold@12 0.735 to 0.727, delta -0.008 (95% CI -0.023 to +0.007); single-act delta +0.000 (CI -0.022 to +0.023). Verdict: dropped. The in-act rescue code and test were deleted the same day; only the saved local trace `eval/in-act-rescue-r141.jsonl` remains. The broad failure means a label-free vector sidecar cannot tell a needed companion from another semantically close provision.
+The baseline rerun reproduced all 176 top-12 lists exactly. The arm changed all 176 lists and failed: gold@12 0.735 to 0.727, delta -0.008 (95% CI -0.023 to +0.007); single-act delta +0.000 (CI -0.022 to +0.023). Verdict: dropped. The in-act rescue code and test were deleted the same day; only the saved local trace `eval/runs/in-act-rescue-r141.jsonl` remains. The broad failure means a label-free vector sidecar cannot tell a needed companion from another semantically close provision.
 
 ## R142. Label-free Customs Code sidecar trigger screen (29 Nov, dev only, free, dropped before run)
 
@@ -2421,9 +2421,9 @@ No evaluation has been run. If approved, keep the conditional arm only when grou
 
 ## R144. Multi-query legal rephrasings, fused retrieval (29 Nov, dev only, Google $0.095807)
 
-Owner-approved single paid run, cap $0.15. Tool: `eval/multiquery.py` (eval only, app default unchanged), prompt `eval/prompts.MULTIQUERY` (no examples, nothing from golden questions). For each of the 176 dev rows with gold, gemini-3.8-flash at temperature 0 (thinking level low; minimal is rejected by the model) wrote 3 formal legal rephrasings of the saved standalone rewrite (`eval/score-dev-e2-flash.jsonl`). Saved before any search: `eval/multiquery-alts-dev.jsonl`. 8/176 rows drop a number from the source in at least one rephrasing (counted by code, kept). Rephrasings embedded with gemini-embedding-2 at 1536, cached in `eval/.query-vectors.json`.
+Owner-approved single paid run, cap $0.15. Tool: `eval/multiquery.py` (eval only, app default unchanged), prompt `eval/prompts.MULTIQUERY` (no examples, nothing from golden questions). For each of the 176 dev rows with gold, gemini-3.8-flash at temperature 0 (thinking level low; minimal is rejected by the model) wrote 3 formal legal rephrasings of the saved standalone rewrite (`eval/score-dev-e2-flash.jsonl`). Saved before any search: `eval/runs/multiquery-alts-dev.jsonl`. 8/176 rows drop a number from the source in at least one rephrasing (counted by code, kept). Rephrasings embedded with gemini-embedding-2 at 1536, cached in `eval/.query-vectors.json`.
 
-Search: the frozen R133 baseline uses the raw last turn, RRF k=60, keyword weight 1, vector weight 3 (app/config.py), cross-encoder off. The arm runs a keyword list and a vector list for the base query and for each rephrasing (8 lists) and fuses them all with that same weighted RRF; top 12 scored. The base rerun with the same code gives the same top-12 set as `eval/rank-dev-r133-baseline.jsonl` on 176/176 rows. One row, s1-b14, swaps two tied non-gold provisions at ranks 9 and 10, so gold@12 is identical. Output: `eval/multiquery-dev-r144.jsonl`.
+Search: the frozen R133 baseline uses the raw last turn, RRF k=60, keyword weight 1, vector weight 3 (app/config.py), cross-encoder off. The arm runs a keyword list and a vector list for the base query and for each rephrasing (8 lists) and fuses them all with that same weighted RRF; top 12 scored. The base rerun with the same code gives the same top-12 set as `eval/rank-dev-r133-baseline.jsonl` on 176/176 rows. One row, s1-b14, swaps two tied non-gold provisions at ranks 9 and 10, so gold@12 is identical. Output: `eval/runs/multiquery-dev-r144.jsonl`.
 
 Cost, exact token counts: Flash 27,077 input + 19,310 output + 0 thinking tokens = $0.092720 at $0.75 / $3.75 per 1M; embeddings 20,577 tokens (countTokens) = $0.003087 at $0.15 per 1M (R77 rate). Total $0.095807.
 
@@ -2441,7 +2441,7 @@ Next, each needs a separate decision: confirm on val against the rewrite-search 
 
 ## R145. Multi-query val confirmation (29 Nov, val only, Google $0.031629, dropped)
 
-Owner-approved, cap $0.15. Same arm as R144 on the 56 val rows with gold: Flash at temperature 0 wrote 3 legal rephrasings of the saved rewrite (`eval/score-val-e2-flash.jsonl`), saved before search to `eval/multiquery-alts-val.jsonl`. They were embedded with embedding-2, and searched and fused with the app RRF (k=60, weights 1:3), cross-encoder off. Keep rule, set before the run: multi-query minus the app-like base + rewrite fusion, overall gold@12 paired 95% CI wholly above 0. Output: `eval/multiquery-val-r145.jsonl`.
+Owner-approved, cap $0.15. Same arm as R144 on the 56 val rows with gold: Flash at temperature 0 wrote 3 legal rephrasings of the saved rewrite (`eval/score-val-e2-flash.jsonl`), saved before search to `eval/runs/multiquery-alts-val.jsonl`. They were embedded with embedding-2, and searched and fused with the app RRF (k=60, weights 1:3), cross-encoder off. Keep rule, set before the run: multi-query minus the app-like base + rewrite fusion, overall gold@12 paired 95% CI wholly above 0. Output: `eval/runs/multiquery-val-r145.jsonl`.
 
 Cost, exact tokens: Flash 8,760 input + 6,409 output + 0 thinking = $0.030604; embeddings 6,837 tokens = $0.001026. Total $0.031629. One of 56 rows drops a number in a rephrasing.
 

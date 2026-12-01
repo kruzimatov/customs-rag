@@ -26,10 +26,6 @@ CREATE TABLE IF NOT EXISTS chunks (
 CREATE INDEX IF NOT EXISTS chunks_lex_id_idx    ON chunks (lex_id);
 CREATE INDEX IF NOT EXISTS chunks_tsv_idx       ON chunks USING gin (tsv);
 
--- added later: one column per embedding model, chosen by EMBED_COLUMN
-ALTER TABLE chunks ADD COLUMN IF NOT EXISTS embedding_large vector(1536);  -- text-embedding-3-large at 1536 dims
-CREATE INDEX IF NOT EXISTS chunks_embedding_large_idx ON chunks USING hnsw (embedding_large vector_cosine_ops);
-ALTER TABLE chunks ADD COLUMN IF NOT EXISTS embedding_large_v2 vector(1536);  -- text-embedding-3-large on the 15 Nov chunk paths
-CREATE INDEX IF NOT EXISTS chunks_embedding_large_v2_idx ON chunks USING hnsw (embedding_large_v2 vector_cosine_ops);
+-- one column per embedding model, chosen by EMBED_COLUMN (old text-embedding-3-large columns: tag pre-cleanup)
 ALTER TABLE chunks ADD COLUMN IF NOT EXISTS embedding_gemini2 vector(1536);  -- gemini-embedding-2, Russian structural paths
 CREATE INDEX IF NOT EXISTS chunks_embedding_gemini2_idx ON chunks USING hnsw (embedding_gemini2 vector_cosine_ops);

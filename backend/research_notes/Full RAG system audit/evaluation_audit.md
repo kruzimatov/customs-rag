@@ -169,9 +169,9 @@ For calibration, do not call the first-token probability a calibrated probabilit
 The following values were reproduced from saved dev and val records only, using the project scorer and stage reporter. They are audit evidence, not a new experiment.
 
 - R104 baseline, `eval/score-dev-e2-flash.jsonl`: all-item strict F1 0.685, status 0.84, strict P/R 0.73/0.69. With dev equivalence labels, F1 0.70.
-- R104 HyDE, `eval/score-dev-e2-hyde-flash.jsonl`: all-item strict F1 0.701, status 0.86, strict P/R 0.74/0.71. With dev equivalence labels, F1 0.72.
+- R104 HyDE, `eval/runs/score-dev-e2-hyde-flash.jsonl`: all-item strict F1 0.701, status 0.86, strict P/R 0.74/0.71. With dev equivalence labels, F1 0.72.
 - The paired strict-F1 difference is +0.015, 95% CI -0.018 to +0.049, 217 items and 122 groups. HyDE top-context provision recall is 0.823, selected recall 0.718, and cited recall 0.681 on 176 citation-gold dev items. The top-context gain versus baseline is +0.029, CI +0.003 to +0.055. These match R104 and R105: `docs/RAG_RESEARCH.md:2122-2132`.
-- The saved current val Flash-tuned fixed-context run, `eval/score-val-fixed12-flash-tuned.jsonl`, has all-item strict F1 0.737, status 0.92, P/R 0.82/0.72, but it is an earlier fixed-context model comparison rather than a direct validation of R104 HyDE. It must not be presented as R104 confirmation.
+- The saved current val Flash-tuned fixed-context run, `eval/runs/score-val-fixed12-flash-tuned.jsonl`, has all-item strict F1 0.737, status 0.92, P/R 0.82/0.72, but it is an earlier fixed-context model comparison rather than a direct validation of R104 HyDE. It must not be presented as R104 confirmation.
 - The R110 audit artifacts are valuable but not performance scores: `reports/bottleneck-stage-diagnostic-2026-11-27.csv` is a saved-run loss trace and `reports/golden-audit-packet-2026-11-27.csv` is a proposal for blinded expert adjudication. Do not alter gold from it after looking at candidate results. See R110, `docs/RAG_RESEARCH.md:2158-2162`.
 
 ## Conservative publication-quality reporting plan
