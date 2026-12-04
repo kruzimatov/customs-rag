@@ -1,6 +1,6 @@
 from langchain_core.documents import Document
 
-from app import config, graph, prompts
+from app import config, graph, keys, prompts
 from app.state import Answer, Decision
 
 OLD_ANSWER_TAIL = "- If the пункты do not answer the question, return found=false and no sentences."
@@ -22,7 +22,7 @@ def test_answer_prompt_treats_the_question_as_data():
 
 
 def test_answer_model_sends_thinking_and_output_cap():
-    payload = graph.answer_llm._get_request_payload([("user", "x")])
+    payload = graph.answer_llm()._get_request_payload([("user", "x")])
     assert payload.get("reasoning_effort") == config.ANSWER_REASONING_EFFORT
     assert payload["max_completion_tokens"] == config.MAX_OUTPUT_TOKENS
 
@@ -101,7 +101,7 @@ class _Queue:
 
 def test_decide_sends_the_decide_prompt(monkeypatch):
     fake = _Queue(_decision("sufficient", ["a", "x"]))
-    monkeypatch.setattr(graph, "answer_llm", fake)
+    monkeypatch.setattr(graph, "answer_llm", lambda: fake)
     state = _state([], [("a", "Ставка пошлины 5 процентов.", {"path": "Акт > п. 1"})]) | {"question": "q"}
     assert graph.decide(state) == {"selected": ["a"], "clarification": None}
     assert fake.systems == [prompts.DECIDE]
@@ -111,10 +111,11 @@ def test_generate_cannot_refuse_after_decide(monkeypatch):
     refused, written = Answer(found=False, sentences=[]), Answer(found=True, sentences=[{"text": "t", "citation_ids": ["[a] "]}])
     state = _state([], [("a", "Срок 15 дней.", {"path": "Акт > п. 1", "lex_id": "lex-1"})]) | {"selected": ["a"], "question": "q", "feedback": "", "attempts": 0}
     fake = _Queue(refused, written)
-    monkeypatch.setattr(graph, "answer_llm", fake)
+    monkeypatch.setattr(graph, "answer_llm", lambda: fake)
     assert graph.generate(state)["answer"] == [{"text": "t", "citation_ids": ["a"]}]  # brackets around the ID are dropped
     assert prompts.FOUND_RULE in fake.systems[0] and prompts.FOUND_RULE not in fake.systems[1]
-    monkeypatch.setattr(graph, "answer_llm", _Queue(refused))
+    queue = _Queue(refused)
+    monkeypatch.setattr(graph, "answer_llm", lambda: queue)
     assert graph.generate(state | {"selected": []})["answer"] == []  # no Decide selection: the refusal stands
 
 
@@ -171,3 +172,14 @@ def test_table_lines_switch_extends_shown_docs_only_when_on_and_on_topic(monkeyp
     assert [d.page_content for d in graph.retrieve(state)["docs"]] == ["+", "+"] and calls == ["a/p-1", "b/pril-1"]
     monkeypatch.setattr(graph, "find", lambda q: ([doc("a/p-1", 0.3)], []))  # off-topic: no reader calls
     assert graph.retrieve(state)["docs"][0].page_content == "t"
+
+
+def test_llms_use_the_signed_in_users_key_else_the_env_key(monkeypatch):
+    monkeypatch.setenv(config.CHAT_API_KEY_ENV, "env-key")
+    assert graph.llm().openai_api_key.get_secret_value() == "env-key"
+    token = keys.user_key.set("user-key")
+    try:
+        assert graph.llm().openai_api_key.get_secret_value() == "user-key"
+        assert graph.answer_llm() is not graph.llm()
+    finally:
+        keys.user_key.reset(token)

@@ -7,6 +7,9 @@ import os
 import psycopg_pool
 
 os.environ.setdefault("OPENAI_API_KEY", "not-used-in-tests")
+os.environ.setdefault("APP_SECRET", "test-secret")
+os.environ.setdefault("APP_ENV", "dev")
+os.environ.setdefault("KEY_ENCRYPTION_KEY", "dGVzdC1rZXktdGVzdC1rZXktdGVzdC1rZXktdGVzdDE=")
 os.environ.setdefault("DATABASE_URL", "postgresql://localhost/not-used-in-tests")
 
 

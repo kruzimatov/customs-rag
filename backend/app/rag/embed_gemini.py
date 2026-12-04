@@ -15,7 +15,7 @@ from typing import Literal
 import numpy as np
 from pydantic import BaseModel, Field
 
-from app import config
+from app import config, keys
 
 log = logging.getLogger(__name__)
 
@@ -70,7 +70,7 @@ def _post(body: dict[str, object]) -> _BatchResponse:
 
 def _post_openrouter(body: dict[str, object]) -> _BatchResponse:
     """The same model through OpenRouter; its vectors match Google's (cosine 1.0 on saved query vectors, 30 Nov)."""
-    key = os.environ.get(config.OPENROUTER_API_KEY_ENV)
+    key = keys.openrouter(config.OPENROUTER_API_KEY_ENV)
     if not key:
         raise RuntimeError(f"{config.OPENROUTER_API_KEY_ENV} is required when GEMINI_EMBED_ROUTE=openrouter")
     requests = body["requests"]

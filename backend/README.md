@@ -63,13 +63,24 @@ The cross-encoder is off (`LOCAL_RERANK_MODEL=` empty): with gemini-embedding-2 
 To turn it on, set `LOCAL_RERANK_MODEL=BAAI/bge-reranker-v2-m3` and `RERANK_BACKEND=local` (GPU machine) or
 `RERANK_BACKEND=modal` after a one-time `modal setup` and `modal deploy gpu/reranker.py`.
 
+## Docker (API and database)
+
+```bash
+sh sql/dump_corpus.sh                    # once, from a machine with the loaded corpus: writes dump/*.csv.gz
+docker compose --profile api up -d --build
+```
+
+On an empty volume Postgres loads `dump/` once (`sql/restore_corpus.sh`), then the API starts on 127.0.0.1:8000 with
+`.env` (APP_SECRET, KEY_ENCRYPTION_KEY, APP_URL). `/health` checks the database. Plain `docker compose up -d` starts
+only the database, as before.
+
 ## REST API
 
 ```bash
 .venv/bin/uvicorn app.main:app
 ```
 
-Interactive docs: http://localhost:8000/docs
+Interactive docs: http://localhost:8000/docs. The web app uses `/api/v1` (each user's own OpenRouter key). `POST /ask` below runs on the server's key and exists only with `APP_ENV=dev`.
 
 ```bash
 curl -X POST http://localhost:8000/ask -H 'Content-Type: application/json' \

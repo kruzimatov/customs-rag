@@ -3,13 +3,32 @@ services:
     image: pgvector/pgvector:pg17
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres  # local only; port is bound to 127.0.0.1
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}  # set a real one on a server; the port is bound to 127.0.0.1
       POSTGRES_DB: customs_rag
     ports:
       - "127.0.0.1:5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./sql/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./sql/restore_corpus.sh:/docker-entrypoint-initdb.d/02-corpus.sh:ro
+      - ./dump:/dump:ro  # made by sql/dump_corpus.sh; loaded once, on an empty volume
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "customs_rag"]
+      interval: 5s
+      retries: 20
+
+  api:
+    build: .
+    profiles: [api]  # `docker compose up -d` stays database-only for local work; `--profile api` adds the API
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/customs_rag
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   pgdata:

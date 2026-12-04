@@ -6,8 +6,9 @@ Every status is chosen by the after_* routers at the end of this file.
 
 Run: python -m app.graph   (paid: a few LLM calls)
 """
-import os
+import logging
 import uuid
+from functools import lru_cache
 
 import psycopg
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
@@ -15,26 +16,55 @@ from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.graph import END, START, StateGraph
 from psycopg.rows import dict_row
+from pydantic import ValidationError
 
-from app import config, prompts
+from app import config, keys, prompts
 from app.rag import gaps, table_lines
 from app.retrieval import candidates, neighbour_ids, pieces
 from app.state import Answer, Decision, Ranking, Rewrite, State
 
+log = logging.getLogger(__name__)
+RERANK_FAILURES = 0  # reranker answers that were not valid JSON; those questions keep the pool order
+
 NOT_FOUND = "В предоставленных документах ответ не найден."
 
-llm = ChatOpenAI(model=config.CHAT_MODEL, temperature=0, timeout=config.CHAT_TIMEOUT, max_tokens=config.MAX_OUTPUT_TOKENS,
-                 base_url=config.CHAT_BASE_URL, api_key=os.environ.get(config.CHAT_API_KEY_ENV))
-answer_llm = ChatOpenAI(model=config.ANSWER_MODEL, temperature=0, timeout=config.CHAT_TIMEOUT, max_tokens=config.MAX_OUTPUT_TOKENS,
-                        reasoning_effort=config.ANSWER_REASONING_EFFORT, base_url=config.ANSWER_BASE_URL, api_key=os.environ.get(config.ANSWER_API_KEY_ENV))
-gap_llm = ChatOpenAI(model=config.CHAT_MODEL, temperature=0, timeout=config.CHAT_TIMEOUT, max_tokens=config.GAP_OUT_TOKENS,
-                     base_url=config.CHAT_BASE_URL, api_key=os.environ.get(config.CHAT_API_KEY_ENV))
-table_llm = ChatOpenAI(model=config.TABLE_LINES_MODEL, temperature=0, timeout=config.CHAT_TIMEOUT, max_tokens=config.TABLE_LINES_OUT_TOKENS,
-                       base_url=config.ANSWER_BASE_URL, api_key=os.environ.get(config.ANSWER_API_KEY_ENV))
+_SPECS = {  # one OpenAI-compatible client per step; the key comes from app.keys at call time
+    "chat": dict(model=config.CHAT_MODEL, max_tokens=config.MAX_OUTPUT_TOKENS, base_url=config.CHAT_BASE_URL, key_env=config.CHAT_API_KEY_ENV),
+    "answer": dict(model=config.ANSWER_MODEL, max_tokens=config.MAX_OUTPUT_TOKENS, reasoning_effort=config.ANSWER_REASONING_EFFORT,
+                   base_url=config.ANSWER_BASE_URL, key_env=config.ANSWER_API_KEY_ENV),
+    "gap": dict(model=config.CHAT_MODEL, max_tokens=config.GAP_OUT_TOKENS, base_url=config.CHAT_BASE_URL, key_env=config.CHAT_API_KEY_ENV),
+    "table": dict(model=config.TABLE_LINES_MODEL, max_tokens=config.TABLE_LINES_OUT_TOKENS, base_url=config.ANSWER_BASE_URL,
+                  key_env=config.ANSWER_API_KEY_ENV),
+}
 
+
+@lru_cache(maxsize=256)  # ponytail: one client per (step, key), so cached keys stay in memory; fine for hundreds of users
+def _client(step: str, key: str | None) -> ChatOpenAI:
+    spec = {k: v for k, v in _SPECS[step].items() if k != "key_env"}
+    return ChatOpenAI(temperature=0, timeout=config.CHAT_TIMEOUT, api_key=key, **spec)
+
+
+def _llm(step: str) -> ChatOpenAI:
+    return _client(step, keys.openrouter(_SPECS[step]["key_env"]))
+
+
+def llm() -> ChatOpenAI:
+    return _llm("chat")
+
+
+def answer_llm() -> ChatOpenAI:
+    return _llm("answer")
+
+
+def gap_llm() -> ChatOpenAI:
+    return _llm("gap")
+
+
+def table_llm() -> ChatOpenAI:
+    return _llm("table")
 
 def rewrite(state: State):
-    r = llm.with_structured_output(Rewrite).invoke([SystemMessage(prompts.REWRITE), *state["messages"][-config.HISTORY:]])
+    r = llm().with_structured_output(Rewrite).invoke([SystemMessage(prompts.REWRITE), *state["messages"][-config.HISTORY:]])
     return {"question": r.question, "clarification": r.clarification, "answer": [], "selected": [], "feedback": "", "attempts": 0}
 
 
@@ -46,9 +76,15 @@ def listing(docs):
 def rerank(question, docs):
     """The LLM picks the TOP_K candidates that answer the question; the pool's own order fills any gap."""
     task = f"Вопрос: {question}\n\nВерни не более {config.TOP_K} ID.\n\nПункты:\n{listing(docs)}"
-    ranking = llm.with_structured_output(Ranking).invoke([SystemMessage(prompts.RERANK), HumanMessage(task)])
+    try:
+        ids = llm().with_structured_output(Ranking).invoke([SystemMessage(prompts.RERANK), HumanMessage(task)]).ids
+    except ValidationError as e:  # 3 Dec test run: a control character in the model's JSON crashed the question
+        global RERANK_FAILURES
+        RERANK_FAILURES += 1
+        log.warning("reranker output invalid (%d so far), keeping pool order: %s", RERANK_FAILURES, str(e)[:200])
+        ids = []
     by_id = {d.metadata["id"]: d for d in docs}
-    picked = [i for i in dict.fromkeys(ranking.ids) if i in by_id][:config.TOP_K]
+    picked = [i for i in dict.fromkeys(ids) if i in by_id][:config.TOP_K]
     rest = [i for i in by_id if i not in picked]
     return [by_id[i] for i in picked + rest[:config.TOP_K - len(picked)]]
 
@@ -64,13 +100,13 @@ def retrieve(state: State):
     if config.GAP_SEARCH and on_topic(docs):  # off-topic questions skip the extra calls
         docs += gap_documents(state["question"], docs)
     if config.TABLE_LINES and on_topic(docs):
-        docs = [table_lines.extend(table_llm, state["question"], d, pieces(d.metadata["id"])) for d in docs]
+        docs = [table_lines.extend(table_llm(), state["question"], d, pieces(d.metadata["id"])) for d in docs]
     return {"docs": docs, "candidates": pool}
 
 
 def gap_documents(question, docs):
     """пункты stating what the shown ones miss: each gap query searched and cross-encoded like a question, best new ones kept."""
-    queries = gaps.find_gaps(gap_llm, question, listing(docs))
+    queries = gaps.find_gaps(gap_llm(), question, listing(docs))
     found = [candidates(q, config.RERANK_POOL) for q in queries]  # ponytail: one search per gap, sequential
     by_id = {d.metadata["id"]: d for ds in found for d in ds}
     add = gaps.fill([d.metadata["id"] for d in docs], [[d.metadata["id"] for d in ds] for ds in found],
@@ -86,7 +122,7 @@ def on_topic(docs):
 def decide(state: State):
     """The model names the asked items and the shown пункты stating each; IDs it was not shown are dropped."""
     task = f"Пункты:\n{context(state['docs'])}\n\nВопрос: {state['question']}"
-    d = answer_llm.with_structured_output(Decision).invoke([SystemMessage(prompts.DECIDE), HumanMessage(task)])
+    d = answer_llm().with_structured_output(Decision).invoke([SystemMessage(prompts.DECIDE), HumanMessage(task)])
     return verdict_update(d, {doc.metadata["id"] for doc in state["docs"]})
 
 
@@ -130,7 +166,7 @@ def generate(state: State):
     task = f"Пункты:\n{context(answer_docs(state))}\n\nВопрос: {state['question']}"
     if state["feedback"]:
         task += f"\n\nПредыдущий ответ отклонён: {state['feedback']}"
-    ask = lambda decided: answer_llm.with_structured_output(Answer).invoke([SystemMessage(answer_system(decided)), HumanMessage(task)])
+    ask = lambda decided: answer_llm().with_structured_output(Answer).invoke([SystemMessage(answer_system(decided)), HumanMessage(task)])
     a = ask(False)
     sentences = a.sentences if a.found else []
     if not sentences and state.get("selected"):  # Decide owns the status: a refusal here is asked again without the refusal rule
