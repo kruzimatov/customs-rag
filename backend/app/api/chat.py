@@ -1,6 +1,10 @@
 """Asking a question in a saved chat: runs the graph, stores the question and the reply with their citations."""
+import json
 import logging
+import queue
+import threading
 import uuid
+from collections.abc import Iterator
 from datetime import UTC, datetime
 
 import openai
@@ -27,8 +31,8 @@ class Rag:
     def __init__(self, compiled):
         self.compiled = compiled
 
-    def ask(self, question: str, conversation_id: str) -> dict:
-        return graph.ask(self.compiled, question, conversation_id)
+    def ask(self, question: str, conversation_id: str, on_stage=None) -> dict:
+        return graph.ask(self.compiled, question, conversation_id, on_stage)
 
     def forget(self, conversation_id: str) -> None:
         self.compiled.checkpointer.delete_thread(conversation_id)
@@ -39,16 +43,12 @@ def title_of(question: str) -> str:
     return text if len(text) <= TITLE_CHARS else text[: TITLE_CHARS - 1].rstrip() + "…"
 
 
-def ask(store: Store, rag: Rag, user_id: str, conversation_id: str, question: str) -> Exchange:
-    if store.conversation(user_id, conversation_id) is None:
-        raise ApiError(404, "not_found", "Чат не найден")
-    encrypted = store.key(user_id)
-    if encrypted is None:
-        raise ApiError(400, "key_missing", "Подключите ключ OpenRouter")
+def ask(store: Store, rag: Rag, user_id: str, conversation_id: str, question: str, on_stage=None) -> Exchange:
+    encrypted = _ready(store, user_id, conversation_id)
     asked_at = datetime.now(UTC)
     token = keys.user_key.set(openrouter.decrypt(encrypted))
     try:
-        r = rag.ask(question, conversation_id)
+        r = rag.ask(question, conversation_id, on_stage)
     except openai.APIStatusError as e:
         log.warning("OpenRouter answered %s for conversation %s", e.status_code, conversation_id)
         raise (ApiError(*KEY_ERRORS[e.status_code]) if e.status_code in KEY_ERRORS else _failed()) from None
@@ -68,6 +68,41 @@ def ask(store: Store, rag: Rag, user_id: str, conversation_id: str, question: st
                 text=r["text"], sentences=sentences, citations=citations, feedback=None)
     conversation = store.add_exchange(conversation_id, q, a, title_of(question))
     return Exchange(question=q, answer=a, conversation=conversation)
+
+
+def _ready(store: Store, user_id: str, conversation_id: str) -> bytes:
+    """The user's encrypted key, once the chat is theirs and a key is connected."""
+    if store.conversation(user_id, conversation_id) is None:
+        raise ApiError(404, "not_found", "Чат не найден")
+    encrypted = store.key(user_id)
+    if encrypted is None:
+        raise ApiError(400, "key_missing", "Подключите ключ OpenRouter")
+    return encrypted
+
+
+def ask_stream(store: Store, rag: Rag, user_id: str, conversation_id: str, question: str) -> Iterator[str]:
+    """ask() as NDJSON lines: {"type":"stage"} while it works, then {"type":"done"} or {"type":"error"}.
+
+    Ownership and key are checked before the stream starts, so those errors keep their HTTP status."""
+    _ready(store, user_id, conversation_id)
+    events: queue.Queue[dict | None] = queue.Queue()
+
+    def work() -> None:
+        try:
+            exchange = ask(store, rag, user_id, conversation_id, question,
+                           on_stage=lambda stage: events.put({"type": "stage", "stage": stage}))
+            events.put({"type": "done", "exchange": exchange.model_dump(mode="json")})
+        except ApiError as e:
+            events.put({"type": "error", "status": e.status, "error": e.error.model_dump()})
+        except Exception:
+            log.exception("streamed question failed for conversation %s", conversation_id)
+            e = _failed()
+            events.put({"type": "error", "status": e.status, "error": e.error.model_dump()})
+        finally:
+            events.put(None)
+
+    threading.Thread(target=work, daemon=True).start()  # ponytail: one thread per question; a pool if load grows
+    return (json.dumps(event, ensure_ascii=False) + "\n" for event in iter(events.get, None))
 
 
 def _failed() -> ApiError:

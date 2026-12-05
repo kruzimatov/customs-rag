@@ -183,3 +183,23 @@ def test_llms_use_the_signed_in_users_key_else_the_env_key(monkeypatch):
         assert graph.answer_llm() is not graph.llm()
     finally:
         keys.user_key.reset(token)
+
+
+def test_ask_reports_each_stage_as_it_starts_and_returns_the_final_state():
+    from typing import TypedDict
+
+    from langgraph.graph import END, START, StateGraph
+
+    class S(TypedDict, total=False):
+        messages: list
+        status: str
+
+    g = StateGraph(S)
+    g.add_node("rewrite", lambda s: {})
+    g.add_node("respond", lambda s: {"status": "answered", "messages": [graph.AIMessage("ok")]})
+    g.add_edge(START, "rewrite")
+    g.add_edge("rewrite", "respond")
+    g.add_edge("respond", END)
+    stages = []
+    r = graph.ask(g.compile(), "q", "t1", stages.append)
+    assert stages == ["understand"] and (r["status"], r["text"]) == ("answered", "ok")

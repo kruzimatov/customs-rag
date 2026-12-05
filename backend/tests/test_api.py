@@ -30,7 +30,9 @@ class FakeRag:
         self.forgotten: list[str] = []
         self.keys_seen: list[str | None] = []
 
-    def ask(self, question, conversation_id):
+    def ask(self, question, conversation_id, on_stage=None):
+        for stage in ("understand", "search") if on_stage else ():
+            on_stage(stage)
         self.keys_seen.append(keys.user_key.get())
         if isinstance(self.reply, Exception):
             raise self.reply
@@ -281,3 +283,33 @@ def test_activity_keeps_the_session_alive(env, caplog):
     r = client.get(f"{V1}/me")
     assert "Max-Age=" in r.headers["set-cookie"] and store.sessions[token_hash][2] > datetime.now(UTC) + timedelta(days=20)
     assert "set-cookie" not in client.get(f"{V1}/me").headers, "renewed at most once a day"
+
+
+def _events(response) -> list[dict]:
+    import json
+
+    return [json.loads(line) for line in response.text.splitlines()]
+
+
+def test_streamed_question_reports_stages_then_the_saved_exchange(env, caplog):
+    client, store, _ = env
+    sign_in(client, caplog, store=store)
+    cid = client.post(f"{V1}/conversations").json()["id"]
+    r = client.post(f"{V1}/conversations/{cid}/messages/stream", json={"question": "Вопрос"})
+    assert r.headers["content-type"].startswith("application/x-ndjson")
+    events = _events(r)
+    assert [e["type"] for e in events] == ["stage", "stage", "done"] and events[0]["stage"] == "understand"
+    assert events[-1]["exchange"]["answer"]["citations"][0]["id"] == "a/2"
+    assert len(store.messages(cid)) == 2
+
+
+def test_streamed_question_errors(env, caplog):
+    client, store, rag = env
+    sign_in(client, caplog)
+    cid = client.post(f"{V1}/conversations").json()["id"]
+    r = client.post(f"{V1}/conversations/{cid}/messages/stream", json={"question": "Вопрос"})
+    assert (r.status_code, r.json()["code"]) == (400, "key_missing"), "checked before the stream starts"
+    store.set_key(next(iter(store.users)), openrouter.encrypt(USER_KEY), "cdef")
+    rag.reply = TimeoutError("slow")
+    events = _events(client.post(f"{V1}/conversations/{cid}/messages/stream", json={"question": "Вопрос"}))
+    assert events[-1] == {"type": "error", "status": 502, "error": {"code": "backend_error", "message": events[-1]["error"]["message"]}}

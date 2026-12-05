@@ -2,7 +2,7 @@
 import uuid
 
 from fastapi import APIRouter, Depends, Request, Response
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, StreamingResponse
 
 from app.api import accounts, chat, openrouter
 from app.api.deps import COOKIE, RagDep, SessionDep, StoreDep, limit_ask, limit_auth, set_session_cookie
@@ -129,6 +129,15 @@ def list_messages(conversation_id: str, session: SessionDep, store: StoreDep) ->
 @router.post("/conversations/{conversation_id}/messages", dependencies=[Depends(limit_ask)])
 def ask(conversation_id: str, body: Ask, session: SessionDep, store: StoreDep, rag: RagDep) -> Exchange:
     return chat.ask(store, rag, session.user.id, conversation_id, body.question)
+
+
+@router.post("/conversations/{conversation_id}/messages/stream", dependencies=[Depends(limit_ask)],
+             response_class=StreamingResponse)
+def ask_stream(conversation_id: str, body: Ask, session: SessionDep, store: StoreDep, rag: RagDep) -> StreamingResponse:
+    """Same as POST /messages, with progress: one JSON object per line (application/x-ndjson)."""
+    lines = chat.ask_stream(store, rag, session.user.id, conversation_id, body.question)
+    return StreamingResponse(lines, media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})  # no proxy buffering
 
 
 @router.put("/messages/{message_id}/feedback", status_code=204)
