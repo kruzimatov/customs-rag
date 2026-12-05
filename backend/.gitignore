@@ -21,3 +21,4 @@ eval/.rerank-cache.json
 .agents/
 .claude/
 .vscode/
+dump/

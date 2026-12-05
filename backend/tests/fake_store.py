@@ -53,6 +53,9 @@ class FakeStore:
     def set_profile(self, user_id, name, surname):
         self.users[user_id] = self.users[user_id].model_copy(update={"name": name, "surname": surname})
 
+    def set_avatar(self, user_id, url):
+        self.users[user_id] = self.users[user_id].model_copy(update={"avatar_url": url})
+
     def set_key(self, user_id, encrypted, last4):
         self.keys[user_id] = encrypted
         self.users[user_id].key_last4 = last4

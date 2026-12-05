@@ -11,7 +11,17 @@ COOKIE_SECURE = APP_ENV != "dev"  # browsers drop Secure cookies on http://local
 CODE_TTL_MINUTES = int(os.environ.get("CODE_TTL_MINUTES", "10"))
 CODE_MAX_TRIES = int(os.environ.get("CODE_MAX_TRIES", "5"))
 CODE_RESEND_SECONDS = int(os.environ.get("CODE_RESEND_SECONDS", "60"))
-MAIL_BACKEND = os.environ.get("MAIL_BACKEND", "log")  # log: the code goes to the server log (dev only)
+MAIL_BACKEND = os.environ.get("MAIL_BACKEND", "log")  # log: code to the server log (dev only); smtp: real email
+SMTP_HOST = os.environ.get("SMTP_HOST", "smtp.gmail.com")
+SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))  # STARTTLS
+SMTP_USER = os.environ.get("SMTP_USER", "")
+SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")  # Gmail: an app password, not the account password
+MAIL_FROM = os.environ.get("MAIL_FROM", "") or SMTP_USER
+SMTP_TIMEOUT = float(os.environ.get("SMTP_TIMEOUT", "15"))
+# Google sign-in; both empty turns it off. Redirect URI to register: {APP_URL}/api/v1/auth/google/callback
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
+GOOGLE_TIMEOUT = float(os.environ.get("GOOGLE_TIMEOUT", "10"))
 # Encrypts stored OpenRouter keys; required. Generate: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 KEY_ENCRYPTION_KEY = os.environ["KEY_ENCRYPTION_KEY"].encode()
 APP_URL = os.environ.get("APP_URL", "http://localhost:5173").rstrip("/")  # the web app's origin; /api is served under it
@@ -22,5 +32,11 @@ AUTH_LIMIT = (int(os.environ.get("AUTH_LIMIT_COUNT", "20")), int(os.environ.get(
 NEW_CHAT_TITLE = "Новый чат"
 TITLE_CHARS = int(os.environ.get("TITLE_CHARS", "60"))  # a chat is named after its first question, cut to this length
 
+if MAIL_BACKEND not in ("log", "smtp"):
+    raise RuntimeError(f"MAIL_BACKEND must be log or smtp, not {MAIL_BACKEND!r}")
 if MAIL_BACKEND == "log" and APP_ENV != "dev":
     raise RuntimeError("MAIL_BACKEND=log prints sign-in codes to the log; allowed only with APP_ENV=dev")
+if MAIL_BACKEND == "smtp" and not (SMTP_USER and SMTP_PASSWORD):
+    raise RuntimeError("MAIL_BACKEND=smtp needs SMTP_USER and SMTP_PASSWORD")
+if bool(GOOGLE_CLIENT_ID) != bool(GOOGLE_CLIENT_SECRET):
+    raise RuntimeError("set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither")

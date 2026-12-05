@@ -91,6 +91,9 @@ class Store:
     def set_profile(self, user_id: str, name: str, surname: str | None) -> None:
         self._run("UPDATE users SET name = %s, surname = %s WHERE id = %s", (name, surname, user_id))
 
+    def set_avatar(self, user_id: str, url: str | None) -> None:
+        self._run("UPDATE users SET avatar_url = %s WHERE id = %s", (url, user_id))
+
     def set_key(self, user_id: str, encrypted: bytes | None, last4: str | None) -> None:
         self._run("UPDATE users SET key_encrypted = %s, key_last4 = %s WHERE id = %s", (encrypted, last4, user_id))
 

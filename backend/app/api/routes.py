@@ -1,10 +1,11 @@
 """API v1 routes, mounted at /api/v1. Thin: each one calls the store or a service."""
+import secrets
 import uuid
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import RedirectResponse, StreamingResponse
 
-from app.api import accounts, chat, openrouter
+from app.api import accounts, chat, google, openrouter
 from app.api.deps import COOKIE, RagDep, SessionDep, StoreDep, limit_ask, limit_auth, set_session_cookie
 from app.api.errors import ApiError
 from app.api.schemas import Ask, Conversation, ConversationRename, EmailStart, EmailVerify, Exchange, Feedback, KeyInput, KeyStatus, Me, Message, Profile
@@ -13,6 +14,8 @@ from app.api.settings import APP_URL, COOKIE_SECURE, NEW_CHAT_TITLE
 router = APIRouter(prefix="/api/v1")
 VERIFIER = "openrouter_verifier"
 VERIFIER_PATH = "/api/v1/openrouter"
+GOOGLE_STATE = "google_state"
+GOOGLE_PATH = "/api/v1/auth/google"
 
 
 def _not_found() -> ApiError:
@@ -30,6 +33,36 @@ def email_verify(body: EmailVerify, store: StoreDep, response: Response) -> Me:
     token, csrf = accounts.open_session(store, user)
     set_session_cookie(response, token)
     return accounts.me(user, csrf)
+
+
+@router.get("/auth/google/login", dependencies=[Depends(limit_auth)])
+def google_login() -> RedirectResponse:
+    if not google.enabled:
+        return RedirectResponse(f"{APP_URL}/sign-in?error=google_off", status_code=302)
+    state = secrets.token_urlsafe(32)
+    response = RedirectResponse(google.login_url(state), status_code=302)
+    response.set_cookie(GOOGLE_STATE, state, max_age=600, httponly=True, secure=COOKIE_SECURE, samesite="lax", path=GOOGLE_PATH)
+    return response
+
+
+@router.get("/auth/google/callback", include_in_schema=False)
+def google_callback(request: Request, store: StoreDep, code: str = "", state: str = "") -> RedirectResponse:
+    """Google sends the user back here; the state cookie proves this browser started the sign-in."""
+    saved = request.cookies.get(GOOGLE_STATE)
+    found = google.profile(code) if code and saved and secrets.compare_digest(saved, state) else None
+    if found is None:
+        response = RedirectResponse(f"{APP_URL}/sign-in?error=google", status_code=302)
+    else:
+        user = store.user_by_email(found.email.lower(), str(uuid.uuid4()))
+        if not user.name and found.given_name:
+            store.set_profile(user.id, found.given_name[:80], (found.family_name or "")[:80] or None)
+        if found.picture != user.avatar_url:
+            store.set_avatar(user.id, found.picture)
+        token, _ = accounts.open_session(store, user)
+        response = RedirectResponse(f"{APP_URL}/", status_code=302)
+        set_session_cookie(response, token)
+    response.delete_cookie(GOOGLE_STATE, path=GOOGLE_PATH)
+    return response
 
 
 @router.post("/auth/logout", status_code=204)

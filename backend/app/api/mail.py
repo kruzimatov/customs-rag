@@ -1,12 +1,33 @@
-"""Sends sign-in codes. Only the dev backend exists so far: the code goes to the server log."""
+"""Sends sign-in codes: MAIL_BACKEND=log writes them to the server log (dev only), smtp sends a real email."""
 import logging
+import smtplib
+from email.message import EmailMessage
 
-from app.api.settings import MAIL_BACKEND
+from app.api.errors import ApiError
+from app.api.settings import CODE_TTL_MINUTES, MAIL_BACKEND, MAIL_FROM, SMTP_HOST, SMTP_PASSWORD, SMTP_PORT, SMTP_TIMEOUT, SMTP_USER
 
 log = logging.getLogger(__name__)
 
 
+def _message(email: str, code: str) -> EmailMessage:
+    msg = EmailMessage()
+    msg["Subject"] = f"Код для входа: {code}"
+    msg["From"] = f"Customs Chatbot Assistant <{MAIL_FROM}>"
+    msg["To"] = email
+    msg.set_content(f"Ваш код для входа: {code}\n\nКод действует {CODE_TTL_MINUTES} минут. "
+                    "Если вы не запрашивали вход, просто проигнорируйте это письмо.")
+    return msg
+
+
 def send_code(email: str, code: str) -> None:
-    if MAIL_BACKEND != "log":
-        raise RuntimeError(f"mail backend {MAIL_BACKEND!r} is not built yet")
-    log.warning("sign-in code for %s: %s (MAIL_BACKEND=log, dev only)", email, code)
+    if MAIL_BACKEND == "log":
+        log.warning("sign-in code for %s: %s (MAIL_BACKEND=log, dev only)", email, code)
+        return
+    try:
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=SMTP_TIMEOUT) as smtp:
+            smtp.starttls()
+            smtp.login(SMTP_USER, SMTP_PASSWORD)
+            smtp.send_message(_message(email, code))
+    except (smtplib.SMTPException, OSError) as e:
+        log.error("sign-in email to %s failed: %s", email, e)
+        raise ApiError(502, "backend_error", "Не удалось отправить письмо, попробуйте позже") from None
