@@ -100,7 +100,11 @@ def test_smtp_sends_the_code(monkeypatch):
     FakeSMTP.sent, FakeSMTP.fail = [], False
     mail.send_code("ann@gmail.com", "123456")
     msg = FakeSMTP.sent[0]
-    assert msg["To"] == "ann@gmail.com" and "123456" in msg["Subject"] and "123456" in msg.get_content()
+    assert msg["To"] == "ann@gmail.com" and "123456" in msg["Subject"]
+    plain = msg.get_body(("plain",)).get_content()
+    html = msg.get_body(("html",)).get_content()
+    assert "123456" in plain.splitlines()  # the code alone on its own line
+    assert ">123456</p>" in html
 
 
 def test_smtp_failure_is_logged_and_reported(monkeypatch, caplog):

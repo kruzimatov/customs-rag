@@ -10,12 +10,20 @@ log = logging.getLogger(__name__)
 
 
 def _message(email: str, code: str) -> EmailMessage:
+    """Plain text plus matching HTML, the code alone on its own line: the shape Gmail's "Copy code" card looks for."""
     msg = EmailMessage()
-    msg["Subject"] = f"Код для входа: {code}"
+    msg["Subject"] = f"Код подтверждения: {code}"
     msg["From"] = f"Customs Chatbot Assistant <{MAIL_FROM}>"
     msg["To"] = email
-    msg.set_content(f"Ваш код для входа: {code}\n\nКод действует {CODE_TTL_MINUTES} минут. "
-                    "Если вы не запрашивали вход, просто проигнорируйте это письмо.")
+    note = f"Код действует {CODE_TTL_MINUTES} минут. Если вы не запрашивали вход, просто проигнорируйте это письмо."
+    msg.set_content(f"Ваш код подтверждения:\n\n{code}\n\n{note}\n")
+    msg.add_alternative(
+        '<div style="font-family:Arial,sans-serif;color:#111;max-width:480px">'
+        "<p>Ваш код подтверждения:</p>"
+        f'<p style="font-size:32px;font-weight:bold;letter-spacing:6px;margin:16px 0">{code}</p>'
+        f'<p style="color:#666;font-size:14px">{note}</p></div>',
+        subtype="html",
+    )
     return msg
 
 
