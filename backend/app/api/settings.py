@@ -24,6 +24,12 @@ GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
 GOOGLE_TIMEOUT = float(os.environ.get("GOOGLE_TIMEOUT", "10"))
 # Encrypts stored OpenRouter keys; required. Generate: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 KEY_ENCRYPTION_KEY = os.environ["KEY_ENCRYPTION_KEY"].encode()
+# Opens sealed requests (app/api/seal.py); empty turns sealing off. The matching public key goes to the web app's
+# VITE_SEAL_PUBLIC_KEY. Generate both: python -m app.api.seal_keys
+SEAL_PRIVATE_KEY = os.environ.get("SEAL_PRIVATE_KEY", "")
+# Shared with the web app's proxy (Vercel env PROXY_SECRET); set: every call but /health must carry it. Empty: open (dev).
+PROXY_SECRET = os.environ.get("PROXY_SECRET", "")
+MAX_BODY_BYTES = int(os.environ.get("MAX_BODY_BYTES", "65536"))
 APP_URL = os.environ.get("APP_URL", "http://localhost:5173").rstrip("/")  # the web app's origin; /api is served under it
 OPENROUTER_AUTH_URL = os.environ.get("OPENROUTER_AUTH_URL", "https://openrouter.ai/auth")
 OPENROUTER_TIMEOUT = float(os.environ.get("OPENROUTER_TIMEOUT", "10"))
@@ -40,3 +46,5 @@ if MAIL_BACKEND == "smtp" and not (SMTP_USER and SMTP_PASSWORD):
     raise RuntimeError("MAIL_BACKEND=smtp needs SMTP_USER and SMTP_PASSWORD")
 if bool(GOOGLE_CLIENT_ID) != bool(GOOGLE_CLIENT_SECRET):
     raise RuntimeError("set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither")
+if APP_ENV != "dev" and not PROXY_SECRET:
+    raise RuntimeError("PROXY_SECRET is required outside dev: without it anyone can call the API directly")

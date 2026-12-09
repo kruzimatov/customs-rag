@@ -9,8 +9,10 @@ from psycopg import sql
 
 from app import config
 from app.api import errors
+from app.api.gate import GateMiddleware
+from app.api.seal import SealMiddleware, load_private_key
 from app.api.routes import router
-from app.api.settings import APP_ENV, APP_URL
+from app.api.settings import APP_ENV, APP_URL, MAX_BODY_BYTES, PROXY_SECRET, SEAL_PRIVATE_KEY
 from app.db import pool
 from app.graph import ask, build, postgres_checkpointer
 from app.schemas import AskRequest, AskResponse
@@ -31,10 +33,15 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Customs regulations Q&A", lifespan=lifespan)
+DEV = APP_ENV == "dev"  # API docs only in dev
+app = FastAPI(title="Customs regulations Q&A", lifespan=lifespan,
+              docs_url="/docs" if DEV else None, redoc_url="/redoc" if DEV else None, openapi_url="/openapi.json" if DEV else None)
 errors.install(app)
+app.add_middleware(SealMiddleware, private_key=load_private_key(SEAL_PRIVATE_KEY))  # inside CORS: preflights are never sealed
 app.add_middleware(CORSMiddleware, allow_origins=[APP_URL], allow_credentials=True,  # only the web app may call with cookies
-                   allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Content-Type", "X-CSRF-Token"])
+                   allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Content-Type", "X-CSRF-Token", "X-Seal-Key"],
+                   expose_headers=["X-Sealed"])
+app.add_middleware(GateMiddleware, secret=PROXY_SECRET, max_body=MAX_BODY_BYTES)  # outermost: refused calls touch nothing
 app.include_router(router)
 
 

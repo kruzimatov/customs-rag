@@ -9,5 +9,6 @@ USER nobody
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=4)"
-# behind a reverse proxy: client IPs (sign-in limits) come from X-Forwarded-For
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+# client IPs (sign-in limits) come from the web app proxy's X-Client-IP, checked with PROXY_SECRET (app/api/gate.py);
+# X-Forwarded-For is written by the caller, so it is never trusted
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-proxy-headers"]
