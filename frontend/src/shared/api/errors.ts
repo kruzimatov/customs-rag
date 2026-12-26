@@ -12,6 +12,9 @@ const KNOWN: ReadonlySet<string> = new Set<ErrorCode>([
   'too_long',
   'not_found',
   'backend_error',
+  'forbidden',
+  'invalid_document',
+  'daily_limit',
 ])
 
 /** Every failed API call becomes an ApiError with a known code; the UI switches on `code`, never on text. */

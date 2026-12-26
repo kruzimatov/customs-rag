@@ -1,6 +1,7 @@
 import { delay, http, HttpResponse } from 'msw'
 import type { AskEvent, AskStage, Conversation, ErrorCode, Exchange, Message } from '@/shared/api'
 import { env } from '@/shared/config/env'
+import { adminHandlers } from './admin'
 import { db, newId, signIn } from './db'
 import { answerMessage, reply, type Reply } from './scenarios'
 
@@ -55,6 +56,7 @@ function answer(id: string, question: string): Exchange | Extract<Reply, { kind:
 }
 
 export const handlers = [
+  ...adminHandlers,
   http.get(url('/me'), () => (db.me ? HttpResponse.json(db.me) : unauthenticated())),
   http.patch(url('/me'), async ({ request }) => {
     if (!db.me) return unauthenticated()

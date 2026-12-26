@@ -23,7 +23,8 @@ export const demoUser: Me = {
   name: 'Демо',
   surname: 'Пользователь',
   avatar_url: null,
-  key: { connected: true, last4: 'a1b2' },
+  key: { connected: true, last4: 'a1b2', server: false },
+  role: 'admin',
   csrf_token: 'mock-csrf',
 }
 

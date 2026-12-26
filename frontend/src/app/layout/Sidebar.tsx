@@ -1,4 +1,4 @@
-import { MessageSquarePlus, Moon, PanelLeftClose, Settings, Sun } from 'lucide-react'
+import { MessageSquarePlus, Moon, PanelLeftClose, Settings, ShieldCheck, Sun } from 'lucide-react'
 import type { Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink } from 'react-router'
@@ -70,6 +70,21 @@ export function Sidebar({ onNavigate, onCollapse, collapseRef }: Props) {
         <h2 className="sr-only">{t('nav.history')}</h2>
         <ConversationList onNavigate={onNavigate} />
       </nav>
+      {me.role === 'admin' && (
+        <NavLink
+          to="/admin"
+          onClick={onNavigate}
+          className={({ isActive }) =>
+            cn(
+              'hover:bg-muted focus-visible:ring-ring/50 -mb-2 flex min-h-11 items-center gap-2.5 rounded-lg px-2 text-sm transition-colors outline-none focus-visible:ring-2',
+              isActive && 'bg-muted',
+            )
+          }
+        >
+          <ShieldCheck aria-hidden className="text-muted-foreground size-4" />
+          {t('nav.admin')}
+        </NavLink>
+      )}
       <div className="flex items-center gap-1">
         <NavLink
           to="/settings"

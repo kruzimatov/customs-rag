@@ -30,11 +30,12 @@ export function RequireAuth() {
   )
 }
 
-/** Asking needs a key; without one the user is sent to connect it first. */
+/** Asking needs a key, unless the server key answers (demo with a daily limit); otherwise connect one first. */
 export function RequireKey() {
   const me = useMe()
   const location = useLocation()
-  if (!me.data?.key.connected) return <Navigate to="/connect" replace state={{ from: location.pathname }} />
+  if (!me.data?.key.connected && !me.data?.key.server)
+    return <Navigate to="/connect" replace state={{ from: location.pathname }} />
   return <Outlet />
 }
 
@@ -43,6 +44,13 @@ export function RequireName() {
   const me = useMe()
   const location = useLocation()
   if (!me.data?.name) return <Navigate to="/welcome" replace state={{ from: location.pathname }} />
+  return <Outlet />
+}
+
+/** Admin screens; the server checks the role again on every call. */
+export function RequireAdmin() {
+  const me = useMe()
+  if (me.data?.role !== 'admin') return <Navigate to="/" replace />
   return <Outlet />
 }
 

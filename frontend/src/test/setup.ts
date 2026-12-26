@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest'
+import { resetAdmin } from '@/mocks/admin'
 import { resetDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
 
@@ -9,6 +10,7 @@ beforeEach(() => {
   sessionStorage.clear()
   localStorage.clear()
   resetDb()
+  resetAdmin()
 })
 afterEach(() => {
   cleanup()

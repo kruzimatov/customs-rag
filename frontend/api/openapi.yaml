@@ -225,6 +225,84 @@ paths:
       responses:
         '204': { description: Saved }
 
+  /admin/documents:
+    get:
+      summary: All acts with status, пункт count and live version
+      responses:
+        '200': { description: Acts, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/DocumentRow' } } } } }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      summary: Fetch a lex.uz link and save it as a draft version
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AddLink' } } }
+      responses:
+        '201': { description: Draft saved, content: { application/json: { schema: { $ref: '#/components/schemas/VersionInfo' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /admin/documents/{lexId}:
+    parameters: [{ $ref: '#/components/parameters/LexId' }]
+    get:
+      summary: One act and its version history
+      responses:
+        '200': { description: Act, content: { application/json: { schema: { $ref: '#/components/schemas/DocumentDetail' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /admin/documents/{lexId}/searchable:
+    parameters: [{ $ref: '#/components/parameters/LexId' }]
+    patch:
+      summary: Hide an act from search or show it again (never deleted)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/Searchable' } } }
+      responses:
+        '200': { description: Saved, content: { application/json: { schema: { $ref: '#/components/schemas/DocumentRow' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /admin/versions/{versionId}/preview:
+    parameters: [{ $ref: '#/components/parameters/VersionId' }]
+    get:
+      summary: The version's пункты compared with the live act, and warnings
+      responses:
+        '200': { description: Preview, content: { application/json: { schema: { $ref: '#/components/schemas/Preview' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /admin/versions/{versionId}/publish:
+    parameters: [{ $ref: '#/components/parameters/VersionId' }]
+    post:
+      summary: Make this version live in a background job (an older version = rollback)
+      responses:
+        '202': { description: Job started, content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /admin/jobs:
+    get:
+      summary: Recent jobs, newest first
+      responses:
+        '200': { description: Jobs, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Job' } } } } }
+  /admin/jobs/{jobId}:
+    parameters: [{ $ref: '#/components/parameters/JobId' }]
+    get:
+      summary: One job
+      responses:
+        '200': { description: Job, content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /admin/jobs/{jobId}/retry:
+    parameters: [{ $ref: '#/components/parameters/JobId' }]
+    post:
+      summary: Run a failed publish job again
+      responses:
+        '202': { description: New job, content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+  /admin/usage:
+    get:
+      summary: Questions and server-key cost per day
+      parameters: [{ name: days, in: query, schema: { type: integer, default: 30 } }]
+      responses:
+        '200': { description: Usage, content: { application/json: { schema: { $ref: '#/components/schemas/Usage' } } } }
+  /admin/feedback:
+    get:
+      summary: Thumbs-down and not-found answers with their question
+      responses:
+        '200': { description: Feedback, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/FeedbackRow' } } } } }
+
 components:
   securitySchemes:
     session:
@@ -233,6 +311,9 @@ components:
       name: session
 
   parameters:
+    LexId: { name: lexId, in: path, required: true, schema: { type: string } }
+    VersionId: { name: versionId, in: path, required: true, schema: { type: string } }
+    JobId: { name: jobId, in: path, required: true, schema: { type: string } }
     ConversationId:
       name: conversationId
       in: path
@@ -262,7 +343,7 @@ components:
 
     Me:
       type: object
-      required: [id, email, name, surname, avatar_url, key, csrf_token]
+      required: [id, email, name, surname, avatar_url, key, role, csrf_token]
       properties:
         id: { type: string }
         email: { type: string }
@@ -270,6 +351,7 @@ components:
         surname: { type: [string, 'null'] }
         avatar_url: { type: [string, 'null'] }
         key: { $ref: '#/components/schemas/KeyStatus' }
+        role: { type: string, enum: [user, admin], description: Admin screens are shown to admins; the server checks again }
         csrf_token: { type: string }
 
     Profile:
@@ -291,6 +373,7 @@ components:
       properties:
         connected: { type: boolean }
         last4: { type: [string, 'null'] }
+        server: { type: boolean, description: True when questions work without an own key (server key within a daily limit) }
 
     Conversation:
       type: object
@@ -421,6 +504,9 @@ components:
         - too_long
         - not_found
         - backend_error
+        - forbidden
+        - invalid_document
+        - daily_limit
 
     Error:
       type: object
@@ -428,3 +514,112 @@ components:
       properties:
         code: { $ref: '#/components/schemas/ErrorCode' }
         message: { type: string }
+
+    AddLink:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string, minLength: 10, maxLength: 500 }
+
+    Searchable:
+      type: object
+      required: [searchable]
+      properties:
+        searchable: { type: boolean }
+
+    DocumentRow:
+      type: object
+      required: [lex_id, title, status, searchable, chunk_count, version, updated_at]
+      properties:
+        lex_id: { type: string }
+        title: { type: string }
+        status: { type: string, description: in_force, repealed or unknown }
+        searchable: { type: boolean }
+        chunk_count: { type: integer }
+        version: { type: [integer, 'null'], description: Live version number }
+        updated_at: { type: [string, 'null'], format: date-time }
+
+    VersionInfo:
+      type: object
+      required: [id, lex_id, version, status, source, created_by, created_at, published_at]
+      properties:
+        id: { type: string }
+        lex_id: { type: string }
+        version: { type: integer }
+        status: { type: string, enum: [draft, published, superseded] }
+        source: { type: string, enum: [lex_url, docx, import] }
+        created_by: { type: [string, 'null'], description: Email }
+        created_at: { type: string, format: date-time }
+        published_at: { type: [string, 'null'], format: date-time }
+
+    DocumentDetail:
+      type: object
+      required: [document, versions]
+      properties:
+        document: { oneOf: [{ $ref: '#/components/schemas/DocumentRow' }, { type: 'null' }], description: Null for a new act with drafts only }
+        versions: { type: array, items: { $ref: '#/components/schemas/VersionInfo' } }
+
+    PreviewChunk:
+      type: object
+      required: [id, path, text, inferred, change]
+      properties:
+        id: { type: string }
+        path: { type: string }
+        text: { type: string }
+        inferred: { type: boolean }
+        change: { type: string, enum: [added, changed, same] }
+
+    Preview:
+      type: object
+      required: [version, title, status, entry_into_force, chunks, removed, warnings]
+      properties:
+        version: { $ref: '#/components/schemas/VersionInfo' }
+        title: { type: string }
+        status: { type: string }
+        entry_into_force: { type: [string, 'null'], format: date }
+        chunks: { type: array, items: { $ref: '#/components/schemas/PreviewChunk' } }
+        removed: { type: array, items: { type: string } }
+        warnings: { type: array, items: { type: string } }
+
+    Job:
+      type: object
+      required: [id, kind, version_id, lex_id, state, progress, error, created_by, created_at, started_at, finished_at]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [fetch, publish] }
+        version_id: { type: [string, 'null'] }
+        lex_id: { type: [string, 'null'] }
+        state: { type: string, enum: [queued, running, done, failed] }
+        progress: { type: integer }
+        error: { type: [string, 'null'] }
+        created_by: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+        started_at: { type: [string, 'null'], format: date-time }
+        finished_at: { type: [string, 'null'], format: date-time }
+
+    UsageDay:
+      type: object
+      required: [day, questions, cost_usd]
+      properties:
+        day: { type: string, format: date }
+        questions: { type: integer }
+        cost_usd: { type: number }
+
+    Usage:
+      type: object
+      required: [days, limit_usd]
+      properties:
+        days: { type: array, items: { $ref: '#/components/schemas/UsageDay' } }
+        limit_usd: { type: [number, 'null'] }
+
+    FeedbackRow:
+      type: object
+      required: [message_id, question, answer, status, feedback, comment, created_at]
+      properties:
+        message_id: { type: string }
+        question: { type: [string, 'null'] }
+        answer: { type: string }
+        status: { type: [string, 'null'] }
+        feedback: { type: [string, 'null'] }
+        comment: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }

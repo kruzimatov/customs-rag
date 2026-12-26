@@ -609,6 +609,430 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All acts with status, пункт count and live version */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Acts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentRow"][];
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /** Fetch a lex.uz link and save it as a draft version */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AddLink"];
+                };
+            };
+            responses: {
+                /** @description Draft saved */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VersionInfo"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/documents/{lexId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lexId: components["parameters"]["LexId"];
+            };
+            cookie?: never;
+        };
+        /** One act and its version history */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    lexId: components["parameters"]["LexId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Act */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentDetail"];
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/documents/{lexId}/searchable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lexId: components["parameters"]["LexId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Hide an act from search or show it again (never deleted) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    lexId: components["parameters"]["LexId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Searchable"];
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentRow"];
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/admin/versions/{versionId}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        /** The version's пункты compared with the live act, and warnings */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    versionId: components["parameters"]["VersionId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Preview */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Preview"];
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/versions/{versionId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make this version live in a background job (an older version = rollback) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    versionId: components["parameters"]["VersionId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Job started */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Job"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recent jobs, newest first */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Jobs */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Job"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/jobs/{jobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        /** One job */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    jobId: components["parameters"]["JobId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Job */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Job"];
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/jobs/{jobId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run a failed publish job again */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    jobId: components["parameters"]["JobId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description New job */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Job"];
+                    };
+                };
+                400: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Questions and server-key cost per day */
+        get: {
+            parameters: {
+                query?: {
+                    days?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Usage */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Usage"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Thumbs-down and not-found answers with their question */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Feedback */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FeedbackRow"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -630,6 +1054,11 @@ export interface components {
             surname: string | null;
             avatar_url: string | null;
             key: components["schemas"]["KeyStatus"];
+            /**
+             * @description Admin screens are shown to admins; the server checks again
+             * @enum {string}
+             */
+            role: "user" | "admin";
             csrf_token: string;
         };
         Profile: {
@@ -642,6 +1071,8 @@ export interface components {
         KeyStatus: {
             connected: boolean;
             last4: string | null;
+            /** @description True when questions work without an own key (server key within a daily limit) */
+            server?: boolean;
         };
         Conversation: {
             id: string;
@@ -723,10 +1154,104 @@ export interface components {
             comment?: string;
         };
         /** @enum {string} */
-        ErrorCode: "unauthenticated" | "csrf_failed" | "code_invalid" | "code_expired" | "key_missing" | "key_invalid" | "key_no_credit" | "rate_limited" | "too_long" | "not_found" | "backend_error";
+        ErrorCode: "unauthenticated" | "csrf_failed" | "code_invalid" | "code_expired" | "key_missing" | "key_invalid" | "key_no_credit" | "rate_limited" | "too_long" | "not_found" | "backend_error" | "forbidden" | "invalid_document" | "daily_limit";
         Error: {
             code: components["schemas"]["ErrorCode"];
             message: string;
+        };
+        AddLink: {
+            url: string;
+        };
+        Searchable: {
+            searchable: boolean;
+        };
+        DocumentRow: {
+            lex_id: string;
+            title: string;
+            /** @description in_force */
+            status: string;
+            searchable: boolean;
+            chunk_count: number;
+            /** @description Live version number */
+            version: number | null;
+            /** Format: date-time */
+            updated_at: string | null;
+        };
+        VersionInfo: {
+            id: string;
+            lex_id: string;
+            version: number;
+            /** @enum {string} */
+            status: "draft" | "published" | "superseded";
+            /** @enum {string} */
+            source: "lex_url" | "docx" | "import";
+            /** @description Email */
+            created_by: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            published_at: string | null;
+        };
+        DocumentDetail: {
+            /** @description Null for a new act with drafts only */
+            document: components["schemas"]["DocumentRow"] | null;
+            versions: components["schemas"]["VersionInfo"][];
+        };
+        PreviewChunk: {
+            id: string;
+            path: string;
+            text: string;
+            inferred: boolean;
+            /** @enum {string} */
+            change: "added" | "changed" | "same";
+        };
+        Preview: {
+            version: components["schemas"]["VersionInfo"];
+            title: string;
+            status: string;
+            /** Format: date */
+            entry_into_force: string | null;
+            chunks: components["schemas"]["PreviewChunk"][];
+            removed: string[];
+            warnings: string[];
+        };
+        Job: {
+            id: string;
+            /** @enum {string} */
+            kind: "fetch" | "publish";
+            version_id: string | null;
+            lex_id: string | null;
+            /** @enum {string} */
+            state: "queued" | "running" | "done" | "failed";
+            progress: number;
+            error: string | null;
+            created_by: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            started_at: string | null;
+            /** Format: date-time */
+            finished_at: string | null;
+        };
+        UsageDay: {
+            /** Format: date */
+            day: string;
+            questions: number;
+            cost_usd: number;
+        };
+        Usage: {
+            days: components["schemas"]["UsageDay"][];
+            limit_usd: number | null;
+        };
+        FeedbackRow: {
+            message_id: string;
+            question: string | null;
+            answer: string;
+            status: string | null;
+            feedback: string | null;
+            comment: string | null;
+            /** Format: date-time */
+            created_at: string;
         };
     };
     responses: {
@@ -741,6 +1266,9 @@ export interface components {
         };
     };
     parameters: {
+        LexId: string;
+        VersionId: string;
+        JobId: string;
         ConversationId: string;
     };
     requestBodies: never;
