@@ -1,7 +1,6 @@
-// Vercel Routing Middleware: proxies /api/* to the backend and adds the header that skips
-// free ngrok's browser warning, so it never shows, even on full-page jumps (Google sign-in).
-// ponytail: delete this file once the backend has its own domain; a plain rewrite in vercel.json does then.
-const BACKEND = 'https://reprise-contrite-shrank.ngrok-free.dev'
+// Vercel Routing Middleware: proxies /api/* to the backend (Vercel env BACKEND_URL, e.g. https://api.example.uz)
+// and adds the proxy secret, which a plain vercel.json rewrite cannot. The ngrok header is harmless elsewhere.
+const BACKEND = (process.env.BACKEND_URL ?? '').replace(/\/$/, '')
 
 export const config = { matcher: '/api/:path*' }
 
