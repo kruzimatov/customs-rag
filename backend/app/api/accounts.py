@@ -57,4 +57,5 @@ def open_session(store: Store, user: User) -> tuple[str, str]:
 
 def me(user: User, csrf: str) -> Me:
     key = KeyStatus(connected=user.key_last4 is not None, last4=user.key_last4)
-    return Me(id=user.id, email=user.email, name=user.name, surname=user.surname, avatar_url=user.avatar_url, key=key, csrf_token=csrf)
+    return Me(id=user.id, email=user.email, name=user.name, surname=user.surname, avatar_url=user.avatar_url, key=key, role=user.role,
+              csrf_token=csrf)

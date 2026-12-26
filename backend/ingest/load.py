@@ -46,33 +46,56 @@ ON CONFLICT (id) DO UPDATE SET
 # ponytail: only EMBED_COLUMN is reset when a chunk changes; other vector columns keep vectors of the old text
 
 
+def sync_doc(conn, doc, chunks):
+    """One act: upsert its document row and chunks, drop its chunks that are gone. The caller commits."""
+    conn.execute(UPSERT_DOC, {"searchable": True, **doc})  # the 25 Nov chunker has no searchable field
+    conn.execute("DELETE FROM chunks WHERE lex_id = %s AND NOT id = ANY(%s)", (doc["lex_id"], [c["id"] for c in chunks]))
+    with conn.cursor() as cur:
+        cur.executemany(UPSERT_CHUNK, chunks)
+
+
 def sync(conn, files):
     """Write documents and chunks; drop chunks that no longer exist in a file."""
     lex_ids = []
     for f in files:
         doc, chunks = chunk_file(f)
         lex_ids.append(doc["lex_id"])
-        conn.execute(UPSERT_DOC, {"searchable": True, **doc})  # the 25 Nov chunker has no searchable field
-        conn.execute(
-            "DELETE FROM chunks WHERE lex_id = %s AND NOT id = ANY(%s)", (doc["lex_id"], [c["id"] for c in chunks])
-        )
-        with conn.cursor() as cur:
-            cur.executemany(UPSERT_CHUNK, chunks)
+        sync_doc(conn, doc, chunks)
     conn.commit()
     # documents whose file was removed stay in the DB; delete them by lex_id
     return lex_ids
 
 
-def embed_missing(conn, lex_ids, yes):
+def _missing(conn, lex_ids):
     col = sql.Identifier(config.EMBED_COLUMN)
     rows = conn.execute(
         sql.SQL("SELECT id, path, text FROM chunks WHERE {} IS NULL AND lex_id = ANY(%s) ORDER BY id").format(col),
         (lex_ids,),
     ).fetchall()
-    texts = [embed_text({"path": path, "text": text}) for _, path, text in rows]
+    return col, rows, [embed_text({"path": path, "text": text}) for _, path, text in rows]
+
+
+def _embedder():
+    if config.EMBED_PROVIDER == "local":
+        return embed_local.encode
+    if config.EMBED_PROVIDER == "gemini":
+        return embed_gemini.documents
+    return OpenAIEmbeddings(model=config.EMBED_MODEL, dimensions=config.EMBED_DIMENSIONS).embed_documents
+
+
+def embed_in_transaction(conn, lex_ids):
+    """Embed these acts' chunks that have no vector, inside the caller's open transaction (admin publish:
+    chunks and vectors are committed together or not at all). No prompt: the caller approved the cost."""
+    col, rows, texts = _missing(conn, lex_ids)
+    _save(conn, col, rows, texts, _embedder(), commit=False)
+    return len(rows)
+
+
+def embed_missing(conn, lex_ids, yes):
+    col, rows, texts = _missing(conn, lex_ids)
     if config.EMBED_PROVIDER == "local":
         print(f"{len(rows)} chunks to embed locally ({config.EMBED_MODEL} into {config.EMBED_COLUMN})")
-        _save(conn, col, rows, texts, embed_local.encode)
+        _save(conn, col, rows, texts, _embedder())
         return
     if config.EMBED_PROVIDER == "gemini":
         piece_count = sum(len(embed_gemini.pieces(text)) for text in texts)
@@ -80,18 +103,17 @@ def embed_missing(conn, lex_ids, yes):
               f"{piece_count - len(rows)} additional long-text pieces")
         if not rows or (not yes and input("Embed now? This is a paid Google API call. [y/N] ").strip().lower() != "y"):
             return
-        _save(conn, col, rows, texts, embed_gemini.documents)
+        _save(conn, col, rows, texts, _embedder())
         return
     enc = tiktoken.encoding_for_model(config.EMBED_MODEL)
     print(f"{len(rows)} chunks to embed, {sum(len(enc.encode(t)) for t in texts)} tokens "
           f"({config.EMBED_MODEL} into {config.EMBED_COLUMN})")
     if not rows or (not yes and input("Embed now? This is a paid API call. [y/N] ").strip().lower() != "y"):
         return
-    model = OpenAIEmbeddings(model=config.EMBED_MODEL, dimensions=config.EMBED_DIMENSIONS)
-    _save(conn, col, rows, texts, model.embed_documents)
+    _save(conn, col, rows, texts, _embedder())
 
 
-def _save(conn, col, rows, texts, embed):
+def _save(conn, col, rows, texts, embed, commit=True):
     for i in range(0, len(rows), BATCH):
         vectors = embed(texts[i : i + BATCH])
         with conn.cursor() as cur:
@@ -99,8 +121,9 @@ def _save(conn, col, rows, texts, embed):
                 sql.SQL("UPDATE chunks SET {} = %s WHERE id = %s").format(col),
                 [(np.array(v), r[0]) for v, r in zip(vectors, rows[i : i + BATCH], strict=True)],
             )
-        conn.commit()  # each batch is saved, so a crash loses at most one batch
-        print(f"embedded {min(i + BATCH, len(rows))}/{len(rows)}")
+        if commit:  # CLI: each batch is saved, so a crash loses at most one batch
+            conn.commit()
+            print(f"embedded {min(i + BATCH, len(rows))}/{len(rows)}")
 
 
 def main():

@@ -1,5 +1,6 @@
 """All SQL of API v1 (tables in sql/app.sql). Tests use tests/fake_store.py with the same methods."""
 from datetime import datetime
+from typing import Literal
 
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
@@ -17,6 +18,7 @@ class User(BaseModel):
     surname: str | None
     avatar_url: str | None
     key_last4: str | None
+    role: Literal["user", "admin"] = "user"
 
 
 class Code(BaseModel):
@@ -26,7 +28,7 @@ class Code(BaseModel):
     sent_at: datetime
 
 
-USER_COLS = "u.id, u.email, u.name, u.surname, u.avatar_url, u.key_last4"
+USER_COLS = "u.id, u.email, u.name, u.surname, u.avatar_url, u.key_last4, u.role"
 MESSAGE_COLS = "id, role, created_at, status, text, sentences, citations, feedback"
 # path without the act title in front: the UI shows the title on its own line
 CITATION_SQL = """

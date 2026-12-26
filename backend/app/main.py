@@ -11,6 +11,8 @@ from app import config
 from app.api import errors
 from app.api.gate import GateMiddleware
 from app.api.seal import SealMiddleware, load_private_key
+from app.api.admin import router as admin_router
+from app.api.deps import get_admin_store
 from app.api.routes import router
 from app.api.settings import APP_ENV, APP_URL, MAX_BODY_BYTES, PROXY_SECRET, SEAL_PRIVATE_KEY
 from app.db import pool
@@ -29,6 +31,8 @@ async def lifespan(app: FastAPI):
         raise RuntimeError(f"{missing} chunks have no {config.EMBED_COLUMN} vector; run the embed step first")
     with pool.connection() as conn:  # API v1 tables; every statement is IF NOT EXISTS
         conn.execute(APP_SQL.read_text())
+    if failed := get_admin_store().fail_unfinished_jobs():
+        log.warning("%d admin jobs were cut off by the last restart; marked failed", failed)
     app.state.graph = build(postgres_checkpointer())
     yield
 
@@ -43,6 +47,7 @@ app.add_middleware(CORSMiddleware, allow_origins=[APP_URL], allow_credentials=Tr
                    expose_headers=["X-Sealed"])
 app.add_middleware(GateMiddleware, secret=PROXY_SECRET, max_body=MAX_BODY_BYTES)  # outermost: refused calls touch nothing
 app.include_router(router)
+app.include_router(admin_router)
 
 
 @app.get("/health")

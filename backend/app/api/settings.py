@@ -35,6 +35,7 @@ OPENROUTER_AUTH_URL = os.environ.get("OPENROUTER_AUTH_URL", "https://openrouter.
 OPENROUTER_TIMEOUT = float(os.environ.get("OPENROUTER_TIMEOUT", "10"))
 ASK_LIMIT = (int(os.environ.get("ASK_LIMIT_COUNT", "10")), int(os.environ.get("ASK_LIMIT_SECONDS", "60")))  # questions per user
 AUTH_LIMIT = (int(os.environ.get("AUTH_LIMIT_COUNT", "20")), int(os.environ.get("AUTH_LIMIT_SECONDS", "600")))  # sign-in calls per IP
+DAY_TIMEZONE = os.environ.get("DAY_TIMEZONE", "Asia/Tashkent")  # where a day starts for usage and the daily limit
 NEW_CHAT_TITLE = "Новый чат"
 TITLE_CHARS = int(os.environ.get("TITLE_CHARS", "60"))  # a chat is named after its first question, cut to this length
 

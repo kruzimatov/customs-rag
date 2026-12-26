@@ -226,9 +226,13 @@ def _punkt_headings(lines):
 
 
 def _walk(path):
-    lines = Path(path).read_text(encoding="utf-8").splitlines()
+    return _walk_text(Path(path).read_text(encoding="utf-8"), Path(path).name)
+
+
+def _walk_text(markdown, file):
+    lines = markdown.splitlines()
     doc, start = parse_header(lines)
-    doc["file"] = Path(path).name
+    doc["file"] = file
     w = _Walker(doc)
     for line in _punkt_headings(lines[start:]):
         w.line(line)
@@ -245,7 +249,15 @@ def file_units(path):
 
 
 def chunk_file(path):
-    doc, w = _walk(path)
+    return _numbered(*_walk(path))
+
+
+def chunk_text(markdown, file):
+    """chunk_file for Markdown held in memory (admin preview and publish)."""
+    return _numbered(*_walk_text(markdown, file))
+
+
+def _numbered(doc, w):
     seen = Counter()
     for c in w.chunks:
         seen[c["id"]] += 1

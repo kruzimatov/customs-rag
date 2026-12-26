@@ -20,9 +20,8 @@ from ingest.chunker import parse_header
 INSERT = """
 INSERT INTO document_versions (id, lex_id, version, markdown, sha256, status, source, created_by, created_at, published_at)
 VALUES (%(id)s, %(lex_id)s, %(version)s, %(markdown)s, %(sha256)s, %(status)s, %(source)s, %(created_by)s,
-        %(created_at)s, %(published_at)s)
-ON CONFLICT (lex_id, version) DO NOTHING
-"""
+        %(created_at)s, %(published_at)s)"""
+IMPORT = INSERT + " ON CONFLICT (lex_id, version) DO NOTHING"
 
 
 class Version(BaseModel):
@@ -50,7 +49,7 @@ def import_folder(conn: psycopg.Connection, folder: Path) -> int:
     rows = [version_of(f.read_text(encoding="utf-8"), 1, "published", "import").model_dump()
             for f in sorted(folder.glob("*.md"))]
     with conn.cursor() as cur:
-        cur.executemany(INSERT, rows)
+        cur.executemany(IMPORT, rows)
     conn.commit()
     return len(rows)
 

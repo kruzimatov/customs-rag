@@ -8,6 +8,7 @@ from fastapi import Depends, Request, Response
 
 from app.api import limits
 from app.api.accounts import token_hash
+from app.api.admin_store import AdminStore
 from app.api.chat import Rag
 from app.api.errors import ApiError
 from app.api.settings import COOKIE_SECURE, SESSION_DAYS
@@ -17,6 +18,7 @@ from app.db import pool
 COOKIE = "session"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 _store = Store(pool)
+_admin_store = AdminStore(pool)
 
 
 def get_store() -> Store:
@@ -63,6 +65,19 @@ def limit_ask(session: Annotated[Session, Depends(current_session)]) -> None:
     limits.ask.hit(session.user.id)
 
 
+def admin_session(session: Annotated[Session, Depends(current_session)]) -> Session:
+    """The signed-in user, only if an admin; the server check behind every /admin route."""
+    if session.user.role != "admin":
+        raise ApiError(403, "forbidden", "Доступ только для администратора")
+    return session
+
+
+def get_admin_store() -> AdminStore:
+    return _admin_store
+
+
 StoreDep = Annotated[Store, Depends(get_store)]
 RagDep = Annotated[Rag, Depends(get_rag)]
 SessionDep = Annotated[Session, Depends(current_session)]
+AdminDep = Annotated[Session, Depends(admin_session)]
+AdminStoreDep = Annotated[AdminStore, Depends(get_admin_store)]

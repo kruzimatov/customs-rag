@@ -11,7 +11,7 @@ AnswerStatus = Literal["answered", "not_found", "clarification_needed"]
 Rating = Literal["up", "down"]
 ErrorCode = Literal[
     "unauthenticated", "csrf_failed", "code_invalid", "code_expired", "key_missing", "key_invalid",
-    "key_no_credit", "rate_limited", "too_long", "not_found", "backend_error",
+    "key_no_credit", "rate_limited", "too_long", "not_found", "backend_error", "forbidden", "invalid_document",
 ]
 
 
@@ -44,6 +44,7 @@ class Me(BaseModel):
     surname: str | None
     avatar_url: str | None
     key: KeyStatus
+    role: Literal["user", "admin"]
     csrf_token: str
 
 
