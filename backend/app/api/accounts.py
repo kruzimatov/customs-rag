@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 from app.api import mail
 from app.api.errors import ApiError
 from app.api.schemas import KeyStatus, Me
-from app.api.settings import APP_SECRET, CODE_MAX_TRIES, CODE_RESEND_SECONDS, CODE_TTL_MINUTES, SESSION_DAYS
+from app.api.settings import APP_SECRET, CODE_MAX_TRIES, CODE_RESEND_SECONDS, CODE_TTL_MINUTES, SERVER_KEY, SESSION_DAYS
 from app.api.store import Store, User
 
 
@@ -56,6 +56,6 @@ def open_session(store: Store, user: User) -> tuple[str, str]:
 
 
 def me(user: User, csrf: str) -> Me:
-    key = KeyStatus(connected=user.key_last4 is not None, last4=user.key_last4)
+    key = KeyStatus(connected=user.key_last4 is not None, last4=user.key_last4, server=SERVER_KEY)
     return Me(id=user.id, email=user.email, name=user.name, surname=user.surname, avatar_url=user.avatar_url, key=key, role=user.role,
               csrf_token=csrf)

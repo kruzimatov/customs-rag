@@ -258,11 +258,12 @@ def postgres_checkpointer():
 STAGES = {"rewrite": "understand", "retrieve": "search", "decide": "select", "generate": "write", "verify": "check"}
 
 
-def ask(graph, question, conversation_id, on_stage=None):
+def ask(graph, question, conversation_id, on_stage=None, callbacks=None):
     """Runs one turn. on_stage(stage) is called as each step in STAGES starts (shown to the user while they wait)."""
     out = None
     turn = {"messages": [HumanMessage(question)]}
-    for mode, chunk in graph.stream(turn, {"configurable": {"thread_id": conversation_id}}, stream_mode=["tasks", "values"]):
+    for mode, chunk in graph.stream(turn, {"configurable": {"thread_id": conversation_id}, "callbacks": callbacks},
+                                    stream_mode=["tasks", "values"]):
         if mode == "values":
             out = chunk  # the last one is the final state, as invoke returns it
         elif on_stage and "input" in chunk and chunk["name"] in STAGES:  # a task start event has the input, not the result

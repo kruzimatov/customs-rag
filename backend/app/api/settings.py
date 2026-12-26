@@ -35,6 +35,10 @@ OPENROUTER_AUTH_URL = os.environ.get("OPENROUTER_AUTH_URL", "https://openrouter.
 OPENROUTER_TIMEOUT = float(os.environ.get("OPENROUTER_TIMEOUT", "10"))
 ASK_LIMIT = (int(os.environ.get("ASK_LIMIT_COUNT", "10")), int(os.environ.get("ASK_LIMIT_SECONDS", "60")))  # questions per user
 AUTH_LIMIT = (int(os.environ.get("AUTH_LIMIT_COUNT", "20")), int(os.environ.get("AUTH_LIMIT_SECONDS", "600")))  # sign-in calls per IP
+# Users without their own OpenRouter key ask on the server key (OPENROUTER_API_KEY) until today's cost reaches this.
+# 0 turns the server key off for questions: every user must connect a key. Also set a credit limit on the key itself.
+DAILY_LIMIT_USD = float(os.environ.get("DAILY_LIMIT_USD", "0"))
+SERVER_KEY = DAILY_LIMIT_USD > 0
 DAY_TIMEZONE = os.environ.get("DAY_TIMEZONE", "Asia/Tashkent")  # where a day starts for usage and the daily limit
 NEW_CHAT_TITLE = "Новый чат"
 TITLE_CHARS = int(os.environ.get("TITLE_CHARS", "60"))  # a chat is named after its first question, cut to this length
@@ -47,5 +51,7 @@ if MAIL_BACKEND == "smtp" and not (SMTP_USER and SMTP_PASSWORD):
     raise RuntimeError("MAIL_BACKEND=smtp needs SMTP_USER and SMTP_PASSWORD")
 if bool(GOOGLE_CLIENT_ID) != bool(GOOGLE_CLIENT_SECRET):
     raise RuntimeError("set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither")
+if SERVER_KEY and not os.environ.get(app.config.OPENROUTER_API_KEY_ENV):
+    raise RuntimeError(f"DAILY_LIMIT_USD is set but {app.config.OPENROUTER_API_KEY_ENV} is empty: there is no server key")
 if APP_ENV != "dev" and not PROXY_SECRET:
     raise RuntimeError("PROXY_SECRET is required outside dev: without it anyone can call the API directly")

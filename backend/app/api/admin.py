@@ -6,6 +6,7 @@ from app.api.admin_schemas import (AddLink, DocumentDetail, DocumentRow, Feedbac
                                    VersionInfo)
 from app.api.deps import AdminDep, AdminStoreDep
 from app.api.errors import ApiError
+from app.api.settings import DAILY_LIMIT_USD
 
 router = APIRouter(prefix="/api/v1/admin")
 
@@ -66,7 +67,7 @@ def retry_job(job_id: str, session: AdminDep, store: AdminStoreDep) -> Job:
 
 @router.get("/usage")
 def usage(_: AdminDep, store: AdminStoreDep, days: int = 30) -> Usage:
-    return Usage(days=store.usage(min(max(days, 1), 365)), limit_usd=None)
+    return Usage(days=store.usage(min(max(days, 1), 365)), limit_usd=DAILY_LIMIT_USD or None)
 
 
 @router.get("/feedback")

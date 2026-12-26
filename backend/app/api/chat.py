@@ -13,7 +13,8 @@ from app import graph, keys
 from app.api import openrouter
 from app.api.errors import ApiError
 from app.api.schemas import Exchange, Message
-from app.api.settings import TITLE_CHARS
+from app.api.cost import CostMeter
+from app.api.settings import DAILY_LIMIT_USD, SERVER_KEY, TITLE_CHARS
 from app.api.store import Store
 from app.state import Sentence
 
@@ -35,8 +36,8 @@ class Rag:
     def __init__(self, compiled):
         self.compiled = compiled
 
-    def ask(self, question: str, conversation_id: str, on_stage=None) -> dict:
-        return graph.ask(self.compiled, question, conversation_id, on_stage)
+    def ask(self, question: str, conversation_id: str, on_stage=None, callbacks=None) -> dict:
+        return graph.ask(self.compiled, question, conversation_id, on_stage, callbacks)
 
     def forget(self, conversation_id: str) -> None:
         self.compiled.checkpointer.delete_thread(conversation_id)
@@ -51,13 +52,18 @@ def ask(store: Store, rag: Rag, user_id: str, conversation_id: str, question: st
         cancelled: threading.Event | None = None) -> Exchange:
     encrypted = _ready(store, user_id, conversation_id)
     asked_at = datetime.now(UTC)
-    token = keys.user_key.set(openrouter.decrypt(encrypted))
+    meter = CostMeter()
+    # no own key: None here makes keys.openrouter() fall back to the server key in .env
+    token = keys.user_key.set(openrouter.decrypt(encrypted) if encrypted else None)
     try:
-        r = rag.ask(question, conversation_id, on_stage)
+        r = rag.ask(question, conversation_id, on_stage, [meter])
     except Cancelled:
         raise
     except openai.APIStatusError as e:
-        log.warning("OpenRouter answered %s for conversation %s", e.status_code, conversation_id)
+        log.warning("OpenRouter answered %s for conversation %s (server key: %s)", e.status_code, conversation_id,
+                    encrypted is None)
+        if encrypted is None and e.status_code in (401, 402):  # the server key itself is out of credit or revoked
+            raise _limit() from None
         raise (ApiError(*KEY_ERRORS[e.status_code]) if e.status_code in KEY_ERRORS else _failed()) from None
     except Exception:
         log.exception("graph failed for conversation %s", conversation_id)
@@ -75,18 +81,30 @@ def ask(store: Store, rag: Rag, user_id: str, conversation_id: str, question: st
                 sentences=[], citations=[], feedback=None)
     a = Message(id=str(uuid.uuid4()), role="assistant", created_at=datetime.now(UTC), status=r["status"],
                 text=r["text"], sentences=sentences, citations=citations, feedback=None)
-    conversation = store.add_exchange(conversation_id, q, a, title_of(question))
+    # cost is stored only when the server key paid: it is what the daily limit counts
+    conversation = store.add_exchange(conversation_id, q, a, title_of(question),
+                                      meter.total() if encrypted is None else None)
     return Exchange(question=q, answer=a, conversation=conversation)
 
 
-def _ready(store: Store, user_id: str, conversation_id: str) -> bytes:
-    """The user's encrypted key, once the chat is theirs and a key is connected."""
+def _ready(store: Store, user_id: str, conversation_id: str) -> bytes | None:
+    """The user's encrypted key once the chat is theirs; None means the server key pays (only with a daily limit)."""
     if store.conversation(user_id, conversation_id) is None:
         raise ApiError(404, "not_found", "Чат не найден")
     encrypted = store.key(user_id)
-    if encrypted is None:
+    if encrypted is not None:
+        return encrypted
+    if not SERVER_KEY:
         raise ApiError(400, "key_missing", "Подключите ключ OpenRouter")
-    return encrypted
+    # ponytail: questions running at the same moment can pass the check together and overshoot by a few cents;
+    # the credit limit set on the key in OpenRouter is the hard stop
+    if store.server_cost_today() >= DAILY_LIMIT_USD:
+        raise _limit()
+    return None
+
+
+def _limit() -> ApiError:
+    return ApiError(429, "daily_limit", "Дневной лимит демо исчерпан, подключите свой ключ OpenRouter или зайдите завтра")
 
 
 def ask_stream(store: Store, rag: Rag, user_id: str, conversation_id: str, question: str,

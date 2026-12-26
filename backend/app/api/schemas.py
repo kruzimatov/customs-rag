@@ -11,7 +11,7 @@ AnswerStatus = Literal["answered", "not_found", "clarification_needed"]
 Rating = Literal["up", "down"]
 ErrorCode = Literal[
     "unauthenticated", "csrf_failed", "code_invalid", "code_expired", "key_missing", "key_invalid",
-    "key_no_credit", "rate_limited", "too_long", "not_found", "backend_error", "forbidden", "invalid_document",
+    "key_no_credit", "rate_limited", "too_long", "not_found", "backend_error", "forbidden", "invalid_document", "daily_limit",
 ]
 
 
@@ -35,6 +35,7 @@ class KeyInput(BaseModel):
 class KeyStatus(BaseModel):
     connected: bool
     last4: str | None
+    server: bool = False  # no own key needed: the server key answers within the daily limit
 
 
 class Me(BaseModel):

@@ -9,7 +9,7 @@ import httpx
 import openai
 
 from app import keys
-from app.api import limits, openrouter
+from app.api import chat, limits, openrouter
 from app.api.deps import get_rag, get_store
 from app.api.schemas import Citation
 from app.api.settings import CODE_MAX_TRIES, NEW_CHAT_TITLE
@@ -30,7 +30,7 @@ class FakeRag:
         self.forgotten: list[str] = []
         self.keys_seen: list[str | None] = []
 
-    def ask(self, question, conversation_id, on_stage=None):
+    def ask(self, question, conversation_id, on_stage=None, callbacks=None):
         for stage in ("understand", "search") if on_stage else ():
             on_stage(stage)
         self.keys_seen.append(keys.user_key.get())
@@ -72,7 +72,7 @@ def test_email_sign_in_sets_an_http_only_session(env, caplog):
     client, store, _ = env
     r = sign_in(client, caplog)
     me = r.json()
-    assert me["email"] == EMAIL.lower() and me["key"] == {"connected": False, "last4": None}
+    assert me["email"] == EMAIL.lower() and me["key"] == {"connected": False, "last4": None, "server": False}
     cookie = r.headers["set-cookie"]
     assert "HttpOnly" in cookie and "SameSite=lax" in cookie and "Path=/api" in cookie
     assert client.get(f"{V1}/me").json()["id"] == me["id"]
@@ -213,11 +213,11 @@ def test_pasted_key_is_checked_stored_encrypted_and_removable(env, caplog, monke
     _openrouter_answers(monkeypatch, 401)
     assert client.put(f"{V1}/openrouter/key", json={"key": USER_KEY}).json()["code"] == "key_invalid"
     _openrouter_answers(monkeypatch, 200)
-    assert client.put(f"{V1}/openrouter/key", json={"key": f" {USER_KEY} "}).json() == {"connected": True, "last4": "cdef"}
+    assert client.put(f"{V1}/openrouter/key", json={"key": f" {USER_KEY} "}).json() == {"connected": True, "last4": "cdef", "server": False}
     assert USER_KEY.encode() not in store.keys[me["id"]] and openrouter.decrypt(store.keys[me["id"]]) == USER_KEY
     assert client.get(f"{V1}/me").json()["key"]["last4"] == "cdef"
     assert client.delete(f"{V1}/openrouter/key").status_code == 204
-    assert client.get(f"{V1}/me").json()["key"] == {"connected": False, "last4": None} and store.keys[me["id"]] is None
+    assert client.get(f"{V1}/me").json()["key"] == {"connected": False, "last4": None, "server": False} and store.keys[me["id"]] is None
 
 
 def test_openrouter_connect_round_trip(env, caplog, monkeypatch):
@@ -332,7 +332,7 @@ def test_stopped_question_ends_before_the_next_step_and_saves_nothing(env, caplo
     reply, rag.reply = rag.reply, None
     stop = threading.Event()
 
-    def hang_up_mid_run(question, conversation_id, on_stage=None):
+    def hang_up_mid_run(question, conversation_id, on_stage=None, callbacks=None):
         on_stage("understand")
         stop.set()  # the model call in flight finishes, but its answer is dropped
         return reply
@@ -341,3 +341,26 @@ def test_stopped_question_ends_before_the_next_step_and_saves_nothing(env, caplo
     lines = list(chat.ask_stream(store, rag, user, cid, "Вопрос", stop))
     assert [line for line in lines if '"done"' in line or '"error"' in line] == []
     assert store.messages(cid) == []
+
+
+def test_server_key_answers_within_the_daily_limit(env, caplog, monkeypatch):
+    client, store, rag = env
+    monkeypatch.setattr(chat, "SERVER_KEY", True)
+    monkeypatch.setattr(chat, "DAILY_LIMIT_USD", 0.01)
+    sign_in(client, caplog)  # no own key
+    cid = client.post(f"{V1}/conversations").json()["id"]
+    assert client.post(f"{V1}/conversations/{cid}/messages", json={"question": "Вопрос"}).status_code == 200
+    assert rag.keys_seen == [None], "no user key set: the server key in .env pays"
+    store.costs.append(0.01)  # today's server spend reaches the limit
+    r = client.post(f"{V1}/conversations/{cid}/messages", json={"question": "Ещё"})
+    assert (r.status_code, r.json()["code"]) == (429, "daily_limit")
+
+
+def test_cost_meter_sums_openrouter_cost():
+    from langchain_core.outputs import LLMResult
+
+    from app.api.cost import CostMeter
+    meter = CostMeter()
+    for usage in ({"cost": 0.002}, {"cost": 0.0005}, {}):
+        meter.on_llm_end(LLMResult(generations=[], llm_output={"token_usage": usage}))
+    assert round(meter.total(), 6) == 0.0025 and meter.unpriced == 1

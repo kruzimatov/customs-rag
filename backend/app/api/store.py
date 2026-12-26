@@ -7,7 +7,7 @@ from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel
 
-from app.api.settings import NEW_CHAT_TITLE
+from app.api.settings import DAY_TIMEZONE, NEW_CHAT_TITLE
 from app.api.schemas import Citation, Conversation, Message, Rating
 
 
@@ -136,7 +136,8 @@ class Store:
                          (conversation_id,))
         return [Message(**r) for r in rows]
 
-    def add_exchange(self, conversation_id: str, question: Message, answer: Message, title: str) -> Conversation:
+    def add_exchange(self, conversation_id: str, question: Message, answer: Message, title: str,
+                     cost_usd: float | None = None) -> Conversation:
         """Saves both messages and moves the chat to the top in one transaction.
 
         A chat still named NEW_CHAT_TITLE takes `title` (ponytail: a user who renames a chat to exactly that name
@@ -147,10 +148,17 @@ class Store:
                             (conversation_id, m.id, m.role, m.created_at, m.status, m.text,
                              Jsonb([s.model_dump() for s in m.sentences]),
                              Jsonb([c.model_dump(mode="json") for c in m.citations]), m.feedback))
+            cur.execute("UPDATE messages SET cost_usd = %s WHERE id = %s", (cost_usd, answer.id))
             row = cur.execute("""UPDATE conversations SET updated_at = %s,
                 title = CASE WHEN title = %s THEN %s ELSE title END WHERE id = %s RETURNING id, title, updated_at""",
                               (answer.created_at, NEW_CHAT_TITLE, title, conversation_id)).fetchone()
         return Conversation(**row)
+
+    def server_cost_today(self) -> float:
+        """What the server key paid today (DAY_TIMEZONE); only server-key answers carry a cost."""
+        return self._one("""SELECT coalesce(sum(cost_usd), 0)::float AS usd FROM messages
+            WHERE created_at >= (date_trunc('day', now() AT TIME ZONE %s) AT TIME ZONE %s)""",
+                         (DAY_TIMEZONE, DAY_TIMEZONE))["usd"]
 
     def set_feedback(self, user_id: str, message_id: str, rating: Rating, comment: str | None) -> bool:
         return self._run("""UPDATE messages m SET feedback = %s, feedback_comment = %s FROM conversations c

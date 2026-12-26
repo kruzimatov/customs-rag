@@ -15,6 +15,7 @@ class FakeStore:
         self.msgs: dict[str, list[Message]] = {}
         self.keys: dict[str, bytes | None] = {}
         self.corpus = corpus or {}
+        self.costs: list[float | None] = []  # cost_usd of each saved answer
 
     def get_code(self, email):
         return self.codes.get(email)
@@ -98,13 +99,17 @@ class FakeStore:
     def messages(self, conversation_id):
         return list(self.msgs.get(conversation_id, []))
 
-    def add_exchange(self, conversation_id, question, answer, title):
+    def add_exchange(self, conversation_id, question, answer, title, cost_usd=None):
+        self.costs.append(cost_usd)
         self.msgs.setdefault(conversation_id, []).extend([question, answer])
         c = self.chats[conversation_id][1]
         c.updated_at = answer.created_at
         if c.title == NEW_CHAT_TITLE:
             c.title = title
         return c
+
+    def server_cost_today(self):
+        return sum(c or 0 for c in self.costs)
 
     def set_feedback(self, user_id, message_id, rating, comment):
         for cid, (uid, _) in self.chats.items():
