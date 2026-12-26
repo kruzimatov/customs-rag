@@ -39,5 +39,5 @@ def test_uzbek_link_follows_to_russian_page(monkeypatch):
 def test_page_without_russian_text_is_a_clear_error(monkeypatch):
     pages = {"/ru/docs/1": UZ, "/ru/docs/2": "<title>x</title>", "/ru/actinfo/card1/2": CARD}
     monkeypatch.setattr(lex_fetch, "get", pages.__getitem__)
-    with pytest.raises(LexError, match="no Russian text"):
+    with pytest.raises(LexError, match="нет русского текста"):
         fetch("https://lex.uz/docs/1")

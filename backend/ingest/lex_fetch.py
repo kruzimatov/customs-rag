@@ -27,7 +27,7 @@ class LexError(ValueError):
 def lex_id_of(url: str) -> str:
     m = re.fullmatch(r"https?://(?:www\.)?lex\.uz/(?:\w\w/)?docs/(\d+)/?(?:[?#].*)?", url.strip())
     if not m:
-        raise LexError("Not a lex.uz document link (expected https://lex.uz/docs/<number>)")
+        raise LexError("Это не ссылка на документ lex.uz (нужно https://lex.uz/docs/<номер>)")
     return m[1]
 
 
@@ -37,7 +37,7 @@ def get(path: str) -> str:
         with urllib.request.urlopen(req, timeout=config.LEX_TIMEOUT) as r:
             return r.read().decode("utf-8")
     except OSError as e:  # URLError, HTTPError and timeouts are all OSError
-        raise LexError(f"lex.uz did not return {path} ({e}); if the server cannot reach lex.uz, upload a Word file") from e
+        raise LexError(f"lex.uz не ответил на {path} ({e}); если сервер не видит lex.uz, загрузите файл Word") from e
 
 
 def card(raw: str) -> tuple[str, str]:
@@ -59,7 +59,7 @@ def fetch(url: str) -> tuple[str, str]:
     try:
         text = markdown(page, lex_id, date.today().isoformat(), *status_entry)
     except ValueError:
-        raise LexError(f"lex.uz has no Russian text for act {lex_id} yet; upload a Word file instead") from None
+        raise LexError(f"На lex.uz пока нет русского текста акта {lex_id}; загрузите его файлом Word") from None
     return lex_id, text
 
 

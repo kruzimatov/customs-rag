@@ -32,7 +32,7 @@ def add_markdown(store: AdminStore, user_id: str, markdown: str, source: str) ->
     try:
         lex_id = parse_header(markdown.splitlines())[0]["lex_id"]
     except (KeyError, IndexError):
-        raise ApiError(400, "invalid_document", "The document has no Lex ID in its header") from None
+        raise ApiError(400, "invalid_document", "В заголовке документа нет Lex ID") from None
     v = version_of(markdown, store.next_version(lex_id), "draft", source, user_id)
     store.add_version(v)
     log.info("draft %s of act %s added from %s", v.version, lex_id, source)
@@ -57,21 +57,21 @@ def preview(store: AdminStore, version_id: str) -> Preview:
 def _warnings(doc: dict, chunks: list[PreviewChunk], same_title: list[str]) -> list[str]:
     out = []
     if not chunks:
-        out.append("No пункты found: the document is empty or its structure was not recognised")
+        out.append("Пункты не найдены: документ пуст или его структура не распознана")
     if n := sum(c.inferred for c in chunks):
-        out.append(f"{n} пункт numbers were guessed by the parser; check them against the source")
+        out.append(f"Номера пунктов угаданы парсером ({n}); сверьте с источником")
     if n := len({c.id.split("#")[0] for c in chunks if "#" in c.id}):
-        out.append(f"{n} пункты are longer than {MAX_CHARS} characters and were split into pieces")
+        out.append(f"Пункты длиннее {MAX_CHARS} символов разбиты на части ({n})")
     if n := sum("~" in c.id for c in chunks):
-        out.append(f"{n} пункт numbers appear twice in one part of the act")
+        out.append(f"Номера пунктов повторяются в одной части акта ({n})")
     if doc["status"] == "repealed":
-        out.append("lex.uz marks this act as repealed; the chatbot does not search repealed acts")
+        out.append("На lex.uz акт отмечен как утративший силу; чат не ищет по таким актам")
     elif doc["status"] == "unknown":
-        out.append("The act status is unknown")
+        out.append("Статус акта неизвестен")
     if same_title:
-        out.append(f"An act with the same title is already loaded as {', '.join(same_title)}; publishing adds a second copy")
+        out.append(f"Акт с таким же названием уже загружен как {', '.join(same_title)}; публикация добавит вторую копию")
     if chunks and all(c.change == "same" for c in chunks):
-        out.append("No changes against the live text")
+        out.append("Отличий от действующего текста нет")
     return out
 
 
@@ -80,7 +80,7 @@ def publish(store: AdminStore, version_id: str, user_id: str) -> Job:
     if v is None:
         raise _missing()
     if not chunk_text(v.markdown, "check.md")[1]:
-        raise ApiError(400, "invalid_document", "An empty document cannot be published")
+        raise ApiError(400, "invalid_document", "Пустой документ нельзя опубликовать")
     job_id = str(uuid.uuid4())
     store.add_job(job_id, "publish", version_id, user_id)
     threading.Thread(target=_run_publish, args=(store, job_id, version_id), daemon=True).start()
@@ -92,7 +92,7 @@ def retry(store: AdminStore, job_id: str, user_id: str) -> Job:
     if job is None or job.version_id is None:
         raise ApiError(404, "not_found", "Задача не найдена")
     if job.state != "failed":
-        raise ApiError(400, "invalid_document", "Only a failed job can be retried")
+        raise ApiError(400, "invalid_document", "Повторить можно только задачу с ошибкой")
     return publish(store, job.version_id, user_id)
 
 
