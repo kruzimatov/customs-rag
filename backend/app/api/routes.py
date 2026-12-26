@@ -1,9 +1,12 @@
 """API v1 routes, mounted at /api/v1. Thin: each one calls the store or a service."""
 import secrets
+import threading
 import uuid
+from collections.abc import AsyncIterator
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import RedirectResponse, StreamingResponse
+from starlette.concurrency import iterate_in_threadpool
 
 from app.api import accounts, chat, google, openrouter
 from app.api.deps import COOKIE, RagDep, SessionDep, StoreDep, limit_ask, limit_auth, set_session_cookie
@@ -168,8 +171,17 @@ def ask(conversation_id: str, body: Ask, session: SessionDep, store: StoreDep, r
              response_class=StreamingResponse)
 def ask_stream(conversation_id: str, body: Ask, session: SessionDep, store: StoreDep, rag: RagDep) -> StreamingResponse:
     """Same as POST /messages, with progress: one JSON object per line (application/x-ndjson)."""
-    lines = chat.ask_stream(store, rag, session.user.id, conversation_id, body.question)
-    return StreamingResponse(lines, media_type="application/x-ndjson",
+    cancelled = threading.Event()
+    lines = chat.ask_stream(store, rag, session.user.id, conversation_id, body.question, cancelled)
+
+    async def until_hangup() -> AsyncIterator[str]:
+        try:
+            async for line in iterate_in_threadpool(lines):
+                yield line
+        finally:  # the client hung up (stop button) or the answer is done: either way no further steps
+            cancelled.set()
+
+    return StreamingResponse(until_hangup(), media_type="application/x-ndjson",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})  # no proxy buffering
 
 

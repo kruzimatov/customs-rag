@@ -313,3 +313,31 @@ def test_streamed_question_errors(env, caplog):
     rag.reply = TimeoutError("slow")
     events = _events(client.post(f"{V1}/conversations/{cid}/messages/stream", json={"question": "Вопрос"}))
     assert events[-1] == {"type": "error", "status": 502, "error": {"code": "backend_error", "message": events[-1]["error"]["message"]}}
+
+
+def test_stopped_question_ends_before_the_next_step_and_saves_nothing(env, caplog):
+    import threading
+
+    from app.api import chat
+
+    client, store, rag = env
+    sign_in(client, caplog, store=store)
+    cid = client.post(f"{V1}/conversations").json()["id"]
+    user = next(iter(store.users))
+    cancelled = threading.Event()
+    cancelled.set()  # hung up before the first step
+    assert [line for line in chat.ask_stream(store, rag, user, cid, "Вопрос", cancelled)] == []
+    assert rag.keys_seen == [], "the graph never got past its first step"
+
+    reply, rag.reply = rag.reply, None
+    stop = threading.Event()
+
+    def hang_up_mid_run(question, conversation_id, on_stage=None):
+        on_stage("understand")
+        stop.set()  # the model call in flight finishes, but its answer is dropped
+        return reply
+
+    rag.ask = hang_up_mid_run
+    lines = list(chat.ask_stream(store, rag, user, cid, "Вопрос", stop))
+    assert [line for line in lines if '"done"' in line or '"error"' in line] == []
+    assert store.messages(cid) == []

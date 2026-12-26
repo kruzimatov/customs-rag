@@ -25,6 +25,10 @@ KEY_ERRORS = {  # OpenRouter status: what the user must fix
 }
 
 
+class Cancelled(Exception):
+    """The browser hung up (stop button): end the run before its next step and save nothing."""
+
+
 class Rag:
     """The compiled graph; a chat id is its LangGraph thread_id."""
 
@@ -43,12 +47,15 @@ def title_of(question: str) -> str:
     return text if len(text) <= TITLE_CHARS else text[: TITLE_CHARS - 1].rstrip() + "…"
 
 
-def ask(store: Store, rag: Rag, user_id: str, conversation_id: str, question: str, on_stage=None) -> Exchange:
+def ask(store: Store, rag: Rag, user_id: str, conversation_id: str, question: str, on_stage=None,
+        cancelled: threading.Event | None = None) -> Exchange:
     encrypted = _ready(store, user_id, conversation_id)
     asked_at = datetime.now(UTC)
     token = keys.user_key.set(openrouter.decrypt(encrypted))
     try:
         r = rag.ask(question, conversation_id, on_stage)
+    except Cancelled:
+        raise
     except openai.APIStatusError as e:
         log.warning("OpenRouter answered %s for conversation %s", e.status_code, conversation_id)
         raise (ApiError(*KEY_ERRORS[e.status_code]) if e.status_code in KEY_ERRORS else _failed()) from None
@@ -57,6 +64,8 @@ def ask(store: Store, rag: Rag, user_id: str, conversation_id: str, question: st
         raise _failed() from None
     finally:
         keys.user_key.reset(token)
+    if cancelled is not None and cancelled.is_set():
+        raise Cancelled
     sentences = [Sentence(**s) for s in r["answer"]]
     ids = list(dict.fromkeys(i for s in sentences for i in s.citation_ids))
     citations = store.citations(ids)
@@ -80,18 +89,26 @@ def _ready(store: Store, user_id: str, conversation_id: str) -> bytes:
     return encrypted
 
 
-def ask_stream(store: Store, rag: Rag, user_id: str, conversation_id: str, question: str) -> Iterator[str]:
+def ask_stream(store: Store, rag: Rag, user_id: str, conversation_id: str, question: str,
+               cancelled: threading.Event) -> Iterator[str]:
     """ask() as NDJSON lines: {"type":"stage"} while it works, then {"type":"done"} or {"type":"error"}.
 
-    Ownership and key are checked before the stream starts, so those errors keep their HTTP status."""
+    Ownership and key are checked before the stream starts, so those errors keep their HTTP status.
+    Setting `cancelled` (the client hung up) stops the run before its next step; nothing is saved."""
     _ready(store, user_id, conversation_id)
     events: queue.Queue[dict | None] = queue.Queue()
 
+    def stage(name: str) -> None:
+        if cancelled.is_set():
+            raise Cancelled
+        events.put({"type": "stage", "stage": name})
+
     def work() -> None:
         try:
-            exchange = ask(store, rag, user_id, conversation_id, question,
-                           on_stage=lambda stage: events.put({"type": "stage", "stage": stage}))
+            exchange = ask(store, rag, user_id, conversation_id, question, on_stage=stage, cancelled=cancelled)
             events.put({"type": "done", "exchange": exchange.model_dump(mode="json")})
+        except Cancelled:
+            log.info("question stopped by the user in conversation %s", conversation_id)
         except ApiError as e:
             events.put({"type": "error", "status": e.status, "error": e.error.model_dump()})
         except Exception:
