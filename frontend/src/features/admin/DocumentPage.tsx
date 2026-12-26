@@ -46,7 +46,7 @@ export function DocumentPage() {
           </div>
         )}
         <div className="mt-2 flex flex-wrap gap-2">
-          <AddDocumentDialog label={t('admin.detail.newDraft')} />
+          <AddDocumentDialog label={t('admin.detail.newDraft')} lexId={lexId} />
           {doc && (
             <Button
               variant="outline"

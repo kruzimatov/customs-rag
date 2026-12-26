@@ -45,6 +45,25 @@ export function useAddDocument() {
   return useMutation({ mutationFn: (url: string) => call(api.POST('/admin/documents', { body: { url } })) })
 }
 
+export function useUploadDocument() {
+  return useMutation({
+    mutationFn: async ({ file, lexId }: { file: File; lexId: string }) =>
+      call(
+        api.POST('/admin/documents/upload', {
+          body: { lex_id: lexId, filename: file.name, content_base64: await toBase64(file) },
+        }),
+      ),
+  })
+}
+
+async function toBase64(file: File): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(binary)
+}
+
 export function usePublish() {
   const queryClient = useQueryClient()
   return useMutation({

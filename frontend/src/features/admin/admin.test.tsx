@@ -58,3 +58,16 @@ test('usage shows today against the daily limit', async () => {
   expect(await screen.findAllByText('$0.0940', undefined, LAZY)).toHaveLength(2) // today and its table row
   expect(screen.getByText('Лимит в день: $2.00')).toBeInTheDocument()
 })
+
+test('a Word file with its Lex ID becomes a draft', async () => {
+  const { user } = renderApp('/admin/documents')
+  await user.click(await screen.findByRole('button', { name: 'Добавить документ' }, LAZY))
+  await user.click(screen.getByRole('radio', { name: 'Файлом Word' }))
+  const file = new File(['word bytes'], 'act.docx', {
+    type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  })
+  await user.upload(screen.getByLabelText('Файл .docx или .doc с lex.uz'), file)
+  await user.type(screen.getByLabelText('Lex ID (номер из ссылки lex.uz/docs/…)'), '2978666')
+  await user.click(screen.getByRole('button', { name: 'Загрузить' }))
+  expect(await screen.findByText('Версия 2', undefined, LAZY)).toBeInTheDocument()
+})

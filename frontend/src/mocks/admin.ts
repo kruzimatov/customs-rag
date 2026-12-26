@@ -91,6 +91,22 @@ function preview(v: VersionInfo): Preview {
   }
 }
 
+function draft(lexId: string, source: VersionInfo['source']): VersionInfo {
+  const versions = [...state.versions.values()].filter((v) => v.lex_id === lexId).map((v) => v.version)
+  const v: VersionInfo = {
+    id: newId('v'),
+    lex_id: lexId,
+    version: 1 + Math.max(0, ...versions),
+    status: 'draft',
+    source,
+    created_by: db.me?.email ?? null,
+    created_at: now(),
+    published_at: null,
+  }
+  state.versions.set(v.id, v)
+  return v
+}
+
 function publish(v: VersionInfo): Job {
   for (const other of state.versions.values())
     if (other.lex_id === v.lex_id && other.status === 'published') other.status = 'superseded'
@@ -129,20 +145,13 @@ export const adminHandlers = [
         },
         { status: 400 },
       )
-    const version =
-      1 + Math.max(0, ...[...state.versions.values()].filter((v) => v.lex_id === lexId).map((v) => v.version))
-    const v: VersionInfo = {
-      id: newId('v'),
-      lex_id: lexId,
-      version,
-      status: 'draft',
-      source: 'lex_url',
-      created_by: db.me?.email ?? null,
-      created_at: now(),
-      published_at: null,
-    }
-    state.versions.set(v.id, v)
-    return HttpResponse.json(v, { status: 201 })
+    return HttpResponse.json(draft(lexId, 'lex_url'), { status: 201 })
+  }),
+  http.post(url('/admin/documents/upload'), async ({ request }) => {
+    const denied = forbidden()
+    if (denied) return denied
+    const { lex_id: lexId } = (await request.json()) as { lex_id: string }
+    return HttpResponse.json(draft(lexId, 'docx'), { status: 201 })
   }),
   http.get(url('/admin/documents/:lexId'), ({ params }) => {
     const denied = forbidden()

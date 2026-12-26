@@ -240,6 +240,16 @@ paths:
         '201': { description: Draft saved, content: { application/json: { schema: { $ref: '#/components/schemas/VersionInfo' } } } }
         '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+  /admin/documents/upload:
+    post:
+      summary: Upload a Word file (.docx, or lex.uz's Save in MS Word file) as a draft version
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/Upload' } } }
+      responses:
+        '201': { description: Draft saved, content: { application/json: { schema: { $ref: '#/components/schemas/VersionInfo' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
   /admin/documents/{lexId}:
     parameters: [{ $ref: '#/components/parameters/LexId' }]
     get:
@@ -520,6 +530,14 @@ components:
       required: [url]
       properties:
         url: { type: string, minLength: 10, maxLength: 500 }
+
+    Upload:
+      type: object
+      required: [lex_id, filename, content_base64]
+      properties:
+        lex_id: { type: string, pattern: '^[0-9]{1,10}$' }
+        filename: { type: string, minLength: 1, maxLength: 255 }
+        content_base64: { type: string, maxLength: 12000000 }
 
     Searchable:
       type: object

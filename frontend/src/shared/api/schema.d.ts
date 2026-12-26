@@ -672,6 +672,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/documents/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload a Word file (.docx, or lex.uz's Save in MS Word file) as a draft version */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Upload"];
+                };
+            };
+            responses: {
+                /** @description Draft saved */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VersionInfo"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/documents/{lexId}": {
         parameters: {
             query?: never;
@@ -1161,6 +1203,11 @@ export interface components {
         };
         AddLink: {
             url: string;
+        };
+        Upload: {
+            lex_id: string;
+            filename: string;
+            content_base64: string;
         };
         Searchable: {
             searchable: boolean;
