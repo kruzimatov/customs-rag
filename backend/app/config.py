@@ -35,6 +35,7 @@ MAX_OUTPUT_TOKENS = int(os.environ.get("MAX_OUTPUT_TOKENS", "8000"))  # cap per 
 # (Gemini 3.8 flash via OpenRouter, 30 Nov). Empty sends no setting (the provider default thinks a lot).
 ANSWER_REASONING_EFFORT = os.environ.get("ANSWER_REASONING_EFFORT", "minimal") or None
 EMBED_TIMEOUT = float(os.environ.get("EMBED_TIMEOUT", "60"))  # seconds per embedding call
+LEX_TIMEOUT = float(os.environ.get("LEX_TIMEOUT", "30"))  # seconds per lex.uz page fetch (admin: add an act by link)
 
 # Staged search (measured on dev, docs/RAG_RESEARCH.md rounds 18 and 19)
 KEYWORD_WEIGHT = float(os.environ.get("KEYWORD_WEIGHT", "1"))  # RRF weight of the full-text list
