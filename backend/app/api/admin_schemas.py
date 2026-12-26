@@ -13,6 +13,12 @@ class AddLink(BaseModel):
     url: str = Field(min_length=10, max_length=500)
 
 
+class Upload(BaseModel):
+    lex_id: str = Field(pattern=r"^[0-9]{1,10}$")
+    filename: str = Field(min_length=1, max_length=255)
+    content_base64: str = Field(min_length=4, max_length=12_000_000)  # about 8 MB of file
+
+
 class Searchable(BaseModel):
     searchable: bool
 

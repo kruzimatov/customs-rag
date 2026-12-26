@@ -8,17 +8,19 @@ import hmac
 import json
 
 OPEN_PATHS = {"/health"}
+UPLOAD_PREFIX = "/api/v1/admin/"  # admin routes may carry a Word file; the role is still checked per route
 
 
 class GateMiddleware:
-    def __init__(self, app, secret: str, max_body: int):
-        self.app, self.secret, self.max_body = app, secret.encode(), max_body
+    def __init__(self, app, secret: str, max_body: int, max_upload: int):
+        self.app, self.secret, self.max_body, self.max_upload = app, secret.encode(), max_body, max_upload
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
         headers = dict(scope["headers"])
-        if int(headers.get(b"content-length", b"0") or 0) > self.max_body:
+        limit = self.max_upload if scope["path"].startswith(UPLOAD_PREFIX) else self.max_body
+        if int(headers.get(b"content-length", b"0") or 0) > limit:
             return await _refuse(send, 413, "too_long", "Слишком большой запрос")
         if self.secret and scope["path"] not in OPEN_PATHS:
             if not hmac.compare_digest(headers.get(b"x-proxy-secret", b""), self.secret):

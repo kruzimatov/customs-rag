@@ -27,7 +27,7 @@ class LexBody(HTMLParser):
     def handle_starttag(self, tag, attrs):
         self.depth += 1
         classes = set(dict(attrs).get("class", "").split())
-        if self.current is None and "lx_elem" in classes and classes & TEXT_CLASSES:
+        if self.current is None and classes & TEXT_CLASSES:  # the web page also marks them lx_elem; the Word export does not
             self.current = (next(c for c in classes if c in TEXT_CLASSES), self.depth, [])
         elif self.current and "lx_elem2" in classes:
             self.skip_depth = self.depth

@@ -30,6 +30,7 @@ SEAL_PRIVATE_KEY = os.environ.get("SEAL_PRIVATE_KEY", "")
 # Shared with the web app's proxy (Vercel env PROXY_SECRET); set: every call but /health must carry it. Empty: open (dev).
 PROXY_SECRET = os.environ.get("PROXY_SECRET", "")
 MAX_BODY_BYTES = int(os.environ.get("MAX_BODY_BYTES", "65536"))
+MAX_UPLOAD_BYTES = int(os.environ.get("MAX_UPLOAD_BYTES", str(8 * 1024 * 1024)))  # admin routes: Word uploads
 APP_URL = os.environ.get("APP_URL", "http://localhost:5173").rstrip("/")  # the web app's origin; /api is served under it
 OPENROUTER_AUTH_URL = os.environ.get("OPENROUTER_AUTH_URL", "https://openrouter.ai/auth")
 OPENROUTER_TIMEOUT = float(os.environ.get("OPENROUTER_TIMEOUT", "10"))

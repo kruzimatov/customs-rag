@@ -108,3 +108,17 @@ def test_hide_from_search(env, caplog):
     _admin(client, caplog, store)
     r = client.patch(f"{ADMIN}/documents/7/searchable", json={"searchable": False})
     assert r.status_code == 200 and r.json()["searchable"] is False and "7" in admin.hidden
+
+
+def test_word_upload_creates_a_docx_draft(env, caplog, monkeypatch):
+    import base64
+
+    from ingest import docx
+    client, store, _ = env
+    _admin(client, caplog, store)
+    monkeypatch.setattr(docx, "to_markdown", lambda data, lex_id: DOC.format(v="w") if data == b"word" else "")
+    body = {"lex_id": "7", "filename": "act.docx", "content_base64": base64.b64encode(b"word").decode()}
+    r = client.post(f"{ADMIN}/documents/upload", json=body)
+    assert r.status_code == 201 and r.json()["source"] == "docx"
+    bad = client.post(f"{ADMIN}/documents/upload", json={**body, "content_base64": "@@@@"})
+    assert (bad.status_code, bad.json()["code"]) == (400, "invalid_document")

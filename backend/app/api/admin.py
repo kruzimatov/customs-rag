@@ -2,7 +2,7 @@
 from fastapi import APIRouter
 
 from app.api import documents
-from app.api.admin_schemas import (AddLink, DocumentDetail, DocumentRow, FeedbackRow, Job, Preview, Searchable, Usage,
+from app.api.admin_schemas import (AddLink, DocumentDetail, DocumentRow, FeedbackRow, Job, Preview, Searchable, Upload, Usage,
                                    VersionInfo)
 from app.api.deps import AdminDep, AdminStoreDep
 from app.api.errors import ApiError
@@ -19,6 +19,11 @@ def list_documents(_: AdminDep, store: AdminStoreDep) -> list[DocumentRow]:
 @router.post("/documents", status_code=201)
 def add_document(body: AddLink, session: AdminDep, store: AdminStoreDep) -> VersionInfo:
     return documents.add_link(store, session.user.id, body.url)
+
+
+@router.post("/documents/upload", status_code=201)
+def upload_document(body: Upload, session: AdminDep, store: AdminStoreDep) -> VersionInfo:
+    return documents.add_upload(store, session.user.id, body.lex_id, body.content_base64)
 
 
 @router.get("/documents/{lex_id}")

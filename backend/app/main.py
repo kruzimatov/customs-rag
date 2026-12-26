@@ -14,7 +14,7 @@ from app.api.seal import SealMiddleware, load_private_key
 from app.api.admin import router as admin_router
 from app.api.deps import get_admin_store
 from app.api.routes import router
-from app.api.settings import APP_ENV, APP_URL, MAX_BODY_BYTES, PROXY_SECRET, SEAL_PRIVATE_KEY
+from app.api.settings import APP_ENV, APP_URL, MAX_BODY_BYTES, MAX_UPLOAD_BYTES, PROXY_SECRET, SEAL_PRIVATE_KEY
 from app.db import pool
 from app.graph import ask, build, postgres_checkpointer
 from app.schemas import AskRequest, AskResponse
@@ -45,7 +45,7 @@ app.add_middleware(SealMiddleware, private_key=load_private_key(SEAL_PRIVATE_KEY
 app.add_middleware(CORSMiddleware, allow_origins=[APP_URL], allow_credentials=True,  # only the web app may call with cookies
                    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Content-Type", "X-CSRF-Token", "X-Seal-Key"],
                    expose_headers=["X-Sealed"])
-app.add_middleware(GateMiddleware, secret=PROXY_SECRET, max_body=MAX_BODY_BYTES)  # outermost: refused calls touch nothing
+app.add_middleware(GateMiddleware, secret=PROXY_SECRET, max_body=MAX_BODY_BYTES, max_upload=MAX_UPLOAD_BYTES)  # outermost: refused calls touch nothing
 app.include_router(router)
 app.include_router(admin_router)
 

@@ -2,6 +2,8 @@
 
 Rollback is publishing an older version again; unchanged пункты keep their vectors (ingest.load UPSERT_CHUNK).
 """
+import base64
+import binascii
 import logging
 import threading
 import uuid
@@ -9,7 +11,7 @@ import uuid
 from app.api.admin_schemas import Job, Preview, PreviewChunk, VersionInfo
 from app.api.admin_store import AdminStore
 from app.api.errors import ApiError
-from ingest import lex_fetch
+from ingest import docx, lex_fetch
 from ingest.chunker import MAX_CHARS, chunk_text, parse_header
 from ingest.versions import version_of
 
@@ -26,6 +28,26 @@ def add_link(store: AdminStore, user_id: str, url: str) -> VersionInfo:
     except lex_fetch.LexError as e:
         raise ApiError(400, "invalid_document", str(e)) from None
     return add_markdown(store, user_id, markdown, "lex_url")
+
+
+def add_upload(store: AdminStore, user_id: str, lex_id: str, content_base64: str) -> VersionInfo:
+    try:
+        markdown = docx.to_markdown(base64.b64decode(content_base64, validate=True), lex_id)
+    except binascii.Error:
+        raise ApiError(400, "invalid_document", "Файл повреждён при загрузке") from None
+    except docx.DocxError as e:
+        raise ApiError(400, "invalid_document", str(e)) from None
+    return add_markdown(store, user_id, _keep_title(store, lex_id, markdown), "docx")
+
+
+def _keep_title(store: AdminStore, lex_id: str, markdown: str) -> str:
+    """Word often has the title in capitals; an act already loaded keeps its title, so пункт paths stay the same
+    and unchanged пункты keep their vectors."""
+    live = store.document(lex_id)
+    if live is None:
+        return markdown
+    title = parse_header(markdown.splitlines())[0]["title"]
+    return markdown.replace(f"# {title}\n", f"# {live.title}\n", 1).replace(f"## {title}\n", f"## {live.title}\n", 1)
 
 
 def add_markdown(store: AdminStore, user_id: str, markdown: str, source: str) -> VersionInfo:

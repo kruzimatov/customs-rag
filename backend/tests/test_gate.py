@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from app.api.gate import GateMiddleware
 
 app = FastAPI()
-app.add_middleware(GateMiddleware, secret="s3cret", max_body=100)
+app.add_middleware(GateMiddleware, secret="s3cret", max_body=100, max_upload=1000)
 
 
 @app.api_route("/ip", methods=["GET", "POST"])
@@ -40,6 +40,16 @@ def test_big_bodies_are_refused():
 
 def test_no_secret_means_open_for_dev():
     dev = FastAPI()
-    dev.add_middleware(GateMiddleware, secret="", max_body=100)
+    dev.add_middleware(GateMiddleware, secret="", max_body=100, max_upload=1000)
     dev.get("/ip")(lambda: {"ok": True})
     assert TestClient(dev).get("/ip").status_code == 200
+
+
+def test_admin_routes_take_bigger_bodies():
+    @app.post("/api/v1/admin/upload")
+    def upload():
+        return {"ok": True}
+
+    assert client.post("/api/v1/admin/upload", content=b"x" * 500, headers=PROXY).status_code == 200
+    assert client.post("/api/v1/admin/upload", content=b"x" * 1001, headers=PROXY).status_code == 413
+    assert client.post("/ip", content=b"x" * 500, headers=PROXY).status_code == 413
