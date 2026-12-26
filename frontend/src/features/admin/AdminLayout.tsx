@@ -1,12 +1,13 @@
 import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link, NavLink, Outlet } from 'react-router'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { cn } from '@/shared/lib/utils'
 
 const TABS = ['documents', 'jobs', 'usage', 'feedback'] as const
 
 export function AdminLayout() {
   const { t } = useTranslation()
+  const inVersion = useLocation().pathname.startsWith('/admin/versions/') // a version belongs to Documents
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:py-8">
@@ -23,14 +24,15 @@ export function AdminLayout() {
             <NavLink
               key={tab}
               to={`/admin/${tab}`}
-              className={({ isActive }) =>
-                cn(
+              className={({ isActive: exact }) => {
+                const isActive = exact || (tab === 'documents' && inVersion)
+                return cn(
                   'focus-visible:ring-ring/50 -mb-px inline-flex min-h-11 items-center border-b-2 px-3 text-sm whitespace-nowrap outline-none focus-visible:ring-2',
                   isActive
                     ? 'border-foreground text-foreground font-medium'
                     : 'text-muted-foreground hover:text-foreground border-transparent',
                 )
-              }
+              }}
             >
               {t(`admin.tabs.${tab}`)}
             </NavLink>

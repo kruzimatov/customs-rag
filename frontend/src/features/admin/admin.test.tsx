@@ -23,7 +23,7 @@ test('add by link, preview the changes, publish, then roll back', async () => {
   await user.type(screen.getByLabelText('Ссылка lex.uz'), 'https://lex.uz/docs/2978666')
   await user.click(screen.getByRole('button', { name: 'Загрузить' }))
 
-  expect(await screen.findByText('Черновик версии 2', undefined, LAZY)).toBeInTheDocument()
+  expect(await screen.findByText('Версия 2', undefined, LAZY)).toBeInTheDocument()
   expect(screen.getByText(/Добавлено: 1 · Изменено: 1 · Без изменений: 1 · Удалено: 1/)).toBeInTheDocument()
   expect(screen.getByText('Проверьте перед публикацией')).toBeInTheDocument()
   expect(screen.queryByText('1. Утвердить Положение.')).toBeNull() // unchanged пункты hidden by default

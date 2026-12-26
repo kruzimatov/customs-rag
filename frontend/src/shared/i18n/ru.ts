@@ -194,7 +194,10 @@ export const ru = {
     documents: {
       search: 'Поиск по названию или Lex ID',
       add: 'Добавить документ',
-      count: '{{count}} документов',
+      count_one: '{{count}} документ',
+      count_few: '{{count}} документа',
+      count_many: '{{count}} документов',
+      count_other: '{{count}} документа',
       empty: 'Ничего не найдено',
       title: 'Название',
       punkts: 'Пункты',
@@ -228,7 +231,7 @@ export const ru = {
       openOnLex: 'Открыть на lex.uz',
     },
     preview: {
-      title: 'Черновик версии {{version}}',
+      title: 'Версия {{version}}',
       summary:
         'Добавлено: {{added}} · Изменено: {{changed}} · Без изменений: {{same}} · Удалено: {{removed}}',
       warnings: 'Проверьте перед публикацией',

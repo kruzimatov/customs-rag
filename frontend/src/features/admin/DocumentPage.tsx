@@ -73,7 +73,7 @@ export function DocumentPage() {
             <li key={v.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <span className="w-10 font-mono text-sm">v{v.version}</span>
               <VersionStatus status={v.status} />
-              <span className="text-muted-foreground min-w-0 flex-1 text-xs">
+              <span className="text-muted-foreground order-last w-full min-w-0 text-xs sm:order-none sm:w-auto sm:flex-1">
                 {t(`admin.source.${v.source}`)} · {formatDateTime(v.published_at ?? v.created_at)}
                 {v.created_by && ` · ${v.created_by}`}
               </span>
