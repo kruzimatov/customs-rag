@@ -49,3 +49,36 @@ CREATE TABLE IF NOT EXISTS messages (
     created_at       timestamptz NOT NULL
 );
 CREATE INDEX IF NOT EXISTS messages_conversation_idx ON messages (conversation_id, created_at);
+
+-- Admin panel (26 Dec): every text of an act ever drafted or published; at most one published per act
+CREATE TABLE IF NOT EXISTS document_versions (
+    id           text PRIMARY KEY,
+    lex_id       text NOT NULL,                       -- no FK: a draft of a new act has no documents row yet
+    version      int NOT NULL,
+    markdown     text NOT NULL,
+    sha256       text NOT NULL,
+    status       text NOT NULL CHECK (status IN ('draft', 'published', 'superseded')),
+    source       text NOT NULL CHECK (source IN ('lex_url', 'docx', 'import')),
+    created_by   text REFERENCES users(id) ON DELETE SET NULL,
+    created_at   timestamptz NOT NULL DEFAULT now(),
+    published_at timestamptz,
+    UNIQUE (lex_id, version)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS document_versions_published_idx ON document_versions (lex_id) WHERE status = 'published';
+
+CREATE TABLE IF NOT EXISTS jobs (
+    id          text PRIMARY KEY,
+    kind        text NOT NULL CHECK (kind IN ('fetch', 'publish')),
+    version_id  text REFERENCES document_versions(id) ON DELETE CASCADE,
+    state       text NOT NULL DEFAULT 'queued' CHECK (state IN ('queued', 'running', 'done', 'failed')),
+    progress    int NOT NULL DEFAULT 0,               -- percent
+    error       text,
+    created_by  text REFERENCES users(id) ON DELETE SET NULL,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    started_at  timestamptz,
+    finished_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS jobs_created_idx ON jobs (created_at DESC);
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin'));
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS cost_usd numeric;  -- what the answer cost; feeds the daily limit
