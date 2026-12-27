@@ -2,7 +2,8 @@
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
-from app.api.admin_schemas import DocumentRow, FeedbackRow, Job, UsageDay, VersionInfo
+from app.api.admin_schemas import (AuditRow, DocumentRow, FeedbackKind, FeedbackRow, Job, Overview, OverviewDay, UsageDay,
+                                   UserRow, VersionInfo)
 from app.api.settings import DAY_TIMEZONE
 from ingest.chunker import chunk_text
 from ingest.load import embed_in_transaction, sync_doc
@@ -23,12 +24,52 @@ FROM jobs j LEFT JOIN document_versions v ON v.id = j.version_id LEFT JOIN users
 # the question of an answer is the newest user message before it in the same chat
 FEEDBACK_SQL = """
 SELECT a.id AS message_id, q.text AS question, a.text AS answer, a.status, a.feedback, a.feedback_comment AS comment,
-       a.created_at
-FROM messages a LEFT JOIN LATERAL (
+       u.email AS user_email, a.citations, a.created_at
+FROM messages a JOIN conversations c ON c.id = a.conversation_id LEFT JOIN users u ON u.id = c.user_id
+LEFT JOIN LATERAL (
     SELECT text FROM messages m WHERE m.conversation_id = a.conversation_id AND m.role = 'user'
        AND m.created_at <= a.created_at ORDER BY m.created_at DESC LIMIT 1) q ON true
-WHERE a.role = 'assistant' AND (a.feedback = 'down' OR a.status = 'not_found')
+WHERE a.role = 'assistant' AND ({where})
 ORDER BY a.created_at DESC LIMIT %s"""
+FEEDBACK_WHERE = {"all": "a.feedback IS NOT NULL OR a.status = 'not_found'", "down": "a.feedback = 'down'",
+                  "unanswered": "a.status = 'not_found'"}
+# answers in the period; "took" is question to answer
+OVERVIEW_SQL = """
+WITH a AS (
+    SELECT m.status, m.feedback, m.cost_usd, c.user_id,
+           m.created_at - (SELECT max(q.created_at) FROM messages q WHERE q.conversation_id = m.conversation_id
+                           AND q.role = 'user' AND q.created_at <= m.created_at) AS took
+    FROM messages m JOIN conversations c ON c.id = m.conversation_id
+    WHERE m.role = 'assistant' AND m.created_at > now() - make_interval(days => %(days)s))
+SELECT count(*) AS questions, count(*) FILTER (WHERE status = 'answered') AS answered,
+       count(*) FILTER (WHERE status = 'not_found') AS not_found,
+       count(*) FILTER (WHERE status = 'clarification_needed') AS clarification,
+       count(*) FILTER (WHERE feedback = 'up') AS feedback_up, count(*) FILTER (WHERE feedback = 'down') AS feedback_down,
+       count(DISTINCT user_id) AS active_users,
+       percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM took)) AS median_seconds,
+       coalesce(sum(cost_usd), 0)::float AS cost_usd,
+       (SELECT count(*) FROM users WHERE created_at > now() - make_interval(days => %(days)s)) AS new_users,
+       (SELECT count(*) FROM users) AS total_users, (SELECT count(*) FROM documents) AS documents,
+       (SELECT count(*) FROM documents WHERE NOT searchable) AS hidden_documents
+FROM a"""
+PER_DAY_SQL = """
+SELECT d::date AS day, count(m.id) FILTER (WHERE m.status = 'answered') AS answered,
+       count(m.id) FILTER (WHERE m.status = 'not_found') AS not_found,
+       count(m.id) FILTER (WHERE m.status = 'clarification_needed') AS clarification
+FROM generate_series((now() AT TIME ZONE %(tz)s)::date - (%(days)s - 1), (now() AT TIME ZONE %(tz)s)::date,
+                     interval '1 day') d
+LEFT JOIN messages m ON m.role = 'assistant' AND (m.created_at AT TIME ZONE %(tz)s)::date = d::date
+GROUP BY 1 ORDER BY 1"""
+USER_SQL = """
+SELECT u.id, u.email, u.name, u.surname, u.role, u.blocked_at IS NOT NULL AS blocked, u.created_at,
+       coalesce(s.questions, 0) AS questions, s.last_active
+FROM users u LEFT JOIN (
+    SELECT c.user_id, count(*) AS questions, max(m.created_at) AS last_active
+    FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE m.role = 'user' GROUP BY c.user_id
+) s ON s.user_id = u.id"""
+AUDIT_SQL = """
+SELECT l.id, u.email AS actor, l.action, l.target, l.detail, l.created_at
+FROM audit_log l LEFT JOIN users u ON u.id = l.actor_id ORDER BY l.created_at DESC LIMIT %s"""
 
 
 class AdminStore:
@@ -136,5 +177,36 @@ class AdminStore:
                          (DAY_TIMEZONE, days))
         return [UsageDay(**r) for r in rows]
 
-    def feedback(self, limit: int = 100) -> list[FeedbackRow]:
-        return [FeedbackRow(**r) for r in self._all(FEEDBACK_SQL, (limit,))]
+    def feedback(self, kind: FeedbackKind = "all", limit: int = 100) -> list[FeedbackRow]:
+        return [FeedbackRow(**r) for r in self._all(FEEDBACK_SQL.format(where=FEEDBACK_WHERE[kind]), (limit,))]
+
+    def overview(self, days: int) -> Overview:
+        params = {"days": days, "tz": DAY_TIMEZONE}
+        per_day = [OverviewDay(**r) for r in self._all(PER_DAY_SQL, params)]
+        return Overview(**self._one(OVERVIEW_SQL, params), days=days, per_day=per_day,
+                        unanswered=self.feedback("unanswered", 5))
+
+    # users and the audit log
+    def users(self) -> list[UserRow]:
+        return [UserRow(**r) for r in self._all(USER_SQL + " ORDER BY s.last_active DESC NULLS LAST, u.created_at DESC")]
+
+    def user(self, user_id: str) -> UserRow | None:
+        row = self._one(USER_SQL + " WHERE u.id = %s", (user_id,))
+        return UserRow(**row) if row else None
+
+    def set_role(self, user_id: str, role: str) -> None:
+        self._run("UPDATE users SET role = %s WHERE id = %s", (role, user_id))
+
+    def set_blocked(self, user_id: str, blocked: bool) -> None:
+        """Blocking also ends every session of the user at once."""
+        with self.pool.connection() as conn:
+            conn.execute("UPDATE users SET blocked_at = CASE WHEN %s THEN now() END WHERE id = %s", (blocked, user_id))
+            if blocked:
+                conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
+
+    def add_audit(self, actor_id: str | None, action: str, target: str, detail: str | None = None) -> None:
+        self._run("INSERT INTO audit_log (actor_id, action, target, detail) VALUES (%s, %s, %s, %s)",
+                  (actor_id, action, target, detail))
+
+    def audit(self, limit: int = 200) -> list[AuditRow]:
+        return [AuditRow(**r) for r in self._all(AUDIT_SQL, (limit,))]

@@ -82,3 +82,17 @@ CREATE INDEX IF NOT EXISTS jobs_created_idx ON jobs (created_at DESC);
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin'));
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS cost_usd numeric;  -- what the answer cost; feeds the daily limit
+
+-- admin console: blocked users lose their sessions and cannot sign in; every admin change is logged
+ALTER TABLE users ADD COLUMN IF NOT EXISTS blocked_at timestamptz;
+
+CREATE TABLE IF NOT EXISTS audit_log (
+    id         bigserial PRIMARY KEY,
+    actor_id   text REFERENCES users(id) ON DELETE SET NULL,
+    action     text NOT NULL CHECK (action IN ('draft_added', 'published', 'publish_failed', 'hidden', 'shown',
+                                               'role_changed', 'blocked', 'unblocked')),
+    target     text NOT NULL,                         -- lex_id of an act or email of a user
+    detail     text,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS audit_log_created ON audit_log (created_at DESC);

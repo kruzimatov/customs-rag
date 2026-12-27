@@ -53,10 +53,10 @@ def google_callback(request: Request, store: StoreDep, code: str = "", state: st
     """Google sends the user back here; the state cookie proves this browser started the sign-in."""
     saved = request.cookies.get(GOOGLE_STATE)
     found = google.profile(code) if code and saved and secrets.compare_digest(saved, state) else None
-    if found is None:
+    user = store.user_by_email(found.email.lower(), str(uuid.uuid4())) if found else None
+    if found is None or user.blocked:
         response = RedirectResponse(f"{APP_URL}/sign-in?error=google", status_code=302)
     else:
-        user = store.user_by_email(found.email.lower(), str(uuid.uuid4()))
         if not user.name and found.given_name:
             store.set_profile(user.id, found.given_name[:80], (found.family_name or "")[:80] or None)
         if found.picture != user.avatar_url:

@@ -20,6 +20,7 @@ DOC = "# Act {v}\n- **Lex ID:** 7\n- **Status:** Действующий\n1. Пе
 def env():
     store, admin = FakeStore(), FakeAdminStore({"7": {"lex-7/main/p-1": ("Act > п. 1", "1. Первый пункт."),
                                                       "lex-7/main/p-9": ("Act > п. 9", "9. Old.")}})
+    admin.people = store
     app.dependency_overrides = {get_store: lambda: store, get_admin_store: lambda: admin}
     limits.auth.hits.clear()
     yield TestClient(app), store, admin

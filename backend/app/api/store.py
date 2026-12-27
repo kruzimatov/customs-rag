@@ -19,6 +19,7 @@ class User(BaseModel):
     avatar_url: str | None
     key_last4: str | None
     role: Literal["user", "admin"] = "user"
+    blocked: bool = False
 
 
 class Code(BaseModel):
@@ -28,7 +29,7 @@ class Code(BaseModel):
     sent_at: datetime
 
 
-USER_COLS = "u.id, u.email, u.name, u.surname, u.avatar_url, u.key_last4, u.role"
+USER_COLS = "u.id, u.email, u.name, u.surname, u.avatar_url, u.key_last4, u.role, u.blocked_at IS NOT NULL AS blocked"
 MESSAGE_COLS = "id, role, created_at, status, text, sentences, citations, feedback"
 # path without the act title in front: the UI shows the title on its own line
 CITATION_SQL = """
@@ -81,7 +82,7 @@ class Store:
     def session(self, token_hash: str) -> tuple[User, str, datetime] | None:
         """(user, CSRF token, expiry) of a live session."""
         row = self._one(f"""SELECT {USER_COLS}, s.csrf_token, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id
-            WHERE s.token_hash = %s AND s.expires_at > now()""", (token_hash,))
+            WHERE s.token_hash = %s AND s.expires_at > now() AND u.blocked_at IS NULL""", (token_hash,))
         return (User(**{k: row[k] for k in User.model_fields}), row["csrf_token"], row["expires_at"]) if row else None
 
     def extend_session(self, token_hash: str, expires_at: datetime) -> None:

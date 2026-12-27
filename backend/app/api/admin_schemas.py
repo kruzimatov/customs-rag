@@ -4,9 +4,13 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.api.schemas import Citation
+
 VersionStatus = Literal["draft", "published", "superseded"]
 VersionSource = Literal["lex_url", "docx", "import"]
 JobState = Literal["queued", "running", "done", "failed"]
+AuditAction = Literal["draft_added", "published", "publish_failed", "hidden", "shown", "role_changed", "blocked", "unblocked"]
+FeedbackKind = Literal["all", "down", "unanswered"]
 
 
 class AddLink(BaseModel):
@@ -99,4 +103,58 @@ class FeedbackRow(BaseModel):
     status: str | None
     feedback: str | None
     comment: str | None
+    user_email: str | None
+    citations: list[Citation]
+    created_at: datetime
+
+
+class OverviewDay(BaseModel):
+    day: date
+    answered: int
+    not_found: int
+    clarification: int
+
+
+class Overview(BaseModel):
+    days: int  # the period every count covers
+    questions: int
+    answered: int
+    not_found: int
+    clarification: int
+    feedback_up: int
+    feedback_down: int
+    active_users: int
+    new_users: int
+    total_users: int
+    median_seconds: float | None  # question to answer
+    cost_usd: float
+    documents: int
+    hidden_documents: int
+    per_day: list[OverviewDay]
+    unanswered: list[FeedbackRow]  # newest questions the chatbot could not answer
+
+
+class UserRow(BaseModel):
+    id: str
+    email: str
+    name: str | None
+    surname: str | None
+    role: Literal["user", "admin"]
+    blocked: bool
+    questions: int
+    last_active: datetime | None
+    created_at: datetime
+
+
+class UserPatch(BaseModel):
+    role: Literal["user", "admin"] | None = None
+    blocked: bool | None = None
+
+
+class AuditRow(BaseModel):
+    id: int
+    actor: str | None  # email
+    action: AuditAction
+    target: str
+    detail: str | None
     created_at: datetime

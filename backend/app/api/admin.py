@@ -1,9 +1,9 @@
 """Admin routes, mounted at /api/v1/admin. Every route depends on AdminDep: the role is checked on the server."""
 from fastapi import APIRouter
 
-from app.api import documents
-from app.api.admin_schemas import (AddLink, DocumentDetail, DocumentRow, FeedbackRow, Job, Preview, Searchable, Upload, Usage,
-                                   VersionInfo)
+from app.api import documents, people
+from app.api.admin_schemas import (AddLink, AuditRow, DocumentDetail, DocumentRow, FeedbackKind, FeedbackRow, Job, Overview,
+                                   Preview, Searchable, Upload, Usage, UserPatch, UserRow, VersionInfo)
 from app.api.deps import AdminDep, AdminStoreDep
 from app.api.errors import ApiError
 from app.api.settings import DAILY_LIMIT_USD
@@ -35,9 +35,10 @@ def get_document(lex_id: str, _: AdminDep, store: AdminStoreDep) -> DocumentDeta
 
 
 @router.patch("/documents/{lex_id}/searchable")
-def set_searchable(lex_id: str, body: Searchable, _: AdminDep, store: AdminStoreDep) -> DocumentRow:
+def set_searchable(lex_id: str, body: Searchable, session: AdminDep, store: AdminStoreDep) -> DocumentRow:
     if not store.set_searchable(lex_id, body.searchable):
         raise ApiError(404, "not_found", "Документ не найден")
+    store.add_audit(session.user.id, "shown" if body.searchable else "hidden", lex_id)
     return store.document(lex_id)
 
 
@@ -76,5 +77,25 @@ def usage(_: AdminDep, store: AdminStoreDep, days: int = 30) -> Usage:
 
 
 @router.get("/feedback")
-def feedback(_: AdminDep, store: AdminStoreDep) -> list[FeedbackRow]:
-    return store.feedback()
+def feedback(_: AdminDep, store: AdminStoreDep, kind: FeedbackKind = "all") -> list[FeedbackRow]:
+    return store.feedback(kind)
+
+
+@router.get("/overview")
+def overview(_: AdminDep, store: AdminStoreDep, days: int = 7) -> Overview:
+    return store.overview(min(max(days, 1), 365))
+
+
+@router.get("/users")
+def list_users(_: AdminDep, store: AdminStoreDep) -> list[UserRow]:
+    return store.users()
+
+
+@router.patch("/users/{user_id}")
+def update_user(user_id: str, body: UserPatch, session: AdminDep, store: AdminStoreDep) -> UserRow:
+    return people.update(store, session.user.id, user_id, body)
+
+
+@router.get("/audit")
+def audit(_: AdminDep, store: AdminStoreDep) -> list[AuditRow]:
+    return store.audit()

@@ -40,7 +40,7 @@ class FakeStore:
 
     def session(self, token_hash):
         user_id, csrf, expires_at = self.sessions.get(token_hash, (None, None, None))
-        if user_id not in self.users or expires_at <= datetime.now(UTC):
+        if user_id not in self.users or self.users[user_id].blocked or expires_at <= datetime.now(UTC):
             return None
         return self.users[user_id], csrf, expires_at
 

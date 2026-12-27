@@ -1,13 +1,15 @@
 """In-memory stand-in for app.api.admin_store.AdminStore with the same methods, so admin route tests need no database."""
 from datetime import UTC, datetime
 
-from app.api.admin_schemas import DocumentRow, Job, VersionInfo
+from app.api.admin_schemas import AuditRow, DocumentRow, Job, Overview, UserRow, VersionInfo
 from ingest.chunker import chunk_text
 
 
 class FakeAdminStore:
-    def __init__(self, live: dict[str, dict[str, tuple[str, str]]] | None = None):
+    def __init__(self, live: dict[str, dict[str, tuple[str, str]]] | None = None, people=None):
         self.live = live or {}  # lex_id -> {пункт id: (path, text)}
+        self.people = people  # the FakeStore holding users and sessions
+        self.log: list[AuditRow] = []
         self.versions_: dict[str, object] = {}
         self.jobs_: dict[str, Job] = {}
         self.hidden: set[str] = set()
@@ -84,5 +86,36 @@ class FakeAdminStore:
     def usage(self, days):
         return []
 
-    def feedback(self, limit=100):
+    def feedback(self, kind="all", limit=100):
         return []
+
+    def overview(self, days):
+        return Overview(days=days, questions=0, answered=0, not_found=0, clarification=0, feedback_up=0, feedback_down=0,
+                        active_users=0, new_users=len(self.people.users), total_users=len(self.people.users),
+                        median_seconds=None, cost_usd=0, documents=len(self.live), hidden_documents=len(self.hidden),
+                        per_day=[], unanswered=[])
+
+    def user(self, user_id):
+        u = self.people.users.get(user_id)
+        return UserRow(**u.model_dump(include={"id", "email", "name", "surname", "role", "blocked"}), questions=0,
+                       last_active=None, created_at=datetime.now(UTC)) if u else None
+
+    def users(self):
+        return [self.user(i) for i in self.people.users]
+
+    def set_role(self, user_id, role):
+        self.people.users[user_id] = self.people.users[user_id].model_copy(update={"role": role})
+
+    def set_blocked(self, user_id, blocked):
+        self.people.users[user_id] = self.people.users[user_id].model_copy(update={"blocked": blocked})
+        if blocked:
+            for token in [t for t, (uid, _, _) in self.people.sessions.items() if uid == user_id]:
+                self.people.sessions.pop(token)
+
+    def add_audit(self, actor_id, action, target, detail=None):
+        actor = self.people.users[actor_id].email if self.people and actor_id in self.people.users else None
+        self.log.insert(0, AuditRow(id=len(self.log) + 1, actor=actor, action=action, target=target, detail=detail,
+                                    created_at=datetime.now(UTC)))
+
+    def audit(self, limit=200):
+        return self.log[:limit]

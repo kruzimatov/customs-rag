@@ -57,6 +57,7 @@ def add_markdown(store: AdminStore, user_id: str, markdown: str, source: str) ->
         raise ApiError(400, "invalid_document", "В заголовке документа нет Lex ID") from None
     v = version_of(markdown, store.next_version(lex_id), "draft", source, user_id)
     store.add_version(v)
+    store.add_audit(user_id, "draft_added", lex_id, f"v{v.version}, {source}")
     log.info("draft %s of act %s added from %s", v.version, lex_id, source)
     return store.version_info(v.id)
 
@@ -105,7 +106,7 @@ def publish(store: AdminStore, version_id: str, user_id: str) -> Job:
         raise ApiError(400, "invalid_document", "Пустой документ нельзя опубликовать")
     job_id = str(uuid.uuid4())
     store.add_job(job_id, "publish", version_id, user_id)
-    threading.Thread(target=_run_publish, args=(store, job_id, version_id), daemon=True).start()
+    threading.Thread(target=_run_publish, args=(store, job_id, version_id, user_id), daemon=True).start()
     return store.job(job_id)
 
 
@@ -118,14 +119,17 @@ def retry(store: AdminStore, job_id: str, user_id: str) -> Job:
     return publish(store, job.version_id, user_id)
 
 
-def _run_publish(store: AdminStore, job_id: str, version_id: str) -> None:
+def _run_publish(store: AdminStore, job_id: str, version_id: str, user_id: str) -> None:
     # ponytail: one thread per publish, no queue; two admins publishing the same act wait on its row lock
     store.set_job(job_id, "running", 10)
+    v = store.version(version_id)
     try:
         embedded = store.publish(version_id)
     except Exception as e:
         log.exception("publish job %s of version %s failed", job_id, version_id)
         store.set_job(job_id, "failed", 0, f"{type(e).__name__}: {e}"[:500])
+        store.add_audit(user_id, "publish_failed", v.lex_id, f"v{v.version}")
         return
     store.set_job(job_id, "done", 100)
+    store.add_audit(user_id, "published", v.lex_id, f"v{v.version}")
     log.info("publish job %s done: version %s live, %d пункты embedded", job_id, version_id, embedded)

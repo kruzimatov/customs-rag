@@ -50,6 +50,8 @@ def verify(store: Store, email: str, code: str) -> User:
 
 def open_session(store: Store, user: User) -> tuple[str, str]:
     """Returns (cookie token, CSRF token)."""
+    if user.blocked:
+        raise ApiError(403, "forbidden", "Аккаунт заблокирован администратором")
     token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
     store.add_session(token_hash(token), user.id, csrf, datetime.now(UTC) + timedelta(days=SESSION_DAYS))
     return token, csrf
