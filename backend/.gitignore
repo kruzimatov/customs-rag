@@ -22,3 +22,4 @@ eval/.rerank-cache.json
 .claude/
 .vscode/
 dump/
+.env.local-models
