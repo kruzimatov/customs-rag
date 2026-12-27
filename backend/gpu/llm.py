@@ -17,6 +17,8 @@ PORT = 8000
 
 image = modal.Image.debian_slim(python_version="3.12").pip_install("vllm==0.10.1.1", "transformers==4.56.2").env({"HF_HOME": "/cache"})
 cache = modal.Volume.from_name(f"{APP}-cache", create_if_missing=True)  # weights survive cold starts
+if modal.is_local() and not os.environ.get("LLM_API_KEY"):
+    raise SystemExit("LLM_API_KEY is empty: load .env.local-models first, or the server would be open to anyone")
 key = modal.Secret.from_dict({"VLLM_API_KEY": os.environ.get("LLM_API_KEY", "")})  # read at deploy time only
 app = modal.App(APP, image=image)
 
