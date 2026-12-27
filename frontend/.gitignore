@@ -33,3 +33,4 @@ dist-e2e
 .env
 .env.production
 .vercel
+.vitest/

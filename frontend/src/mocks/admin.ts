@@ -1,5 +1,13 @@
 import { http, HttpResponse } from 'msw'
-import type { DocumentRow, Job, Preview, VersionInfo } from '@/features/admin/api'
+import type {
+  AuditRow,
+  DocumentRow,
+  FeedbackRow,
+  Job,
+  Preview,
+  UserRow,
+  VersionInfo,
+} from '@/features/admin/api'
 import { env } from '@/shared/config/env'
 import { db, newId } from './db'
 
@@ -11,12 +19,67 @@ const state = {
   documents: new Map<string, DocumentRow>(),
   versions: new Map<string, VersionInfo>(),
   jobs: new Map<string, Job>(),
+  users: new Map<string, UserRow>(),
+  audit: [] as AuditRow[],
+}
+
+const FEEDBACK: FeedbackRow[] = [
+  {
+    message_id: 'm-down',
+    question: 'Какие документы нужны для ввоза лекарств?',
+    answer: 'Нужен рецепт врача и декларация.',
+    status: 'answered',
+    feedback: 'down',
+    comment: 'Не хватает норм по количеству',
+    user_email: 'user@example.com',
+    citations: [],
+    created_at: now(),
+  },
+  {
+    message_id: 'm-nf',
+    question: 'Как оформить ввоз дрона?',
+    answer: 'В предоставленных документах ответ не найден.',
+    status: 'not_found',
+    feedback: null,
+    comment: null,
+    user_email: 'user@example.com',
+    citations: [],
+    created_at: now(),
+  },
+]
+
+function log(action: AuditRow['action'], target: string, detail: string | null = null) {
+  state.audit.unshift({
+    id: state.audit.length + 1,
+    actor: db.me?.email ?? null,
+    action,
+    target,
+    detail,
+    created_at: now(),
+  })
 }
 
 export function resetAdmin() {
   state.documents.clear()
   state.versions.clear()
   state.jobs.clear()
+  state.users.clear()
+  state.audit = []
+  for (const [id, email, role] of [
+    ['u_demo', 'demo@example.com', 'admin'],
+    ['u-2', 'user@example.com', 'user'],
+  ] as const)
+    state.users.set(id, {
+      id,
+      email,
+      name: null,
+      surname: null,
+      role,
+      blocked: false,
+      questions: 3,
+      last_active: now(),
+      created_at: now(),
+    })
   for (const [lexId, title, count] of [
     [
       '2978666',
@@ -213,5 +276,63 @@ export const adminHandlers = [
         limit_usd: 2,
       }),
   ),
-  http.get(url('/admin/feedback'), () => forbidden() ?? HttpResponse.json([])),
+  http.get(url('/admin/feedback'), ({ request }) => {
+    const kind = new URL(request.url).searchParams.get('kind') ?? 'all'
+    const rows = FEEDBACK.filter(
+      (f) => kind === 'all' || (kind === 'down' ? f.feedback === 'down' : f.status === 'not_found'),
+    )
+    return forbidden() ?? HttpResponse.json(rows)
+  }),
+  http.get(url('/admin/overview'), ({ request }) => {
+    const days = Number(new URL(request.url).searchParams.get('days') ?? 7)
+    const per_day = Array.from({ length: days }, (_, i) => ({
+      day: new Date(Date.now() - (days - 1 - i) * 86_400_000).toISOString().slice(0, 10),
+      answered: (i * 7) % 5,
+      not_found: i % 3 === 0 ? 1 : 0,
+      clarification: i % 4 === 0 ? 1 : 0,
+    }))
+    const sum = (k: 'answered' | 'not_found' | 'clarification') => per_day.reduce((n, d) => n + d[k], 0)
+    return (
+      forbidden() ??
+      HttpResponse.json({
+        days,
+        questions: sum('answered') + sum('not_found') + sum('clarification'),
+        answered: sum('answered'),
+        not_found: sum('not_found'),
+        clarification: sum('clarification'),
+        feedback_up: 4,
+        feedback_down: 1,
+        active_users: 2,
+        new_users: 1,
+        total_users: state.users.size,
+        median_seconds: 21.4,
+        cost_usd: 0.42,
+        documents: state.documents.size,
+        hidden_documents: [...state.documents.values()].filter((d) => !d.searchable).length,
+        per_day,
+        unanswered: FEEDBACK.filter((f) => f.status === 'not_found'),
+      })
+    )
+  }),
+  http.get(url('/admin/users'), () => forbidden() ?? HttpResponse.json([...state.users.values()])),
+  http.patch(url('/admin/users/:id'), async ({ params, request }) => {
+    const denied = forbidden()
+    if (denied) return denied
+    const user = state.users.get(params.id as string)
+    if (!user)
+      return HttpResponse.json({ code: 'not_found', message: 'Пользователь не найден' }, { status: 404 })
+    if (user.email === db.me?.email)
+      return HttpResponse.json(
+        { code: 'forbidden', message: 'Свою роль и доступ изменить нельзя' },
+        { status: 403 },
+      )
+    const body = (await request.json()) as { role?: UserRow['role']; blocked?: boolean }
+    if (body.role && body.role !== user.role) log('role_changed', user.email, `${user.role} → ${body.role}`)
+    if (body.blocked !== undefined && body.blocked !== user.blocked)
+      log(body.blocked ? 'blocked' : 'unblocked', user.email)
+    const updated = { ...user, ...body }
+    state.users.set(user.id, updated)
+    return HttpResponse.json(updated)
+  }),
+  http.get(url('/admin/audit'), () => forbidden() ?? HttpResponse.json(state.audit)),
 ]

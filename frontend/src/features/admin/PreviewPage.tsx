@@ -42,7 +42,7 @@ export function PreviewPage() {
         >
           lex {v.lex_id}
         </Link>
-        <h2 className="text-lg leading-snug font-semibold">{p.title}</h2>
+        <h1 className="text-2xl leading-tight font-semibold tracking-tight">{p.title}</h1>
         <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">
           <VersionStatus status={v.status} />
           <ActStatus status={p.status} />
@@ -118,7 +118,7 @@ export function PreviewPage() {
 
       {p.removed.length > 0 && (
         <section className="grid gap-2">
-          <h3 className="text-sm font-semibold">{t('admin.preview.removed')}</h3>
+          <h2 className="text-sm font-semibold">{t('admin.preview.removed')}</h2>
           <ul className="text-muted-foreground grid gap-1 font-mono text-xs">
             {p.removed.map((id) => (
               <li key={id} className="break-all line-through">

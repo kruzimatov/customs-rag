@@ -1,4 +1,4 @@
-import { MessageSquarePlus, Moon, PanelLeftClose, Settings, ShieldCheck, Sun } from 'lucide-react'
+import { MessageSquarePlus, PanelLeftClose, Settings, ShieldCheck } from 'lucide-react'
 import type { Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink } from 'react-router'
@@ -7,32 +7,25 @@ import { ConversationList } from '@/features/history'
 import { legalPath } from '@/features/legal'
 import { cn } from '@/shared/lib/utils'
 import { Brand } from '@/shared/ui/brand'
-import { useTheme } from '@/shared/theme/use-theme'
+import { ThemeToggle } from '@/shared/theme/ThemeToggle'
 import { Button } from '@/shared/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
 import { PanelButton } from './PanelButton'
 import { UserAvatar } from './UserAvatar'
 
-/** Quick light/dark switch; the full choice (with "as the system") is in Settings. */
-function ThemeToggle() {
+/** Admins only: the admin panel is a separate app, so the chat shows just this way in. */
+function ConsoleLink({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useTranslation()
-  const { resolved, setTheme } = useTheme()
-  const dark = resolved === 'dark'
-  const label = t(dark ? 'nav.lightOn' : 'nav.darkOn')
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={label}
-          onClick={() => setTheme(dark ? 'light' : 'dark')}
-          className="text-muted-foreground shrink-0"
-        >
-          {dark ? <Sun aria-hidden /> : <Moon aria-hidden />}
+        <Button asChild variant="ghost" size="icon" className="text-muted-foreground shrink-0">
+          <Link to="/admin" onClick={onNavigate} aria-label={t('nav.admin')}>
+            <ShieldCheck aria-hidden />
+          </Link>
         </Button>
       </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
+      <TooltipContent>{t('nav.admin')}</TooltipContent>
     </Tooltip>
   )
 }
@@ -70,21 +63,6 @@ export function Sidebar({ onNavigate, onCollapse, collapseRef }: Props) {
         <h2 className="sr-only">{t('nav.history')}</h2>
         <ConversationList onNavigate={onNavigate} />
       </nav>
-      {me.role === 'admin' && (
-        <NavLink
-          to="/admin"
-          onClick={onNavigate}
-          className={({ isActive }) =>
-            cn(
-              'hover:bg-muted focus-visible:ring-ring/50 -mb-2 flex min-h-11 items-center gap-2.5 rounded-lg px-2 text-sm transition-colors outline-none focus-visible:ring-2',
-              isActive && 'bg-muted',
-            )
-          }
-        >
-          <ShieldCheck aria-hidden className="text-muted-foreground size-4" />
-          {t('nav.admin')}
-        </NavLink>
-      )}
       <div className="flex items-center gap-1">
         <NavLink
           to="/settings"
@@ -104,6 +82,7 @@ export function Sidebar({ onNavigate, onCollapse, collapseRef }: Props) {
           </span>
           <Settings aria-hidden className="text-muted-foreground size-4" />
         </NavLink>
+        {me.role === 'admin' && <ConsoleLink onNavigate={onNavigate} />}
         <ThemeToggle />
       </div>
       <Link

@@ -1046,10 +1046,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Thumbs-down and not-found answers with their question */
+        /** Rated and not-found answers with their question and sources */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    kind?: "all" | "down" | "unanswered";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1063,6 +1065,162 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["FeedbackRow"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Counts for the last N days, per-day statuses, newest unanswered questions */
+        get: {
+            parameters: {
+                query?: {
+                    days?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Overview */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Overview"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All accounts with activity, most recently active first */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Users */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserRow"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change role or block; not allowed on your own account */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UserPatch"];
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserRow"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/admin/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin actions, newest first */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Audit log */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuditRow"][];
                     };
                 };
             };
@@ -1297,6 +1455,62 @@ export interface components {
             status: string | null;
             feedback: string | null;
             comment: string | null;
+            user_email: string | null;
+            citations: components["schemas"]["Citation"][];
+            /** Format: date-time */
+            created_at: string;
+        };
+        OverviewDay: {
+            /** Format: date */
+            day: string;
+            answered: number;
+            not_found: number;
+            clarification: number;
+        };
+        Overview: {
+            days: number;
+            questions: number;
+            answered: number;
+            not_found: number;
+            clarification: number;
+            feedback_up: number;
+            feedback_down: number;
+            active_users: number;
+            new_users: number;
+            total_users: number;
+            median_seconds: number | null;
+            cost_usd: number;
+            documents: number;
+            hidden_documents: number;
+            per_day: components["schemas"]["OverviewDay"][];
+            unanswered: components["schemas"]["FeedbackRow"][];
+        };
+        UserRow: {
+            id: string;
+            email: string;
+            name: string | null;
+            surname: string | null;
+            /** @enum {string} */
+            role: "user" | "admin";
+            blocked: boolean;
+            questions: number;
+            /** Format: date-time */
+            last_active: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        UserPatch: {
+            /** @enum {string|null} */
+            role?: "user" | "admin" | null;
+            blocked?: boolean | null;
+        };
+        AuditRow: {
+            id: number;
+            actor: string | null;
+            /** @enum {string} */
+            action: "draft_added" | "published" | "publish_failed" | "hidden" | "shown" | "role_changed" | "blocked" | "unblocked";
+            target: string;
+            detail: string | null;
             /** Format: date-time */
             created_at: string;
         };

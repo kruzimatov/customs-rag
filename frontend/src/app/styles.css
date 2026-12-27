@@ -89,6 +89,10 @@
   --brand-muted: oklch(0.95 0.025 252);
   --success: oklch(0.49 0.11 155);
   --warning: oklch(0.5 0.11 65);
+  /* admin charts: answer statuses, categorical slots 1-3 of the validated reference palette */
+  --viz-answered: #2a78d6;
+  --viz-clarification: #eb6834;
+  --viz-not-found: #1baf7a;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -137,6 +141,9 @@
   --brand-muted: oklch(0.3 0.05 252);
   --success: oklch(0.72 0.13 155);
   --warning: oklch(0.8 0.12 75);
+  --viz-answered: #3987e5;
+  --viz-clarification: #d95926;
+  --viz-not-found: #199e70;
 }
 
 @layer base {

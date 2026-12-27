@@ -9,6 +9,10 @@ export type Preview = S['Preview']
 export type PreviewChunk = S['PreviewChunk']
 export type Job = S['Job']
 export type FeedbackRow = S['FeedbackRow']
+export type FeedbackKind = 'all' | 'down' | 'unanswered'
+export type Overview = S['Overview']
+export type UserRow = S['UserRow']
+export type AuditRow = S['AuditRow']
 
 export const adminKeys = {
   documents: ['admin', 'documents'] as const,
@@ -17,7 +21,10 @@ export const adminKeys = {
   jobs: ['admin', 'jobs'] as const,
   job: (jobId: string) => ['admin', 'jobs', jobId] as const,
   usage: ['admin', 'usage'] as const,
-  feedback: ['admin', 'feedback'] as const,
+  feedback: (kind: FeedbackKind) => ['admin', 'feedback', kind] as const,
+  overview: (days: number) => ['admin', 'overview', days] as const,
+  users: ['admin', 'users'] as const,
+  audit: ['admin', 'audit'] as const,
 }
 
 const POLL_MS = 1500
@@ -126,6 +133,33 @@ export function useUsage() {
   return useQuery({ queryKey: adminKeys.usage, queryFn: () => call(api.GET('/admin/usage')) })
 }
 
-export function useFeedback() {
-  return useQuery({ queryKey: adminKeys.feedback, queryFn: () => call(api.GET('/admin/feedback')) })
+export function useFeedback(kind: FeedbackKind) {
+  return useQuery({
+    queryKey: adminKeys.feedback(kind),
+    queryFn: () => call(api.GET('/admin/feedback', { params: { query: { kind } } })),
+  })
+}
+
+export function useOverview(days: number) {
+  return useQuery({
+    queryKey: adminKeys.overview(days),
+    queryFn: () => call(api.GET('/admin/overview', { params: { query: { days } } })),
+  })
+}
+
+export function useUsers() {
+  return useQuery({ queryKey: adminKeys.users, queryFn: () => call(api.GET('/admin/users')) })
+}
+
+export function useUpdateUser() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ userId, ...body }: { userId: string; role?: 'user' | 'admin'; blocked?: boolean }) =>
+      call(api.PATCH('/admin/users/{userId}', { params: { path: { userId } }, body })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin'] }),
+  })
+}
+
+export function useAudit() {
+  return useQuery({ queryKey: adminKeys.audit, queryFn: () => call(api.GET('/admin/audit')) })
 }

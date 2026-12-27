@@ -4,10 +4,11 @@ import { formatDate } from '@/shared/lib/format-date'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { useUsage } from './api'
 import { ErrorText } from './ErrorText'
+import { PageHeader } from './PageHeader'
 
 const usd = (value: number) => `$${value.toFixed(value < 1 ? 4 : 2)}`
 
-export function UsagePage() {
+function UsageBody() {
   const { t } = useTranslation()
   const usage = useUsage()
   // the server counts days in Asia/Tashkent (DAY_TIMEZONE); sv-SE formats as YYYY-MM-DD
@@ -76,5 +77,15 @@ export function UsagePage() {
         </div>
       )}
     </div>
+  )
+}
+
+export function UsagePage() {
+  const { t } = useTranslation()
+  return (
+    <>
+      <PageHeader title={t('admin.pages.usage.title')} text={t('admin.pages.usage.text')} />
+      <UsageBody />
+    </>
   )
 }

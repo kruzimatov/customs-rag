@@ -1,4 +1,4 @@
-import { ExternalLink, Eye, EyeOff } from 'lucide-react'
+import { ArrowLeft, ExternalLink, Eye, EyeOff } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -34,8 +34,15 @@ export function DocumentPage() {
   return (
     <div className="grid gap-6">
       <header className="grid gap-2">
+        <Link
+          to="/admin/documents"
+          className="text-muted-foreground hover:text-foreground -ml-0.5 inline-flex min-h-8 items-center gap-1.5 self-start text-sm"
+        >
+          <ArrowLeft className="size-4" aria-hidden />
+          {t('admin.nav.documents')}
+        </Link>
         <span className="text-muted-foreground font-mono text-xs">lex {lexId}</span>
-        <h2 className="text-lg leading-snug font-semibold">{doc?.title ?? lexId}</h2>
+        <h1 className="text-2xl leading-tight font-semibold tracking-tight">{doc?.title ?? lexId}</h1>
         {doc && (
           <div className="text-muted-foreground flex flex-wrap items-center gap-3 text-sm">
             <ActStatus status={doc.status} />
@@ -67,7 +74,7 @@ export function DocumentPage() {
       </header>
 
       <section className="grid gap-3">
-        <h3 className="text-sm font-semibold">{t('admin.detail.versions')}</h3>
+        <h2 className="text-sm font-semibold">{t('admin.detail.versions')}</h2>
         <ul className="divide-y rounded-lg border">
           {versions.map((v) => (
             <li key={v.id} className="flex flex-wrap items-center gap-3 px-4 py-3">

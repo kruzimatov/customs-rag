@@ -9,8 +9,9 @@ import { useJobs, useRetryJob } from './api'
 import { JobState } from './badges'
 import { errorText } from './error-text'
 import { ErrorText } from './ErrorText'
+import { PageHeader } from './PageHeader'
 
-export function JobsPage() {
+function JobsBody() {
   const { t } = useTranslation()
   const jobs = useJobs()
   const retry = useRetryJob()
@@ -60,5 +61,15 @@ export function JobsPage() {
         </li>
       ))}
     </ul>
+  )
+}
+
+export function JobsPage() {
+  const { t } = useTranslation()
+  return (
+    <>
+      <PageHeader title={t('admin.pages.jobs.title')} text={t('admin.pages.jobs.text')} />
+      <JobsBody />
+    </>
   )
 }

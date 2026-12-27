@@ -8,25 +8,15 @@ import {
   RequireName,
   SignInPage,
 } from '@/features/auth'
+import type * as AdminPages from '@/features/admin'
 import { LEGAL_DOCS, legalPath, loadLegalPage } from '@/features/legal'
 import { RouteErrorPage } from './pages/RouteErrorPage'
 
 // Route-level splitting: the sign-in page loads only the shell, not the chat UI.
 const chat = () => import('@/features/chat').then((m) => ({ Component: m.ChatPage }))
 // Admin screens load only for admins who open them.
-const admin =
-  (
-    page:
-      | 'AdminLayout'
-      | 'DocumentsPage'
-      | 'DocumentPage'
-      | 'PreviewPage'
-      | 'JobsPage'
-      | 'UsagePage'
-      | 'FeedbackPage',
-  ) =>
-  () =>
-    import('@/features/admin').then((m) => ({ Component: m[page] }))
+const admin = (page: keyof typeof AdminPages) => () =>
+  import('@/features/admin').then((m) => ({ Component: m[page] }))
 
 export const routes: RouteObject[] = [
   {
@@ -55,6 +45,29 @@ export const routes: RouteObject[] = [
             element: <RequireName />,
             children: [
               {
+                // the admin panel is its own app: own shell, no chat history; the server checks the role on every call
+                path: 'admin',
+                element: <RequireAdmin />,
+                children: [
+                  {
+                    lazy: () => import('./layout/AdminLayout').then((m) => ({ Component: m.AdminLayout })),
+                    children: [
+                      { index: true, element: <Navigate to="overview" replace /> },
+                      { path: 'overview', lazy: admin('OverviewPage') },
+                      { path: 'documents', lazy: admin('DocumentsPage') },
+                      { path: 'documents/:lexId', lazy: admin('DocumentPage') },
+                      { path: 'versions/:versionId', lazy: admin('PreviewPage') },
+                      { path: 'quality', lazy: admin('QualityPage') },
+                      { path: 'users', lazy: admin('UsersPage') },
+                      { path: 'jobs', lazy: admin('JobsPage') },
+                      { path: 'audit', lazy: admin('AuditPage') },
+                      { path: 'usage', lazy: admin('UsagePage') },
+                      { path: '*', element: <Navigate to="overview" replace /> },
+                    ],
+                  },
+                ],
+              },
+              {
                 path: 'connect',
                 lazy: () => import('@/features/key').then((m) => ({ Component: m.ConnectKeyPage })),
               },
@@ -67,24 +80,6 @@ export const routes: RouteObject[] = [
                     children: [
                       { index: true, lazy: chat },
                       { path: 'c/:conversationId', lazy: chat },
-                    ],
-                  },
-                  {
-                    path: 'admin',
-                    element: <RequireAdmin />,
-                    children: [
-                      {
-                        lazy: admin('AdminLayout'),
-                        children: [
-                          { index: true, element: <Navigate to="documents" replace /> },
-                          { path: 'documents', lazy: admin('DocumentsPage') },
-                          { path: 'documents/:lexId', lazy: admin('DocumentPage') },
-                          { path: 'versions/:versionId', lazy: admin('PreviewPage') },
-                          { path: 'jobs', lazy: admin('JobsPage') },
-                          { path: 'usage', lazy: admin('UsagePage') },
-                          { path: 'feedback', lazy: admin('FeedbackPage') },
-                        ],
-                      },
                     ],
                   },
                   {

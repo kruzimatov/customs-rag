@@ -229,7 +229,15 @@ paths:
     get:
       summary: All acts with status, пункт count and live version
       responses:
-        '200': { description: Acts, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/DocumentRow' } } } } }
+        '200':
+          {
+            description: Acts,
+            content:
+              {
+                application/json:
+                  { schema: { type: array, items: { $ref: '#/components/schemas/DocumentRow' } } },
+              },
+          }
         '403': { $ref: '#/components/responses/Error' }
     post:
       summary: Fetch a lex.uz link and save it as a draft version
@@ -237,7 +245,11 @@ paths:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/AddLink' } } }
       responses:
-        '201': { description: Draft saved, content: { application/json: { schema: { $ref: '#/components/schemas/VersionInfo' } } } }
+        '201':
+          {
+            description: Draft saved,
+            content: { application/json: { schema: { $ref: '#/components/schemas/VersionInfo' } } },
+          }
         '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
   /admin/documents/upload:
@@ -247,7 +259,11 @@ paths:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/Upload' } } }
       responses:
-        '201': { description: Draft saved, content: { application/json: { schema: { $ref: '#/components/schemas/VersionInfo' } } } }
+        '201':
+          {
+            description: Draft saved,
+            content: { application/json: { schema: { $ref: '#/components/schemas/VersionInfo' } } },
+          }
         '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
   /admin/documents/{lexId}:
@@ -255,7 +271,11 @@ paths:
     get:
       summary: One act and its version history
       responses:
-        '200': { description: Act, content: { application/json: { schema: { $ref: '#/components/schemas/DocumentDetail' } } } }
+        '200':
+          {
+            description: Act,
+            content: { application/json: { schema: { $ref: '#/components/schemas/DocumentDetail' } } },
+          }
         '404': { $ref: '#/components/responses/Error' }
   /admin/documents/{lexId}/searchable:
     parameters: [{ $ref: '#/components/parameters/LexId' }]
@@ -265,53 +285,143 @@ paths:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/Searchable' } } }
       responses:
-        '200': { description: Saved, content: { application/json: { schema: { $ref: '#/components/schemas/DocumentRow' } } } }
+        '200':
+          {
+            description: Saved,
+            content: { application/json: { schema: { $ref: '#/components/schemas/DocumentRow' } } },
+          }
         '404': { $ref: '#/components/responses/Error' }
   /admin/versions/{versionId}/preview:
     parameters: [{ $ref: '#/components/parameters/VersionId' }]
     get:
       summary: The version's пункты compared with the live act, and warnings
       responses:
-        '200': { description: Preview, content: { application/json: { schema: { $ref: '#/components/schemas/Preview' } } } }
+        '200':
+          {
+            description: Preview,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Preview' } } },
+          }
         '404': { $ref: '#/components/responses/Error' }
   /admin/versions/{versionId}/publish:
     parameters: [{ $ref: '#/components/parameters/VersionId' }]
     post:
       summary: Make this version live in a background job (an older version = rollback)
       responses:
-        '202': { description: Job started, content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }
+        '202':
+          {
+            description: Job started,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } },
+          }
         '400': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
   /admin/jobs:
     get:
       summary: Recent jobs, newest first
       responses:
-        '200': { description: Jobs, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Job' } } } } }
+        '200':
+          {
+            description: Jobs,
+            content:
+              { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Job' } } } },
+          }
   /admin/jobs/{jobId}:
     parameters: [{ $ref: '#/components/parameters/JobId' }]
     get:
       summary: One job
       responses:
-        '200': { description: Job, content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }
+        '200':
+          {
+            description: Job,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } },
+          }
         '404': { $ref: '#/components/responses/Error' }
   /admin/jobs/{jobId}/retry:
     parameters: [{ $ref: '#/components/parameters/JobId' }]
     post:
       summary: Run a failed publish job again
       responses:
-        '202': { description: New job, content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }
+        '202':
+          {
+            description: New job,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } },
+          }
         '400': { $ref: '#/components/responses/Error' }
   /admin/usage:
     get:
       summary: Questions and server-key cost per day
       parameters: [{ name: days, in: query, schema: { type: integer, default: 30 } }]
       responses:
-        '200': { description: Usage, content: { application/json: { schema: { $ref: '#/components/schemas/Usage' } } } }
+        '200':
+          {
+            description: Usage,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Usage' } } },
+          }
   /admin/feedback:
     get:
-      summary: Thumbs-down and not-found answers with their question
+      summary: Rated and not-found answers with their question and sources
+      parameters:
+        [{ name: kind, in: query, schema: { type: string, enum: [all, down, unanswered], default: all } }]
       responses:
-        '200': { description: Feedback, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/FeedbackRow' } } } } }
+        '200':
+          {
+            description: Feedback,
+            content:
+              {
+                application/json:
+                  { schema: { type: array, items: { $ref: '#/components/schemas/FeedbackRow' } } },
+              },
+          }
+  /admin/overview:
+    get:
+      summary: Counts for the last N days, per-day statuses, newest unanswered questions
+      parameters: [{ name: days, in: query, schema: { type: integer, default: 7 } }]
+      responses:
+        '200':
+          {
+            description: Overview,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Overview' } } },
+          }
+  /admin/users:
+    get:
+      summary: All accounts with activity, most recently active first
+      responses:
+        '200':
+          {
+            description: Users,
+            content:
+              {
+                application/json:
+                  { schema: { type: array, items: { $ref: '#/components/schemas/UserRow' } } },
+              },
+          }
+  /admin/users/{userId}:
+    parameters: [{ name: userId, in: path, required: true, schema: { type: string } }]
+    patch:
+      summary: Change role or block; not allowed on your own account
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UserPatch' } } }
+      responses:
+        '200':
+          {
+            description: Saved,
+            content: { application/json: { schema: { $ref: '#/components/schemas/UserRow' } } },
+          }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /admin/audit:
+    get:
+      summary: Admin actions, newest first
+      responses:
+        '200':
+          {
+            description: Audit log,
+            content:
+              {
+                application/json:
+                  { schema: { type: array, items: { $ref: '#/components/schemas/AuditRow' } } },
+              },
+          }
 
 components:
   securitySchemes:
@@ -361,7 +471,12 @@ components:
         surname: { type: [string, 'null'] }
         avatar_url: { type: [string, 'null'] }
         key: { $ref: '#/components/schemas/KeyStatus' }
-        role: { type: string, enum: [user, admin], description: Admin screens are shown to admins; the server checks again }
+        role:
+          {
+            type: string,
+            enum: [user, admin],
+            description: Admin screens are shown to admins; the server checks again,
+          }
         csrf_token: { type: string }
 
     Profile:
@@ -383,7 +498,11 @@ components:
       properties:
         connected: { type: boolean }
         last4: { type: [string, 'null'] }
-        server: { type: boolean, description: True when questions work without an own key (server key within a daily limit) }
+        server:
+          {
+            type: boolean,
+            description: True when questions work without an own key (server key within a daily limit),
+          }
 
     Conversation:
       type: object
@@ -574,7 +693,11 @@ components:
       type: object
       required: [document, versions]
       properties:
-        document: { oneOf: [{ $ref: '#/components/schemas/DocumentRow' }, { type: 'null' }], description: Null for a new act with drafts only }
+        document:
+          {
+            oneOf: [{ $ref: '#/components/schemas/DocumentRow' }, { type: 'null' }],
+            description: Null for a new act with drafts only,
+          }
         versions: { type: array, items: { $ref: '#/components/schemas/VersionInfo' } }
 
     PreviewChunk:
@@ -601,7 +724,20 @@ components:
 
     Job:
       type: object
-      required: [id, kind, version_id, lex_id, state, progress, error, created_by, created_at, started_at, finished_at]
+      required:
+        [
+          id,
+          kind,
+          version_id,
+          lex_id,
+          state,
+          progress,
+          error,
+          created_by,
+          created_at,
+          started_at,
+          finished_at,
+        ]
       properties:
         id: { type: string }
         kind: { type: string, enum: [fetch, publish] }
@@ -632,7 +768,7 @@ components:
 
     FeedbackRow:
       type: object
-      required: [message_id, question, answer, status, feedback, comment, created_at]
+      required: [message_id, question, answer, status, feedback, comment, user_email, citations, created_at]
       properties:
         message_id: { type: string }
         question: { type: [string, 'null'] }
@@ -640,4 +776,89 @@ components:
         status: { type: [string, 'null'] }
         feedback: { type: [string, 'null'] }
         comment: { type: [string, 'null'] }
+        user_email: { type: [string, 'null'] }
+        citations: { type: array, items: { $ref: '#/components/schemas/Citation' } }
+        created_at: { type: string, format: date-time }
+
+    OverviewDay:
+      type: object
+      required: [day, answered, not_found, clarification]
+      properties:
+        day: { type: string, format: date }
+        answered: { type: integer }
+        not_found: { type: integer }
+        clarification: { type: integer }
+
+    Overview:
+      type: object
+      required:
+        [
+          days,
+          questions,
+          answered,
+          not_found,
+          clarification,
+          feedback_up,
+          feedback_down,
+          active_users,
+          new_users,
+          total_users,
+          median_seconds,
+          cost_usd,
+          documents,
+          hidden_documents,
+          per_day,
+          unanswered,
+        ]
+      properties:
+        days: { type: integer }
+        questions: { type: integer }
+        answered: { type: integer }
+        not_found: { type: integer }
+        clarification: { type: integer }
+        feedback_up: { type: integer }
+        feedback_down: { type: integer }
+        active_users: { type: integer }
+        new_users: { type: integer }
+        total_users: { type: integer }
+        median_seconds: { type: [number, 'null'] }
+        cost_usd: { type: number }
+        documents: { type: integer }
+        hidden_documents: { type: integer }
+        per_day: { type: array, items: { $ref: '#/components/schemas/OverviewDay' } }
+        unanswered: { type: array, items: { $ref: '#/components/schemas/FeedbackRow' } }
+
+    UserRow:
+      type: object
+      required: [id, email, name, surname, role, blocked, questions, last_active, created_at]
+      properties:
+        id: { type: string }
+        email: { type: string }
+        name: { type: [string, 'null'] }
+        surname: { type: [string, 'null'] }
+        role: { type: string, enum: [user, admin] }
+        blocked: { type: boolean }
+        questions: { type: integer }
+        last_active: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+
+    UserPatch:
+      type: object
+      properties:
+        role: { type: [string, 'null'], enum: [user, admin, null] }
+        blocked: { type: [boolean, 'null'] }
+
+    AuditRow:
+      type: object
+      required: [id, actor, action, target, detail, created_at]
+      properties:
+        id: { type: integer }
+        actor: { type: [string, 'null'] }
+        action:
+          {
+            type: string,
+            enum: [draft_added, published, publish_failed, hidden, shown, role_changed, blocked, unblocked],
+          }
+        target: { type: string }
+        detail: { type: [string, 'null'] }
         created_at: { type: string, format: date-time }

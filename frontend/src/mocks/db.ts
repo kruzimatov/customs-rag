@@ -32,7 +32,8 @@ let counter = 0
 export const newId = (prefix: string) => `${prefix}_${Date.now().toString(36)}${(counter++).toString(36)}`
 
 export function signIn(email = demoUser.email) {
-  db.me = email === demoUser.email ? demoUser : { ...demoUser, email, name: null, surname: null }
+  db.me =
+    email === demoUser.email ? demoUser : { ...demoUser, email, name: null, surname: null, role: 'user' }
 }
 
 export function resetDb(signedIn = true) {

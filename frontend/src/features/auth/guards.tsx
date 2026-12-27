@@ -58,6 +58,7 @@ export function PublicOnly() {
   const me = useMe()
   const from = (useLocation().state as FromState)?.from ?? '/'
   if (me.isPending) return <FullPageLoader />
-  if (me.data) return <Navigate to={from} replace />
+  // admins start in the admin panel unless they were on their way to a specific page
+  if (me.data) return <Navigate to={from === '/' && me.data.role === 'admin' ? '/admin' : from} replace />
   return <Outlet />
 }

@@ -31,6 +31,7 @@ export function MessageInput({ value, onChange, onSubmit, busy, onStop, placehol
     if (!el) return
     el.style.height = 'auto'
     el.style.height = `${Math.min(el.scrollHeight, MAX_HEIGHT_PX)}px`
+    el.style.overflowY = el.scrollHeight > MAX_HEIGHT_PX ? 'auto' : 'hidden' // no scrollbar until the text needs one
   }, [value])
   /* oxlint-enable react/exhaustive-effect-dependencies */
 
