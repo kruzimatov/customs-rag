@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/shared/lib/utils'
 import { PageHeader } from './PageHeader'
-import { type Bar, HARDWARE, MODELS, SEARCH, SETUP, TRIED } from './project-facts'
+import { type Bar, HARDWARE, MODELS, NOW, SEARCH, SETUP, TESTED_NOT_USED, TRIED } from './project-facts'
 
 const cell = 'px-4 py-2.5 align-top'
 const head = 'px-4 py-2.5 text-left font-medium'
@@ -62,6 +62,29 @@ export function ProjectPage() {
   return (
     <div className="grid gap-4">
       <PageHeader title={t('admin.project.title')} text={t('admin.project.text')} />
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Section title={t('admin.project.nowTitle')}>
+          <dl className="grid gap-2 text-sm">
+            {NOW.map(([k, v]) => (
+              <div key={k} className="grid gap-0.5 sm:grid-cols-[9rem_1fr] sm:gap-3">
+                <dt className="text-muted-foreground">{k}</dt>
+                <dd className="font-medium">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </Section>
+        <Section title={t('admin.project.testedTitle')}>
+          <dl className="grid gap-2 text-sm">
+            {TESTED_NOT_USED.map(([k, v]) => (
+              <div key={k} className="grid gap-0.5 sm:grid-cols-[12rem_1fr] sm:gap-3">
+                <dt className="font-medium">{k}</dt>
+                <dd className="text-muted-foreground">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </Section>
+      </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {tiles.map(([value, label]) => (

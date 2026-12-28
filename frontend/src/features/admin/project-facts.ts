@@ -3,6 +3,22 @@
 
 export type Bar = { label: string; note: string; value: number; shown: string; live?: boolean }
 
+// what the live site runs right now, and what was measured but is not used
+export const NOW: [string, string][] = [
+  ['Ответы', 'Qwen3-30B-A3B на GPU Modal L40S'],
+  ['Векторный поиск', 'bge-m3 на GPU Modal'],
+  ['Поиск по словам', 'Postgres full-text, слияние с векторами через RRF'],
+  ['Отбор пунктов', 'Qwen3-30B выбирает 12 из 30; отдельного реранкера нет'],
+  ['Облако', 'не используется: ни Google, ни OpenAI, ни OpenRouter'],
+]
+export const TESTED_NOT_USED: [string, string][] = [
+  ['Qwen3-Embedding-8B', 'поиск лучше, ответы 30B хуже (F1 0.47 против 0.55)'],
+  ['Qwen3-Next-80B-A3B', 'F1 0.65, нужно 2 GPU: вариант улучшения'],
+  ['Qwen3-235B-A22B', 'F1 0.66, нужно 4 × H100'],
+  ['bge-reranker-v2-m3', 'поиск 80% → 86%, в ответах не проверен'],
+  ['Gemini 3.8 Flash (облако)', 'F1 0.73, работал до 28.12, можно вернуть'],
+]
+
 export const SETUP: { step: string; live: string; before: string }[] = [
   {
     step: 'Векторы для поиска',

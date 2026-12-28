@@ -131,4 +131,6 @@ test('the project page shows the setup, comparisons and what was tried', async (
   expect(screen.getByRole('list', { name: 'Качество ответа по моделям' })).toBeInTheDocument()
   expect(screen.getAllByText('bge-m3 (GPU Modal)')).toHaveLength(1)
   expect(screen.getByText('Что пробовали')).toBeInTheDocument()
+  expect(screen.getByText('Сейчас работает')).toBeInTheDocument()
+  expect(screen.getByText('bge-m3 на GPU Modal')).toBeInTheDocument()
 })
