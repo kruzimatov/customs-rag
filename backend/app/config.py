@@ -19,6 +19,8 @@ OPENROUTER_BASE_URL = os.environ.get("OPENROUTER_BASE_URL", "https://openrouter.
 OPENROUTER_API_KEY_ENV = os.environ.get("OPENROUTER_API_KEY_ENV", "OPENROUTER_API_KEY")
 EMBED_MAX_TOKENS = int(os.environ.get("EMBED_MAX_TOKENS", "1024"))  # local model: longer text is cut
 EMBED_BATCH = int(os.environ.get("EMBED_BATCH", "16"))  # local model: texts per forward pass
+# local model: put before questions only (Qwen3-Embedding wants "Instruct: <task>\nQuery: "); documents get none
+EMBED_QUERY_PREFIX = os.environ.get("EMBED_QUERY_PREFIX", "").replace("\\n", "\n")
 EMBED_BACKEND = os.environ.get("EMBED_BACKEND", "modal")  # local model runs on: modal (gpu/embedder.py) or machine (this computer)
 MODAL_EMBED_APP = os.environ.get("MODAL_EMBED_APP", "customs-rag-embedder")
 # All chat models go through one OpenAI-compatible endpoint, OpenRouter by default (R150, 30 Nov)

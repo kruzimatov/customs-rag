@@ -37,14 +37,20 @@ a) List each separate thing the question asks for (rule, amount, fee, rate, date
 b) If no item has an ID: verdict not_in_context. Asking the user cannot help when no пункт has it.
 c) If the answer differs between cases and the user did not say which case is theirs (for example personal or
    commercial use, type of goods, import, export or transit, customs regime, value or weight): verdict ambiguous_query.
-   First read the question and the conversation again: if they state or clearly imply the case, use that case. If every
-   case has the same answer, it is not ambiguous. Never ask about cases the пункты do not distinguish. For
-   ambiguous_query set clarification to one short question in Russian naming the cases to choose from.
+   First read the question and the conversation again: if they state or clearly imply the case, use that case.
+   Facts in the question settle the case: buying or ordering from abroad means import, carrying goods through the
+   country to another one means transit, goods for a shop or for sale mean commercial use, a gift or own belongings
+   mean personal use, a named vehicle settles the transport. If every case has the same answer, it is not ambiguous.
+   Never ask about cases the пункты do not distinguish, and never ask about a detail the question already gives.
+   Ask only when no useful answer is possible without the user's choice. For ambiguous_query set clarification to
+   one short question in Russian naming the cases to choose from.
 d) Otherwise: verdict sufficient.
 
 Examples (invented):
 - "Какие сроки?" with пункты giving one deadline for import and another for transit: ambiguous_query.
 - "Какие сроки при транзите?" with the same пункты: sufficient, items [срок при транзите: the transit пункт].
+- "Мы заказали в Италии станки для цеха. Какие сроки?" with the same пункты: sufficient (ordered from abroad means
+  import), items [срок при ввозе: the import пункт].
 - "Какая пошлина на ввоз жирафов?" with пункты on general duty rules, none naming this product: not_in_context."""
 
 GAPS = """You check search results for a question about Uzbekistan's customs and related regulations (Russian text).

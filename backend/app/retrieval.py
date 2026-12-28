@@ -62,7 +62,7 @@ def _openai() -> OpenAIEmbeddings:
 def query_vector(question: str) -> np.ndarray:
     """The question's vector from the model that filled EMBED_COLUMN."""
     if config.EMBED_PROVIDER == "local":
-        return embed_local.encode([question])[0]
+        return embed_local.encode([config.EMBED_QUERY_PREFIX + question])[0]
     if config.EMBED_PROVIDER == "gemini":
         return embed_gemini.query(question)
     return np.array(_openai().embed_query(question))

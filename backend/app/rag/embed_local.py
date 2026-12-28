@@ -35,8 +35,13 @@ def _remote():
 
 
 def encode(texts: list[str]) -> np.ndarray:
-    """One normalised vector per text, as float32 rows."""
+    """One normalised vector per text, as float32 rows, cut to EMBED_DIMENSIONS when the model gives more
+    (Matryoshka-trained models such as Qwen3-Embedding keep most quality in the leading dimensions)."""
     if config.EMBED_BACKEND == "modal":  # errors propagate; the Modal function has its own timeout
-        return np.asarray(_remote().encode.remote(texts, config.EMBED_BATCH), dtype=np.float32)
-    vectors = _model().encode(texts, batch_size=config.EMBED_BATCH, normalize_embeddings=True)
-    return np.asarray(vectors, dtype=np.float32)
+        vectors = np.asarray(_remote().encode.remote(texts, config.EMBED_BATCH), dtype=np.float32)
+    else:
+        vectors = np.asarray(_model().encode(texts, batch_size=config.EMBED_BATCH, normalize_embeddings=True), dtype=np.float32)
+    if vectors.shape[1] <= config.EMBED_DIMENSIONS:
+        return vectors
+    cut = vectors[:, : config.EMBED_DIMENSIONS]
+    return cut / np.linalg.norm(cut, axis=1, keepdims=True)
