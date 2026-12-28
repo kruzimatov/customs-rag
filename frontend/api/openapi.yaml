@@ -1,0 +1,864 @@
+openapi: 3.1.0
+info:
+  title: Customs Chatbot Assistant API
+  version: 1.0.0
+  description: >
+    Target contract between the web app and the customs-rag backend (PRD section 7).
+    The web app is built against this file with mocks; the backend is changed to serve it.
+    Auth is a session cookie set by the backend; every write also needs the X-CSRF-Token header.
+
+servers:
+  - url: /api/v1
+
+security:
+  - session: []
+
+paths:
+  /auth/google/login:
+    get:
+      summary: Start Google sign-in
+      security: []
+      responses:
+        '302': { description: Redirect to Google }
+
+  /auth/email/start:
+    post:
+      summary: Send a one-time sign-in code to an email
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmailStart' }
+      responses:
+        '204': { description: Code sent if the address can receive mail. Same reply for any address. }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /auth/email/verify:
+    post:
+      summary: Check the code and start a session
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmailVerify' }
+      responses:
+        '200':
+          description: Signed in; session cookie set
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '400': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /auth/logout:
+    post:
+      summary: End the session
+      responses:
+        '204': { description: Signed out }
+
+  /me:
+    get:
+      summary: Current user, key status and CSRF token
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Error' }
+    patch:
+      summary: Set the name (required) and surname (optional)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Profile' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '400': { $ref: '#/components/responses/Error' }
+    delete:
+      summary: Delete the account and all its data
+      responses:
+        '204': { description: Deleted }
+
+  /openrouter/connect:
+    get:
+      summary: Start OpenRouter OAuth (PKCE)
+      responses:
+        '302': { description: Redirect to OpenRouter }
+
+  /openrouter/key:
+    put:
+      summary: Save a pasted OpenRouter key (validated, stored encrypted)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/KeyInput' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KeyStatus' }
+        '400': { $ref: '#/components/responses/Error' }
+    delete:
+      summary: Remove the stored key
+      responses:
+        '204': { description: Removed }
+
+  /conversations:
+    get:
+      summary: The user's conversations, newest first
+      responses:
+        '200':
+          description: List
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Conversation' }
+    post:
+      summary: Start an empty conversation
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Conversation' }
+
+  /conversations/{conversationId}:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+    patch:
+      summary: Rename
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConversationRename' }
+      responses:
+        '200':
+          description: Renamed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Conversation' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      summary: Delete with all messages
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /conversations/{conversationId}/messages:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+    get:
+      summary: All messages, oldest first
+      responses:
+        '200':
+          description: Messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Message' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      summary: Ask a question; returns the stored question and the reply
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Ask' }
+      responses:
+        '200':
+          description: Reply
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Exchange' }
+        '400': { $ref: '#/components/responses/Error' }
+        '402': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
+
+  /conversations/{conversationId}/messages/stream:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+    post:
+      summary: Ask with progress; one AskEvent per line, the last is done or error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Ask' }
+      responses:
+        '200':
+          description: Newline-delimited JSON. Errors found after the stream starts come as an error event.
+          content:
+            application/x-ndjson:
+              schema: { $ref: '#/components/schemas/AskEvent' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /messages/{messageId}/feedback:
+    parameters:
+      - name: messageId
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      summary: Rate an answer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Feedback' }
+      responses:
+        '204': { description: Saved }
+
+  /admin/documents:
+    get:
+      summary: All acts with status, пункт count and live version
+      responses:
+        '200':
+          {
+            description: Acts,
+            content:
+              {
+                application/json:
+                  { schema: { type: array, items: { $ref: '#/components/schemas/DocumentRow' } } },
+              },
+          }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      summary: Fetch a lex.uz link and save it as a draft version
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AddLink' } } }
+      responses:
+        '201':
+          {
+            description: Draft saved,
+            content: { application/json: { schema: { $ref: '#/components/schemas/VersionInfo' } } },
+          }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /admin/documents/upload:
+    post:
+      summary: Upload a Word file (.docx, or lex.uz's Save in MS Word file) as a draft version
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/Upload' } } }
+      responses:
+        '201':
+          {
+            description: Draft saved,
+            content: { application/json: { schema: { $ref: '#/components/schemas/VersionInfo' } } },
+          }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /admin/documents/{lexId}:
+    parameters: [{ $ref: '#/components/parameters/LexId' }]
+    get:
+      summary: One act and its version history
+      responses:
+        '200':
+          {
+            description: Act,
+            content: { application/json: { schema: { $ref: '#/components/schemas/DocumentDetail' } } },
+          }
+        '404': { $ref: '#/components/responses/Error' }
+  /admin/documents/{lexId}/searchable:
+    parameters: [{ $ref: '#/components/parameters/LexId' }]
+    patch:
+      summary: Hide an act from search or show it again (never deleted)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/Searchable' } } }
+      responses:
+        '200':
+          {
+            description: Saved,
+            content: { application/json: { schema: { $ref: '#/components/schemas/DocumentRow' } } },
+          }
+        '404': { $ref: '#/components/responses/Error' }
+  /admin/versions/{versionId}/preview:
+    parameters: [{ $ref: '#/components/parameters/VersionId' }]
+    get:
+      summary: The version's пункты compared with the live act, and warnings
+      responses:
+        '200':
+          {
+            description: Preview,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Preview' } } },
+          }
+        '404': { $ref: '#/components/responses/Error' }
+  /admin/versions/{versionId}/publish:
+    parameters: [{ $ref: '#/components/parameters/VersionId' }]
+    post:
+      summary: Make this version live in a background job (an older version = rollback)
+      responses:
+        '202':
+          {
+            description: Job started,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } },
+          }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /admin/jobs:
+    get:
+      summary: Recent jobs, newest first
+      responses:
+        '200':
+          {
+            description: Jobs,
+            content:
+              { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Job' } } } },
+          }
+  /admin/jobs/{jobId}:
+    parameters: [{ $ref: '#/components/parameters/JobId' }]
+    get:
+      summary: One job
+      responses:
+        '200':
+          {
+            description: Job,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } },
+          }
+        '404': { $ref: '#/components/responses/Error' }
+  /admin/jobs/{jobId}/retry:
+    parameters: [{ $ref: '#/components/parameters/JobId' }]
+    post:
+      summary: Run a failed publish job again
+      responses:
+        '202':
+          {
+            description: New job,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } },
+          }
+        '400': { $ref: '#/components/responses/Error' }
+  /admin/usage:
+    get:
+      summary: Questions and server-key cost per day
+      parameters: [{ name: days, in: query, schema: { type: integer, default: 30 } }]
+      responses:
+        '200':
+          {
+            description: Usage,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Usage' } } },
+          }
+  /admin/feedback:
+    get:
+      summary: Rated and not-found answers with their question and sources
+      parameters:
+        [{ name: kind, in: query, schema: { type: string, enum: [all, down, unanswered], default: all } }]
+      responses:
+        '200':
+          {
+            description: Feedback,
+            content:
+              {
+                application/json:
+                  { schema: { type: array, items: { $ref: '#/components/schemas/FeedbackRow' } } },
+              },
+          }
+  /admin/overview:
+    get:
+      summary: Counts for the last N days, per-day statuses, newest unanswered questions
+      parameters: [{ name: days, in: query, schema: { type: integer, default: 7 } }]
+      responses:
+        '200':
+          {
+            description: Overview,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Overview' } } },
+          }
+  /admin/users:
+    get:
+      summary: All accounts with activity, most recently active first
+      responses:
+        '200':
+          {
+            description: Users,
+            content:
+              {
+                application/json:
+                  { schema: { type: array, items: { $ref: '#/components/schemas/UserRow' } } },
+              },
+          }
+  /admin/users/{userId}:
+    parameters: [{ name: userId, in: path, required: true, schema: { type: string } }]
+    patch:
+      summary: Change role or block; not allowed on your own account
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UserPatch' } } }
+      responses:
+        '200':
+          {
+            description: Saved,
+            content: { application/json: { schema: { $ref: '#/components/schemas/UserRow' } } },
+          }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /admin/audit:
+    get:
+      summary: Admin actions, newest first
+      responses:
+        '200':
+          {
+            description: Audit log,
+            content:
+              {
+                application/json:
+                  { schema: { type: array, items: { $ref: '#/components/schemas/AuditRow' } } },
+              },
+          }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: session
+
+  parameters:
+    LexId: { name: lexId, in: path, required: true, schema: { type: string } }
+    VersionId: { name: versionId, in: path, required: true, schema: { type: string } }
+    JobId: { name: jobId, in: path, required: true, schema: { type: string } }
+    ConversationId:
+      name: conversationId
+      in: path
+      required: true
+      schema: { type: string }
+
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    EmailStart:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+
+    EmailVerify:
+      type: object
+      required: [email, code]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        code: { type: string, pattern: '^[0-9]{6}$' }
+
+    Me:
+      type: object
+      required: [id, email, name, surname, avatar_url, key, role, csrf_token]
+      properties:
+        id: { type: string }
+        email: { type: string }
+        name: { type: [string, 'null'], description: Null until the user gives it }
+        surname: { type: [string, 'null'] }
+        avatar_url: { type: [string, 'null'] }
+        key: { $ref: '#/components/schemas/KeyStatus' }
+        role:
+          {
+            type: string,
+            enum: [user, admin],
+            description: Admin screens are shown to admins; the server checks again,
+          }
+        csrf_token: { type: string }
+
+    Profile:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        surname: { type: [string, 'null'], maxLength: 80 }
+
+    KeyInput:
+      type: object
+      required: [key]
+      properties:
+        key: { type: string, minLength: 20, maxLength: 200 }
+
+    KeyStatus:
+      type: object
+      required: [connected, last4]
+      properties:
+        connected: { type: boolean }
+        last4: { type: [string, 'null'] }
+        server:
+          {
+            type: boolean,
+            description: True when questions work without an own key (server key within a daily limit),
+          }
+
+    Conversation:
+      type: object
+      required: [id, title, updated_at]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        updated_at: { type: string, format: date-time }
+
+    ConversationRename:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 120 }
+
+    Ask:
+      type: object
+      required: [question]
+      properties:
+        question: { type: string, minLength: 1, maxLength: 2000 }
+
+    Exchange:
+      type: object
+      required: [question, answer, conversation]
+      properties:
+        question: { $ref: '#/components/schemas/Message' }
+        answer: { $ref: '#/components/schemas/Message' }
+        conversation: { $ref: '#/components/schemas/Conversation' }
+
+    AskStage:
+      type: string
+      description: Pipeline step now running; write can repeat when the answer is redone
+      enum: [understand, search, select, write, check]
+
+    AskEvent:
+      oneOf:
+        - type: object
+          required: [type, stage]
+          properties:
+            type: { type: string, const: stage }
+            stage: { $ref: '#/components/schemas/AskStage' }
+        - type: object
+          required: [type, exchange]
+          properties:
+            type: { type: string, const: done }
+            exchange: { $ref: '#/components/schemas/Exchange' }
+        - type: object
+          required: [type, status, error]
+          properties:
+            type: { type: string, const: error }
+            status: { type: integer }
+            error: { $ref: '#/components/schemas/Error' }
+
+    Message:
+      type: object
+      required: [id, role, created_at, status, text, sentences, citations, feedback]
+      properties:
+        id: { type: string }
+        role: { type: string, enum: [user, assistant] }
+        created_at: { type: string, format: date-time }
+        status:
+          description: Null for user messages
+          oneOf:
+            - $ref: '#/components/schemas/AnswerStatus'
+            - type: 'null'
+        text: { type: string, description: Question, plain answer, clarifying question or not-found note }
+        sentences:
+          type: array
+          description: Answered replies only; every sentence has at least one citation
+          items: { $ref: '#/components/schemas/Sentence' }
+        citations:
+          type: array
+          description: Every пункт cited in sentences, in first-cited order
+          items: { $ref: '#/components/schemas/Citation' }
+        feedback:
+          oneOf:
+            - $ref: '#/components/schemas/Rating'
+            - type: 'null'
+
+    AnswerStatus:
+      type: string
+      enum: [answered, not_found, clarification_needed]
+
+    Sentence:
+      type: object
+      required: [text, citation_ids]
+      properties:
+        text: { type: string }
+        citation_ids:
+          type: array
+          minItems: 1
+          items: { type: string }
+
+    Citation:
+      type: object
+      required: [id, act_title, path, text, act_status, entry_into_force, source_url]
+      properties:
+        id: { type: string, description: 'пункт ID, e.g. lex-2876352/main/st-300' }
+        act_title: { type: string }
+        path: { type: string, description: 'Структура: глава > статья > пункт' }
+        text: { type: string, description: Full пункт text }
+        act_status: { type: string, enum: [in_force, repealed] }
+        entry_into_force: { type: [string, 'null'], format: date }
+        source_url: { type: string, format: uri }
+
+    Rating:
+      type: string
+      enum: [up, down]
+
+    Feedback:
+      type: object
+      required: [rating]
+      properties:
+        rating: { $ref: '#/components/schemas/Rating' }
+        comment: { type: string, maxLength: 1000 }
+
+    ErrorCode:
+      type: string
+      enum:
+        - unauthenticated
+        - csrf_failed
+        - code_invalid
+        - code_expired
+        - key_missing
+        - key_invalid
+        - key_no_credit
+        - rate_limited
+        - too_long
+        - not_found
+        - backend_error
+        - forbidden
+        - invalid_document
+        - daily_limit
+
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: { $ref: '#/components/schemas/ErrorCode' }
+        message: { type: string }
+
+    AddLink:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string, minLength: 10, maxLength: 500 }
+
+    Upload:
+      type: object
+      required: [lex_id, filename, content_base64]
+      properties:
+        lex_id: { type: string, pattern: '^[0-9]{1,10}$' }
+        filename: { type: string, minLength: 1, maxLength: 255 }
+        content_base64: { type: string, maxLength: 12000000 }
+
+    Searchable:
+      type: object
+      required: [searchable]
+      properties:
+        searchable: { type: boolean }
+
+    DocumentRow:
+      type: object
+      required: [lex_id, title, status, searchable, chunk_count, version, updated_at]
+      properties:
+        lex_id: { type: string }
+        title: { type: string }
+        status: { type: string, description: in_force, repealed or unknown }
+        searchable: { type: boolean }
+        chunk_count: { type: integer }
+        version: { type: [integer, 'null'], description: Live version number }
+        updated_at: { type: [string, 'null'], format: date-time }
+
+    VersionInfo:
+      type: object
+      required: [id, lex_id, version, status, source, created_by, created_at, published_at]
+      properties:
+        id: { type: string }
+        lex_id: { type: string }
+        version: { type: integer }
+        status: { type: string, enum: [draft, published, superseded] }
+        source: { type: string, enum: [lex_url, docx, import] }
+        created_by: { type: [string, 'null'], description: Email }
+        created_at: { type: string, format: date-time }
+        published_at: { type: [string, 'null'], format: date-time }
+
+    DocumentDetail:
+      type: object
+      required: [document, versions]
+      properties:
+        document:
+          {
+            oneOf: [{ $ref: '#/components/schemas/DocumentRow' }, { type: 'null' }],
+            description: Null for a new act with drafts only,
+          }
+        versions: { type: array, items: { $ref: '#/components/schemas/VersionInfo' } }
+
+    PreviewChunk:
+      type: object
+      required: [id, path, text, inferred, change]
+      properties:
+        id: { type: string }
+        path: { type: string }
+        text: { type: string }
+        inferred: { type: boolean }
+        change: { type: string, enum: [added, changed, same] }
+
+    Preview:
+      type: object
+      required: [version, title, status, entry_into_force, chunks, removed, warnings]
+      properties:
+        version: { $ref: '#/components/schemas/VersionInfo' }
+        title: { type: string }
+        status: { type: string }
+        entry_into_force: { type: [string, 'null'], format: date }
+        chunks: { type: array, items: { $ref: '#/components/schemas/PreviewChunk' } }
+        removed: { type: array, items: { type: string } }
+        warnings: { type: array, items: { type: string } }
+
+    Job:
+      type: object
+      required:
+        [
+          id,
+          kind,
+          version_id,
+          lex_id,
+          state,
+          progress,
+          error,
+          created_by,
+          created_at,
+          started_at,
+          finished_at,
+        ]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [fetch, publish] }
+        version_id: { type: [string, 'null'] }
+        lex_id: { type: [string, 'null'] }
+        state: { type: string, enum: [queued, running, done, failed] }
+        progress: { type: integer }
+        error: { type: [string, 'null'] }
+        created_by: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+        started_at: { type: [string, 'null'], format: date-time }
+        finished_at: { type: [string, 'null'], format: date-time }
+
+    UsageDay:
+      type: object
+      required: [day, questions, cost_usd]
+      properties:
+        day: { type: string, format: date }
+        questions: { type: integer }
+        cost_usd: { type: number }
+
+    Usage:
+      type: object
+      required: [days, limit_usd]
+      properties:
+        days: { type: array, items: { $ref: '#/components/schemas/UsageDay' } }
+        limit_usd: { type: [number, 'null'] }
+
+    FeedbackRow:
+      type: object
+      required: [message_id, question, answer, status, feedback, comment, user_email, citations, created_at]
+      properties:
+        message_id: { type: string }
+        question: { type: [string, 'null'] }
+        answer: { type: string }
+        status: { type: [string, 'null'] }
+        feedback: { type: [string, 'null'] }
+        comment: { type: [string, 'null'] }
+        user_email: { type: [string, 'null'] }
+        citations: { type: array, items: { $ref: '#/components/schemas/Citation' } }
+        created_at: { type: string, format: date-time }
+
+    OverviewDay:
+      type: object
+      required: [day, answered, not_found, clarification]
+      properties:
+        day: { type: string, format: date }
+        answered: { type: integer }
+        not_found: { type: integer }
+        clarification: { type: integer }
+
+    Overview:
+      type: object
+      required:
+        [
+          days,
+          questions,
+          answered,
+          not_found,
+          clarification,
+          feedback_up,
+          feedback_down,
+          active_users,
+          new_users,
+          total_users,
+          median_seconds,
+          cost_usd,
+          documents,
+          hidden_documents,
+          per_day,
+          unanswered,
+        ]
+      properties:
+        days: { type: integer }
+        questions: { type: integer }
+        answered: { type: integer }
+        not_found: { type: integer }
+        clarification: { type: integer }
+        feedback_up: { type: integer }
+        feedback_down: { type: integer }
+        active_users: { type: integer }
+        new_users: { type: integer }
+        total_users: { type: integer }
+        median_seconds: { type: [number, 'null'] }
+        cost_usd: { type: number }
+        documents: { type: integer }
+        hidden_documents: { type: integer }
+        per_day: { type: array, items: { $ref: '#/components/schemas/OverviewDay' } }
+        unanswered: { type: array, items: { $ref: '#/components/schemas/FeedbackRow' } }
+
+    UserRow:
+      type: object
+      required: [id, email, name, surname, role, blocked, questions, last_active, created_at]
+      properties:
+        id: { type: string }
+        email: { type: string }
+        name: { type: [string, 'null'] }
+        surname: { type: [string, 'null'] }
+        role: { type: string, enum: [user, admin] }
+        blocked: { type: boolean }
+        questions: { type: integer }
+        last_active: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+
+    UserPatch:
+      type: object
+      properties:
+        role: { type: [string, 'null'], enum: [user, admin, null] }
+        blocked: { type: [boolean, 'null'] }
+
+    AuditRow:
+      type: object
+      required: [id, actor, action, target, detail, created_at]
+      properties:
+        id: { type: integer }
+        actor: { type: [string, 'null'] }
+        action:
+          {
+            type: string,
+            enum: [draft_added, published, publish_failed, hidden, shown, role_changed, blocked, unblocked],
+          }
+        target: { type: string }
+        detail: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
