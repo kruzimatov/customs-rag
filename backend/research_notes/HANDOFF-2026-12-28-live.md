@@ -48,6 +48,12 @@ Frontend: Vercel project customs-rag-demo (customs-rag-chatbot.vercel.app) build
 
 Interview and demo explainer (architecture, pipeline, security, models, deploy, paid vs free, local setup, results, Q&A): https://claude.ai/artifact/3yrqj952FoeJ3US65UXSVL (private, 28 Dec). Source file in the session scratchpad; update it when the setup changes.
 
+## 28 Dec later
+
+- Google sign-in on: user created the OAuth client (redirect URI https://customs-rag-chatbot.vercel.app/api/v1/auth/google/callback) and put GOOGLE_CLIENT_ID/SECRET in the server .env; service restarted, login redirect checked. If the consent screen is in Testing, only listed test users can sign in.
+- Version page (777adfe): a published version shows its whole text with search; first Vercel build from GitHub turned Ready.
+- Live DB has only 2 questions, so the quality page is empty there (demo activity was local only).
+
 ## Gotchas
 
 - The rtk hook swallows output of piped or redirected ssh (and an scp into the scratchpad came out empty); write ssh output to a file under /private/tmp/claude-501 and cat it. To move a secret from the server into Vercel, use a small python `subprocess` script; never echo secrets.

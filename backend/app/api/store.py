@@ -32,10 +32,16 @@ class Code(BaseModel):
 USER_COLS = "u.id, u.email, u.name, u.surname, u.avatar_url, u.key_last4, u.role, u.blocked_at IS NOT NULL AS blocked"
 MESSAGE_COLS = "id, role, created_at, status, text, sentences, citations, feedback"
 # path without the act title in front: the UI shows the title on its own line
+# A long пункт is stored in pieces (id#1, id#2) and cited by its own id: the pieces are joined in number order
 CITATION_SQL = """
-SELECT c.id, d.title AS act_title, c.text,
-       CASE WHEN starts_with(c.path, d.title || ' > ') THEN substr(c.path, length(d.title) + 4) ELSE c.path END AS path, d.status AS act_status, d.entry_into_force, d.source_url
-FROM chunks c JOIN documents d USING (lex_id) WHERE c.id = ANY(%s)"""
+WITH c AS (
+    SELECT split_part(id, '#', 1) AS id, lex_id, path, text, coalesce(nullif(split_part(id, '#', 2), ''), '0')::int AS piece
+    FROM chunks WHERE split_part(id, '#', 1) = ANY(%s))
+SELECT c.id, d.title AS act_title, string_agg(c.text, E'\n' ORDER BY c.piece) AS text,
+       CASE WHEN starts_with(min(c.path), d.title || ' > ') THEN substr(min(c.path), length(d.title) + 4) ELSE min(c.path) END AS path,
+       d.status AS act_status, d.entry_into_force, d.source_url
+FROM c JOIN documents d USING (lex_id)
+GROUP BY c.id, d.title, d.status, d.entry_into_force, d.source_url"""
 
 
 class Store:
@@ -168,5 +174,5 @@ class Store:
 
     def citations(self, ids: list[str]) -> list[Citation]:
         """Cited пункты in the order of ids; ids not in the corpus are left out."""
-        by_id = {r["id"]: Citation(**r) for r in self._all(CITATION_SQL, (ids,))}
-        return [by_id[i] for i in ids if i in by_id]
+        by_id = {r["id"]: Citation(**r) for r in self._all(CITATION_SQL, ([i.split("#")[0] for i in ids],))}
+        return [by_id[i.split("#")[0]].model_copy(update={"id": i}) for i in ids if i.split("#")[0] in by_id]
