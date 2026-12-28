@@ -70,6 +70,13 @@ Interview and demo explainer (architecture, pipeline, security, models, deploy, 
 - Stopped: customs-rag-llm-big, customs-rag-llm-mid, customs-rag-embedder-qwen, both reranker apps. Qwen3-Reranker check was cut (user: not needed now).
 - After the demo: set MODAL_LLM_IDLE / MODAL_EMBED_IDLE back to 300/120 (redeploy), or stop the apps if Modal is not used.
 
+## 28 Dec: question log and privacy text
+
+- Every answer stores messages.trace (jsonb): step times (from LangGraph task start/end events in graph.ask), models, rewritten search question, candidate count, shown/selected пункты, attempts. Older answers have no trace.
+- Admin → Журнал вопросов (/admin/questions, filters all/slow/not_found/down; slow = SLOW_SECONDS, default 30): the asker is a pseudonym U-<md5(user id)[:6]>; "Показать автора" calls POST /admin/questions/{id}/reveal, which writes audit action user_revealed (audit_log CHECK widened in sql/app.sql). Failed questions (errors) are not saved and so not in the log yet.
+- Privacy policy and terms (frontend/src/shared/i18n/ru-legal.ts) now say: open models on rented GPUs (Modal), no Google/OpenAI/OpenRouter; admins can view questions with the author as a pseudonym, reveals are audited; free for users. If the site goes back to Gemini, update that text.
+- Quality page (Качество ответов) still shows the email of rated answers.
+
 ## Gotchas
 
 - The rtk hook swallows output of piped or redirected ssh (and an scp into the scratchpad came out empty); write ssh output to a file under /private/tmp/claude-501 and cat it. To move a secret from the server into Vercel, use a small python `subprocess` script; never echo secrets.

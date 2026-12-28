@@ -5,6 +5,7 @@ import type {
   FeedbackRow,
   Job,
   Preview,
+  QuestionDetail,
   UserRow,
   VersionInfo,
 } from '@/features/admin/api'
@@ -47,6 +48,59 @@ const FEEDBACK: FeedbackRow[] = [
     created_at: now(),
   },
 ]
+
+const QUESTIONS: QuestionDetail[] = [
+  {
+    message_id: 'q-1',
+    question: 'Сколько наличной валюты можно вывезти?',
+    status: 'answered',
+    feedback: null,
+    user_ref: 'U-4b1494',
+    total_ms: 13200,
+    answer_model: 'qwen',
+    created_at: now(),
+    answer: 'Можно вывезти до 100 млн сумов без декларирования.',
+    citations: [],
+    steps: [
+      { step: 'rewrite', ms: 1100 },
+      { step: 'retrieve', ms: 4200 },
+      { step: 'decide', ms: 3900 },
+      { step: 'generate', ms: 3800 },
+      { step: 'verify', ms: 5 },
+      { step: 'respond', ms: 2 },
+    ],
+    models: { chat: 'qwen', answer: 'qwen', embed: 'BAAI/bge-m3' },
+    search_question: 'Сколько наличной валюты можно вывезти из Узбекистана без декларирования?',
+    candidates: 250,
+    shown: ['lex-1/p-5'],
+    selected: ['lex-1/p-5'],
+    attempts: 1,
+  },
+  {
+    message_id: 'q-2',
+    question: 'Как приготовить плов?',
+    status: 'not_found',
+    feedback: null,
+    user_ref: 'U-9c02aa',
+    total_ms: 3100,
+    answer_model: 'qwen',
+    created_at: now(),
+    answer: 'В предоставленных документах ответ не найден.',
+    citations: [],
+    steps: [
+      { step: 'rewrite', ms: 900 },
+      { step: 'retrieve', ms: 2100 },
+      { step: 'not_found', ms: 1 },
+    ],
+    models: { chat: 'qwen', answer: 'qwen', embed: 'BAAI/bge-m3' },
+    search_question: 'Как приготовить плов?',
+    candidates: 250,
+    shown: [],
+    selected: [],
+    attempts: 0,
+  },
+]
+const ASKERS: Record<string, string> = { 'q-1': 'demo@example.com', 'q-2': 'user@example.com' }
 
 function log(action: AuditRow['action'], target: string, detail: string | null = null) {
   state.audit.unshift({
@@ -333,6 +387,46 @@ export const adminHandlers = [
     const updated = { ...user, ...body }
     state.users.set(user.id, updated)
     return HttpResponse.json(updated)
+  }),
+  http.get(url('/admin/questions'), ({ request }) => {
+    const kind = new URL(request.url).searchParams.get('kind') ?? 'all'
+    const keep = (q: QuestionDetail) =>
+      kind === 'all' ||
+      (kind === 'slow' && (q.total_ms ?? 0) > 30000) ||
+      (kind === 'not_found' && q.status === 'not_found') ||
+      (kind === 'down' && q.feedback === 'down')
+    return (
+      forbidden() ??
+      HttpResponse.json(
+        QUESTIONS.filter(keep).map(
+          ({ message_id, question, status, feedback, user_ref, total_ms, answer_model, created_at }) => ({
+            message_id,
+            question,
+            status,
+            feedback,
+            user_ref,
+            total_ms,
+            answer_model,
+            created_at,
+          }),
+        ),
+      )
+    )
+  }),
+  http.get(url('/admin/questions/:id'), ({ params }) => {
+    const q = QUESTIONS.find((x) => x.message_id === params.id)
+    return (
+      forbidden() ??
+      (q
+        ? HttpResponse.json(q)
+        : HttpResponse.json({ code: 'not_found', message: 'Вопрос не найден' }, { status: 404 }))
+    )
+  }),
+  http.post(url('/admin/questions/:id/reveal'), ({ params }) => {
+    const email = ASKERS[String(params.id)]
+    if (!email) return HttpResponse.json({ code: 'not_found', message: 'Вопрос не найден' }, { status: 404 })
+    log('user_revealed', email, `вопрос ${String(params.id).slice(0, 8)}`)
+    return forbidden() ?? HttpResponse.json({ email })
   }),
   http.get(url('/admin/audit'), () => forbidden() ?? HttpResponse.json(state.audit)),
 ]

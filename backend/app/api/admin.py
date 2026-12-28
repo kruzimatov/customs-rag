@@ -3,7 +3,8 @@ from fastapi import APIRouter
 
 from app.api import documents, people
 from app.api.admin_schemas import (AddLink, AuditRow, DocumentDetail, DocumentRow, FeedbackKind, FeedbackRow, Job, Overview,
-                                   Preview, Searchable, Upload, Usage, UserPatch, UserRow, VersionInfo)
+                                   Preview, QuestionDetail, QuestionKind, QuestionRow, Revealed, Searchable, Upload, Usage,
+                                   UserPatch, UserRow, VersionInfo)
 from app.api.deps import AdminDep, AdminStoreDep
 from app.api.errors import ApiError
 from app.api.settings import DAILY_LIMIT_USD
@@ -99,3 +100,26 @@ def update_user(user_id: str, body: UserPatch, session: AdminDep, store: AdminSt
 @router.get("/audit")
 def audit(_: AdminDep, store: AdminStoreDep) -> list[AuditRow]:
     return store.audit()
+
+
+@router.get("/questions")
+def questions(_: AdminDep, store: AdminStoreDep, kind: QuestionKind = "all") -> list[QuestionRow]:
+    return store.questions(kind)
+
+
+@router.get("/questions/{message_id}")
+def question(message_id: str, _: AdminDep, store: AdminStoreDep) -> QuestionDetail:
+    detail = store.question(message_id)
+    if detail is None:
+        raise ApiError(404, "not_found", "Вопрос не найден")
+    return detail
+
+
+@router.post("/questions/{message_id}/reveal")
+def reveal(message_id: str, session: AdminDep, store: AdminStoreDep) -> Revealed:
+    """The asker's email, for when an admin must contact them; every reveal is written to the audit log."""
+    email = store.asker_email(message_id)
+    if email is None:
+        raise ApiError(404, "not_found", "Вопрос не найден")
+    store.add_audit(session.user.id, "user_revealed", email, f"вопрос {message_id[:8]}")
+    return Revealed(email=email)

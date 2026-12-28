@@ -409,6 +409,43 @@ paths:
           }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+  /admin/questions:
+    get:
+      summary: The question log, newest first; the asker is a pseudonym (user_ref), never the email
+      parameters:
+        [{ name: kind, in: query, schema: { type: string, enum: [all, slow, not_found, down], default: all } }]
+      responses:
+        '200':
+          {
+            description: Questions,
+            content:
+              {
+                application/json:
+                  { schema: { type: array, items: { $ref: '#/components/schemas/QuestionRow' } } },
+              },
+          }
+  /admin/questions/{messageId}:
+    get:
+      summary: One answer with its step times, models and what search found
+      parameters: [{ name: messageId, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200':
+          {
+            description: Question,
+            content: { application/json: { schema: { $ref: '#/components/schemas/QuestionDetail' } } },
+          }
+        '404': { description: Not found }
+  /admin/questions/{messageId}/reveal:
+    post:
+      summary: The asker's email; every call is written to the audit log
+      parameters: [{ name: messageId, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200':
+          {
+            description: Email,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Revealed' } } },
+          }
+        '404': { description: Not found }
   /admin/audit:
     get:
       summary: Admin actions, newest first
@@ -780,6 +817,48 @@ components:
         citations: { type: array, items: { $ref: '#/components/schemas/Citation' } }
         created_at: { type: string, format: date-time }
 
+    QuestionRow:
+      type: object
+      required: [message_id, question, status, feedback, user_ref, total_ms, answer_model, created_at]
+      properties:
+        message_id: { type: string }
+        question: { type: [string, 'null'] }
+        status: { type: [string, 'null'] }
+        feedback: { type: [string, 'null'] }
+        user_ref: { type: string }
+        total_ms: { type: [integer, 'null'] }
+        answer_model: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+
+    QuestionStep:
+      type: object
+      required: [step, ms]
+      properties:
+        step: { type: string }
+        ms: { type: integer }
+
+    QuestionDetail:
+      allOf:
+        - { $ref: '#/components/schemas/QuestionRow' }
+        - type: object
+          required: [answer, citations, steps, models, search_question, candidates, shown, selected, attempts]
+          properties:
+            answer: { type: string }
+            citations: { type: array, items: { $ref: '#/components/schemas/Citation' } }
+            steps: { type: array, items: { $ref: '#/components/schemas/QuestionStep' } }
+            models: { type: object, additionalProperties: { type: string } }
+            search_question: { type: [string, 'null'] }
+            candidates: { type: integer }
+            shown: { type: array, items: { type: string } }
+            selected: { type: array, items: { type: string } }
+            attempts: { type: integer }
+
+    Revealed:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string }
+
     OverviewDay:
       type: object
       required: [day, answered, not_found, clarification]
@@ -857,7 +936,7 @@ components:
         action:
           {
             type: string,
-            enum: [draft_added, published, publish_failed, hidden, shown, role_changed, blocked, unblocked],
+            enum: [draft_added, published, publish_failed, hidden, shown, role_changed, blocked, unblocked, user_revealed],
           }
         target: { type: string }
         detail: { type: [string, 'null'] }

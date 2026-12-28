@@ -134,3 +134,22 @@ test('the project page shows the setup, comparisons and what was tried', async (
   expect(screen.getByText('Сейчас работает')).toBeInTheDocument()
   expect(screen.getByText('bge-m3 на GPU Modal')).toBeInTheDocument()
 })
+
+test('the question log shows times and a pseudonym; showing the asker is audited', async () => {
+  const { user } = renderApp('/admin/questions')
+  expect(await screen.findByRole('heading', { level: 1, name: 'Журнал вопросов' }, LAZY)).toBeInTheDocument()
+  expect(await screen.findByText('U-4b1494', undefined, LAZY)).toBeInTheDocument()
+  expect(within(screen.getByRole('table')).queryByText(/@example\.com/)).toBeNull()
+  expect(screen.getByText('13.2 с')).toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Сколько наличной валюты можно вывезти?' }))
+  const dialog = await screen.findByRole('dialog')
+  expect(within(dialog).getByRole('list', { name: 'Время по шагам' })).toBeInTheDocument()
+  expect(within(dialog).getByText('Поиск')).toBeInTheDocument()
+  await user.click(within(dialog).getByRole('button', { name: 'Показать автора' }))
+  expect(await within(dialog).findByText(/demo@example\.com/)).toBeInTheDocument()
+
+  await user.keyboard('{Escape}')
+  await user.click(screen.getByRole('link', { name: 'Журнал действий' }))
+  expect(await screen.findByText('Показан автор вопроса', undefined, LAZY)).toBeInTheDocument()
+})

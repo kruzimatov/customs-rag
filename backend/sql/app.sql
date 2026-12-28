@@ -90,9 +90,16 @@ CREATE TABLE IF NOT EXISTS audit_log (
     id         bigserial PRIMARY KEY,
     actor_id   text REFERENCES users(id) ON DELETE SET NULL,
     action     text NOT NULL CHECK (action IN ('draft_added', 'published', 'publish_failed', 'hidden', 'shown',
-                                               'role_changed', 'blocked', 'unblocked')),
+                                               'role_changed', 'blocked', 'unblocked', 'user_revealed')),
     target     text NOT NULL,                         -- lex_id of an act or email of a user
     detail     text,
     created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS audit_log_created ON audit_log (created_at DESC);
+
+-- question log (28 Dec): per answer, the time of each step, the models and what search found; admins see it without
+-- the asker's email, and showing the email is written to audit_log
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS trace jsonb;
+ALTER TABLE audit_log DROP CONSTRAINT IF EXISTS audit_log_action_check;
+ALTER TABLE audit_log ADD CONSTRAINT audit_log_action_check CHECK (action IN ('draft_added', 'published', 'publish_failed',
+    'hidden', 'shown', 'role_changed', 'blocked', 'unblocked', 'user_revealed'));

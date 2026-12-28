@@ -2,9 +2,9 @@
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
-from app.api.admin_schemas import (AuditRow, DocumentRow, FeedbackKind, FeedbackRow, Job, Overview, OverviewDay, UsageDay,
-                                   UserRow, VersionInfo)
-from app.api.settings import DAY_TIMEZONE
+from app.api.admin_schemas import (AuditRow, DocumentRow, FeedbackKind, FeedbackRow, Job, Overview, OverviewDay,
+                                   QuestionDetail, QuestionKind, QuestionRow, UsageDay, UserRow, VersionInfo)
+from app.api.settings import DAY_TIMEZONE, SLOW_SECONDS
 from ingest.chunker import chunk_text
 from ingest.load import embed_in_transaction, sync_doc
 from ingest.versions import INSERT as INSERT_VERSION, Version
@@ -33,6 +33,18 @@ WHERE a.role = 'assistant' AND ({where})
 ORDER BY a.created_at DESC LIMIT %s"""
 FEEDBACK_WHERE = {"all": "a.feedback IS NOT NULL OR a.status = 'not_found'", "down": "a.feedback = 'down'",
                   "unanswered": "a.status = 'not_found'"}
+# the question log: every answer with its question; the asker only as a pseudonym (md5 of the user id, not the email)
+QUESTION_SQL = """
+SELECT a.id AS message_id, q.text AS question, a.text AS answer, a.status, a.feedback, a.citations, a.trace, a.created_at,
+       'U-' || left(md5(c.user_id), 6) AS user_ref
+FROM messages a JOIN conversations c ON c.id = a.conversation_id
+LEFT JOIN LATERAL (
+    SELECT text FROM messages m WHERE m.conversation_id = a.conversation_id AND m.role = 'user'
+       AND m.created_at <= a.created_at ORDER BY m.created_at DESC LIMIT 1) q ON true
+WHERE a.role = 'assistant' AND ({where})
+ORDER BY a.created_at DESC LIMIT %s"""
+QUESTION_WHERE = {"all": "true", "slow": f"(a.trace->>'total_ms')::int > {SLOW_SECONDS * 1000}",
+                  "not_found": "a.status = 'not_found'", "down": "a.feedback = 'down'"}
 # answers in the period; "took" is question to answer
 OVERVIEW_SQL = """
 WITH a AS (
@@ -210,3 +222,28 @@ class AdminStore:
 
     def audit(self, limit: int = 200) -> list[AuditRow]:
         return [AuditRow(**r) for r in self._all(AUDIT_SQL, (limit,))]
+
+    def questions(self, kind: QuestionKind = "all", limit: int = 200) -> list[QuestionRow]:
+        return [_question_row(r) for r in self._all(QUESTION_SQL.format(where=QUESTION_WHERE[kind]), (limit,))]
+
+    def question(self, message_id: str) -> QuestionDetail | None:
+        rows = self._all(QUESTION_SQL.format(where="a.id = %s"), (message_id, 1))
+        if not rows:
+            return None
+        r, t = rows[0], rows[0]["trace"] or {}
+        return QuestionDetail(**_question_row(r).model_dump(), answer=r["answer"], citations=r["citations"],
+                              steps=t.get("steps", []), models=t.get("models", {}), search_question=t.get("search_question"),
+                              candidates=t.get("candidates", 0), shown=t.get("shown", []), selected=t.get("selected", []),
+                              attempts=t.get("attempts", 0))
+
+    def asker_email(self, message_id: str) -> str | None:
+        rows = self._all("""SELECT u.email FROM messages a JOIN conversations c ON c.id = a.conversation_id
+            JOIN users u ON u.id = c.user_id WHERE a.id = %s AND a.role = 'assistant'""", (message_id,))
+        return rows[0]["email"] if rows else None
+
+
+def _question_row(r: dict) -> QuestionRow:
+    t = r["trace"] or {}
+    return QuestionRow(message_id=r["message_id"], question=r["question"], status=r["status"], feedback=r["feedback"],
+                       user_ref=r["user_ref"], total_ms=t.get("total_ms"), answer_model=t.get("models", {}).get("answer"),
+                       created_at=r["created_at"])

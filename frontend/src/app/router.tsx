@@ -58,6 +58,7 @@ export const routes: RouteObject[] = [
                       { path: 'documents/:lexId', lazy: admin('DocumentPage') },
                       { path: 'versions/:versionId', lazy: admin('PreviewPage') },
                       { path: 'quality', lazy: admin('QualityPage') },
+                      { path: 'questions', lazy: admin('QuestionsPage') },
                       { path: 'users', lazy: admin('UsersPage') },
                       { path: 'jobs', lazy: admin('JobsPage') },
                       { path: 'audit', lazy: admin('AuditPage') },

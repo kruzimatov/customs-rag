@@ -1197,6 +1197,134 @@ export interface paths {
         };
         trace?: never;
     };
+    "/admin/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The question log, newest first; the asker is a pseudonym (user_ref), never the email */
+        get: {
+            parameters: {
+                query?: {
+                    kind?: "all" | "slow" | "not_found" | "down";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Questions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuestionRow"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/questions/{messageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One answer with its step times, models and what search found */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    messageId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Question */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuestionDetail"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/questions/{messageId}/reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The asker's email; every call is written to the audit log */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    messageId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Email */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Revealed"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/audit": {
         parameters: {
             query?: never;
@@ -1460,6 +1588,37 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        QuestionRow: {
+            message_id: string;
+            question: string | null;
+            status: string | null;
+            feedback: string | null;
+            user_ref: string;
+            total_ms: number | null;
+            answer_model: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        QuestionStep: {
+            step: string;
+            ms: number;
+        };
+        QuestionDetail: components["schemas"]["QuestionRow"] & {
+            answer: string;
+            citations: components["schemas"]["Citation"][];
+            steps: components["schemas"]["QuestionStep"][];
+            models: {
+                [key: string]: string;
+            };
+            search_question: string | null;
+            candidates: number;
+            shown: string[];
+            selected: string[];
+            attempts: number;
+        };
+        Revealed: {
+            email: string;
+        };
         OverviewDay: {
             /** Format: date */
             day: string;
@@ -1508,7 +1667,7 @@ export interface components {
             id: number;
             actor: string | null;
             /** @enum {string} */
-            action: "draft_added" | "published" | "publish_failed" | "hidden" | "shown" | "role_changed" | "blocked" | "unblocked";
+            action: "draft_added" | "published" | "publish_failed" | "hidden" | "shown" | "role_changed" | "blocked" | "unblocked" | "user_revealed";
             target: string;
             detail: string | null;
             /** Format: date-time */

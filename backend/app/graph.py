@@ -7,6 +7,7 @@ Every status is chosen by the after_* routers at the end of this file.
 Run: python -m app.graph   (paid: a few LLM calls)
 """
 import logging
+import time
 import uuid
 from functools import lru_cache
 
@@ -275,14 +276,18 @@ STAGES = {"rewrite": "understand", "retrieve": "search", "decide": "select", "ge
 
 def ask(graph, question, conversation_id, on_stage=None, callbacks=None):
     """Runs one turn. on_stage(stage) is called as each step in STAGES starts (shown to the user while they wait)."""
-    out = None
+    out, started, steps, t0 = None, {}, [], time.perf_counter()
     turn = {"messages": [HumanMessage(question)]}
     for mode, chunk in graph.stream(turn, {"configurable": {"thread_id": conversation_id}, "callbacks": callbacks},
                                     stream_mode=["tasks", "values"]):
         if mode == "values":
             out = chunk  # the last one is the final state, as invoke returns it
-        elif on_stage and "input" in chunk and chunk["name"] in STAGES:  # a task start event has the input, not the result
-            on_stage(STAGES[chunk["name"]])
+        elif "input" in chunk:  # a task start event has the input, its end event the result
+            started[chunk["id"]] = time.perf_counter()
+            if on_stage and chunk["name"] in STAGES:
+                on_stage(STAGES[chunk["name"]])
+        elif chunk["id"] in started:
+            steps.append({"step": chunk["name"], "ms": round((time.perf_counter() - started.pop(chunk["id"])) * 1000)})
     return {
         "status": out["status"],
         "text": out["messages"][-1].content,
@@ -290,7 +295,21 @@ def ask(graph, question, conversation_id, on_stage=None, callbacks=None):
         "sources": [{**d.metadata, "text": d.page_content} for d in out.get("docs", [])]
         if out["status"] == "answered"
         else [],
+        "trace": trace(out, steps, round((time.perf_counter() - t0) * 1000)),
     }
+
+
+def trace(out: State, steps: list[dict], total_ms: int) -> dict:
+    """What the admin question log shows: step times, models, and what search found this turn (older turns' docs
+    stay in the state, so they count only when retrieve ran)."""
+    ran = {s["step"] for s in steps}
+    return {"total_ms": total_ms, "steps": steps,
+            "models": {"chat": config.CHAT_MODEL, "answer": config.ANSWER_MODEL, "embed": config.EMBED_MODEL},
+            "search_question": out.get("question"),
+            "candidates": len(out.get("candidates") or []) if "retrieve" in ran else 0,
+            "shown": [d.metadata["id"] for d in out.get("docs") or []] if "retrieve" in ran else [],
+            "selected": list(out.get("selected") or []) if "decide" in ran else [],
+            "attempts": out.get("attempts", 0)}
 
 
 if __name__ == "__main__":

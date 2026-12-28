@@ -144,7 +144,7 @@ class Store:
         return [Message(**r) for r in rows]
 
     def add_exchange(self, conversation_id: str, question: Message, answer: Message, title: str,
-                     cost_usd: float | None = None) -> Conversation:
+                     cost_usd: float | None = None, trace: dict | None = None) -> Conversation:
         """Saves both messages and moves the chat to the top in one transaction.
 
         A chat still named NEW_CHAT_TITLE takes `title` (ponytail: a user who renames a chat to exactly that name
@@ -155,7 +155,8 @@ class Store:
                             (conversation_id, m.id, m.role, m.created_at, m.status, m.text,
                              Jsonb([s.model_dump() for s in m.sentences]),
                              Jsonb([c.model_dump(mode="json") for c in m.citations]), m.feedback))
-            cur.execute("UPDATE messages SET cost_usd = %s WHERE id = %s", (cost_usd, answer.id))
+            cur.execute("UPDATE messages SET cost_usd = %s, trace = %s WHERE id = %s",
+                        (cost_usd, Jsonb(trace) if trace else None, answer.id))
             row = cur.execute("""UPDATE conversations SET updated_at = %s,
                 title = CASE WHEN title = %s THEN %s ELSE title END WHERE id = %s RETURNING id, title, updated_at""",
                               (answer.created_at, NEW_CHAT_TITLE, title, conversation_id)).fetchone()

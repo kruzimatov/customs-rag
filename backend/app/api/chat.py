@@ -83,7 +83,7 @@ def ask(store: Store, rag: Rag, user_id: str, conversation_id: str, question: st
                 text=r["text"], sentences=sentences, citations=citations, feedback=None)
     # cost is stored only when the server key paid: it is what the daily limit counts
     conversation = store.add_exchange(conversation_id, q, a, title_of(question),
-                                      meter.total() if encrypted is None else None)
+                                      meter.total() if encrypted is None else None, r.get("trace"))
     return Exchange(question=q, answer=a, conversation=conversation)
 
 

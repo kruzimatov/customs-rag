@@ -42,7 +42,8 @@ DAILY_LIMIT_USD = float(os.environ.get("DAILY_LIMIT_USD", "0"))
 SERVER_KEY = DAILY_LIMIT_USD > 0
 DAY_TIMEZONE = os.environ.get("DAY_TIMEZONE", "Asia/Tashkent")  # where a day starts for usage and the daily limit
 NEW_CHAT_TITLE = "Новый чат"
-TITLE_CHARS = int(os.environ.get("TITLE_CHARS", "60"))  # a chat is named after its first question, cut to this length
+TITLE_CHARS = int(os.environ.get("TITLE_CHARS", "60"))
+SLOW_SECONDS = int(os.environ.get("SLOW_SECONDS", "30"))  # question log: answers slower than this are "slow"  # a chat is named after its first question, cut to this length
 
 if MAIL_BACKEND not in ("log", "smtp"):
     raise RuntimeError(f"MAIL_BACKEND must be log or smtp, not {MAIL_BACKEND!r}")

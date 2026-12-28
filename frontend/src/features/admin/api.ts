@@ -13,6 +13,9 @@ export type FeedbackKind = 'all' | 'down' | 'unanswered'
 export type Overview = S['Overview']
 export type UserRow = S['UserRow']
 export type AuditRow = S['AuditRow']
+export type QuestionRow = S['QuestionRow']
+export type QuestionDetail = S['QuestionDetail']
+export type QuestionKind = 'all' | 'slow' | 'not_found' | 'down'
 
 export const adminKeys = {
   documents: ['admin', 'documents'] as const,
@@ -25,6 +28,8 @@ export const adminKeys = {
   overview: (days: number) => ['admin', 'overview', days] as const,
   users: ['admin', 'users'] as const,
   audit: ['admin', 'audit'] as const,
+  questions: (kind: QuestionKind) => ['admin', 'questions', kind] as const,
+  question: (messageId: string) => ['admin', 'question', messageId] as const,
 }
 
 const POLL_MS = 1500
@@ -162,4 +167,30 @@ export function useUpdateUser() {
 
 export function useAudit() {
   return useQuery({ queryKey: adminKeys.audit, queryFn: () => call(api.GET('/admin/audit')) })
+}
+
+export function useQuestions(kind: QuestionKind) {
+  return useQuery({
+    queryKey: adminKeys.questions(kind),
+    queryFn: () => call(api.GET('/admin/questions', { params: { query: { kind } } })),
+  })
+}
+
+export function useQuestion(messageId: string | null) {
+  return useQuery({
+    queryKey: adminKeys.question(messageId ?? ''),
+    queryFn: () =>
+      call(api.GET('/admin/questions/{messageId}', { params: { path: { messageId: messageId! } } })),
+    enabled: messageId !== null,
+  })
+}
+
+/** The asker's email; the server writes every call to the audit log, so it is fetched only on an explicit click. */
+export function useRevealAsker() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (messageId: string) =>
+      call(api.POST('/admin/questions/{messageId}/reveal', { params: { path: { messageId } } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: adminKeys.audit }),
+  })
 }

@@ -1,7 +1,9 @@
 """In-memory stand-in for app.api.admin_store.AdminStore with the same methods, so admin route tests need no database."""
 from datetime import UTC, datetime
 
-from app.api.admin_schemas import AuditRow, DocumentRow, Job, Overview, UserRow, VersionInfo
+import hashlib
+
+from app.api.admin_schemas import AuditRow, DocumentRow, Job, Overview, QuestionDetail, QuestionRow, UserRow, VersionInfo
 from ingest.chunker import chunk_text
 
 
@@ -119,3 +121,35 @@ class FakeAdminStore:
 
     def audit(self, limit=200):
         return self.log[:limit]
+
+    def _answers(self):  # (user id, question, answer) over every chat, newest first
+        out = []
+        for cid, msgs in self.people.msgs.items():
+            uid = self.people.chats[cid][0]
+            out += [(uid, q, a) for q, a in zip(msgs[::2], msgs[1::2])]
+        return sorted(out, key=lambda x: x[2].created_at, reverse=True)
+
+    def _question(self, uid, q, a):
+        t = self.people.traces.get(a.id) or {}
+        return QuestionRow(message_id=a.id, question=q.text, status=a.status, feedback=a.feedback,
+                           user_ref="U-" + hashlib.md5(uid.encode()).hexdigest()[:6], total_ms=t.get("total_ms"),
+                           answer_model=t.get("models", {}).get("answer"), created_at=a.created_at)
+
+    def questions(self, kind="all", limit=200):
+        keep = {"all": lambda a: True, "not_found": lambda a: a.status == "not_found", "down": lambda a: a.feedback == "down",
+                "slow": lambda a: (self.people.traces.get(a.id) or {}).get("total_ms", 0) > 30000}[kind]
+        return [self._question(*x) for x in self._answers() if keep(x[2])][:limit]
+
+    def question(self, message_id):
+        for uid, q, a in self._answers():
+            if a.id == message_id:
+                t = self.people.traces.get(a.id) or {}
+                return QuestionDetail(**self._question(uid, q, a).model_dump(), answer=a.text, citations=a.citations,
+                                      steps=t.get("steps", []), models=t.get("models", {}),
+                                      search_question=t.get("search_question"), candidates=t.get("candidates", 0),
+                                      shown=t.get("shown", []), selected=t.get("selected", []), attempts=t.get("attempts", 0))
+        return None
+
+    def asker_email(self, message_id):
+        uid = next((u for u, _, a in self._answers() if a.id == message_id), None)
+        return self.people.users[uid].email if uid else None

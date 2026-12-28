@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
-import { lawPath, shortPath } from '@/features/chat/law-path'
 import { formatDateTime } from '@/shared/lib/format-date'
 import { cn } from '@/shared/lib/utils'
 import { Badge } from '@/shared/ui/badge'
@@ -15,22 +14,11 @@ import {
 import { Skeleton } from '@/shared/ui/skeleton'
 import { type FeedbackKind, type FeedbackRow, useFeedback } from './api'
 import { ErrorText } from './ErrorText'
+import { numbered } from './numbered'
+import { SourceList } from './sources'
 import { PageHeader } from './PageHeader'
 
 const KINDS: FeedbackKind[] = ['all', 'down', 'unanswered']
-
-/** "... суммы. [lex-1/p-5, lex-1/p-6]" -> "... суммы. [1, 2]": the numbers of the sources listed below. */
-function numbered(text: string, citations: FeedbackRow['citations']): string {
-  const at = new Map(citations.map((c, i) => [c.id, i + 1]))
-  return text.replace(
-    /\s*\[(lex-[^\]]+)\]/g,
-    (_, ids: string) =>
-      ` [${ids
-        .split(/,\s*/)
-        .map((id) => at.get(id) ?? '?')
-        .join(', ')}]`,
-  )
-}
 
 function Badges({ row }: { row: FeedbackRow }) {
   const { t } = useTranslation()
@@ -84,27 +72,7 @@ function Exchange({ row }: { row: FeedbackRow }) {
         </section>
         <section className="grid gap-2">
           <h3 className="text-muted-foreground text-xs font-medium">{t('admin.quality.sources')}</h3>
-          {row.citations.length === 0 ? (
-            <p className="text-muted-foreground text-sm">{t('admin.quality.noSources')}</p>
-          ) : (
-            <ol className="grid gap-2">
-              {row.citations.map((c, i) => {
-                const path = lawPath(c)
-                return (
-                  <li key={c.id} className="rounded-lg border p-3">
-                    <details>
-                      <summary className="cursor-pointer text-sm">
-                        <span className="text-muted-foreground mr-1.5 tabular-nums">{i + 1}.</span>
-                        <span className="font-medium">{shortPath(path.levels) || c.path}</span>
-                        <span className="text-muted-foreground block pl-5 text-xs">{path.title}</span>
-                      </summary>
-                      <p className="text-muted-foreground mt-2 text-sm whitespace-pre-line">{c.text}</p>
-                    </details>
-                  </li>
-                )
-              })}
-            </ol>
-          )}
+          <SourceList citations={row.citations} />
         </section>
       </DialogContent>
     </Dialog>

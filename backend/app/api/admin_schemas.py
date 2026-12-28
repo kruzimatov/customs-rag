@@ -9,8 +9,10 @@ from app.api.schemas import Citation
 VersionStatus = Literal["draft", "published", "superseded"]
 VersionSource = Literal["lex_url", "docx", "import"]
 JobState = Literal["queued", "running", "done", "failed"]
-AuditAction = Literal["draft_added", "published", "publish_failed", "hidden", "shown", "role_changed", "blocked", "unblocked"]
+AuditAction = Literal["draft_added", "published", "publish_failed", "hidden", "shown", "role_changed", "blocked", "unblocked",
+                      "user_revealed"]
 FeedbackKind = Literal["all", "down", "unanswered"]
+QuestionKind = Literal["all", "slow", "not_found", "down"]
 
 
 class AddLink(BaseModel):
@@ -158,3 +160,36 @@ class AuditRow(BaseModel):
     target: str
     detail: str | None
     created_at: datetime
+
+
+class QuestionRow(BaseModel):
+    """One answered question in the log. The asker is a stable pseudonym; the email needs an audited reveal."""
+    message_id: str
+    question: str | None
+    status: str | None
+    feedback: str | None
+    user_ref: str
+    total_ms: int | None  # None: answered before the log existed
+    answer_model: str | None
+    created_at: datetime
+
+
+class QuestionStep(BaseModel):
+    step: str
+    ms: int
+
+
+class QuestionDetail(QuestionRow):
+    answer: str
+    citations: list[Citation]
+    steps: list[QuestionStep]
+    models: dict[str, str]
+    search_question: str | None  # the rewritten question search used
+    candidates: int  # hybrid search pool before the 12 were chosen
+    shown: list[str]  # пункты the model read
+    selected: list[str]  # пункты the decide step backed the answer with
+    attempts: int
+
+
+class Revealed(BaseModel):
+    email: str

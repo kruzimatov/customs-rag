@@ -9,6 +9,7 @@ from app.api.store import Code, User
 class FakeStore:
     def __init__(self, corpus: dict[str, Citation] | None = None):
         self.codes: dict[str, Code] = {}
+        self.traces: dict[str, dict | None] = {}
         self.users: dict[str, User] = {}
         self.sessions: dict[str, tuple[str, str, datetime]] = {}
         self.chats: dict[str, tuple[str, Conversation]] = {}
@@ -99,8 +100,9 @@ class FakeStore:
     def messages(self, conversation_id):
         return list(self.msgs.get(conversation_id, []))
 
-    def add_exchange(self, conversation_id, question, answer, title, cost_usd=None):
+    def add_exchange(self, conversation_id, question, answer, title, cost_usd=None, trace=None):
         self.costs.append(cost_usd)
+        self.traces[answer.id] = trace
         self.msgs.setdefault(conversation_id, []).extend([question, answer])
         c = self.chats[conversation_id][1]
         c.updated_at = answer.created_at
