@@ -38,14 +38,19 @@ ssh -i ~/Downloads/kitobon_pem_login.pem ubuntu@35.168.92.96
 Push to `main` of kruzimatov/customs-rag (private, folder `~/Desktop/Projects/customs-rag-app`, `backend/` + `frontend/`, both histories kept). Do all work there; the old folders customs-rag and customs-rag-ui point to the academy GitHub and no longer deploy.
 
 Backend: `.github/workflows/deploy-backend.yml` runs on pushes that change `backend/` (or by hand: Actions tab, Run workflow). Job `test` runs the offline pytest suite; job `deploy` then SSHes in with a key locked in authorized_keys to `command="sh /var/www/customs-rag/repo/backend/deploy.sh",restrict`. deploy.sh: backup.sh, fetch origin/main, check out, pip install, sql/app.sql, restart, poll /health 60 s; on failure it checks out the previous commit and restarts. Deployed commit in /var/www/customs-rag/REVISION. A change to deploy.sh itself takes effect from the next deploy. By hand on the server: `sh /var/www/customs-rag/repo/backend/deploy.sh`.
+Checked 28 Dec: push af21c43 deployed by itself (tests, backup, restart, /health ok); Vercel skipped both backend-only pushes (Ignored Build Step `git diff --quiet HEAD^ HEAD -- .`). The first frontend push will be the first Vercel build from the repo: check it turns Ready.
 - Server checkout: /var/www/customs-rag/repo (read-only deploy key ~/.ssh/customs_rag_deploy, Host alias github-customs-rag); `app` is a symlink to repo/backend; app.prev = the last copied release (28 Dec).
 - GitHub secrets: DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS, DEPLOY_HOST. Rotate: new key pair, replace the secret and the authorized_keys line.
 
 Frontend: Vercel project customs-rag-demo (customs-rag-chatbot.vercel.app) builds `frontend/` on every push to main. Vercel env (production): BACKEND_URL, PROXY_SECRET (= server .env), VITE_SEAL_PUBLIC_KEY (= /var/www/customs-rag/seal-public-key.txt).
 
+## Project guide
+
+Interview and demo explainer (architecture, pipeline, security, models, deploy, paid vs free, local setup, results, Q&A): https://claude.ai/artifact/3yrqj952FoeJ3US65UXSVL (private, 28 Dec). Source file in the session scratchpad; update it when the setup changes.
+
 ## Gotchas
 
-- The rtk hook swallows output of piped or redirected ssh (and an scp into the scratchpad came out empty). To move a secret from the server into Vercel, use a small python `subprocess` script; never echo secrets.
+- The rtk hook swallows output of piped or redirected ssh (and an scp into the scratchpad came out empty); write ssh output to a file under /private/tmp/claude-501 and cat it. To move a secret from the server into Vercel, use a small python `subprocess` script; never echo secrets.
 - rtk rewrites grep and prints matches: use `/usr/bin/grep -c` on secret files.
 - Do not run `python -m ingest.load md_files` on the server: document_versions is the source of truth now.
 - Do not switch the server to open-models mode: publishing then embeds only `embedding_bge_m3`, and Gemini mode refuses to start until those пункты get Gemini vectors.

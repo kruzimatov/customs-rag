@@ -1,11 +1,12 @@
-import { TriangleAlert } from 'lucide-react'
-import { useState } from 'react'
+import { Search, TriangleAlert } from 'lucide-react'
+import { useDeferredValue, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import { formatDate } from '@/shared/lib/format-date'
 import { cn } from '@/shared/lib/utils'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
+import { Input } from '@/shared/ui/input'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { usePreview, type PreviewChunk } from './api'
 import { ActStatus, VersionStatus } from './badges'
@@ -24,14 +25,20 @@ export function PreviewPage() {
   const { versionId = '' } = useParams()
   const preview = usePreview(versionId)
   const [showAll, setShowAll] = useState(false)
+  const [query, setQuery] = useState('')
+  const deferred = useDeferredValue(query.trim().toLowerCase())
 
   if (preview.isPending) return <Skeleton className="h-64 w-full" />
   if (preview.isError) return <ErrorText error={preview.error} />
 
   const p = preview.data
   const count = (change: PreviewChunk['change']) => p.chunks.filter((c) => c.change === change).length
-  const shown = showAll ? p.chunks : p.chunks.filter((c) => c.change !== 'same')
   const v = p.version
+  const live = v.status === 'published' // the text in force: read it, there is nothing to compare
+  const changed = showAll || live ? p.chunks : p.chunks.filter((c) => c.change !== 'same')
+  const shown = deferred
+    ? changed.filter((c) => `${c.path}\n${c.text}`.toLowerCase().includes(deferred))
+    : changed
 
   return (
     <div className="grid gap-6">
@@ -51,17 +58,19 @@ export function PreviewPage() {
             <span>{t('admin.preview.entry', { date: formatDate(p.entry_into_force) })}</span>
           )}
         </div>
-        <p className="text-sm">
-          {t('admin.preview.summary', {
-            added: count('added'),
-            changed: count('changed'),
-            same: count('same'),
-            removed: p.removed.length,
-          })}
-        </p>
+        {!live && (
+          <p className="text-sm">
+            {t('admin.preview.summary', {
+              added: count('added'),
+              changed: count('changed'),
+              same: count('same'),
+              removed: p.removed.length,
+            })}
+          </p>
+        )}
       </header>
 
-      {p.warnings.length > 0 && (
+      {!live && p.warnings.length > 0 && (
         <Alert>
           <TriangleAlert aria-hidden />
           <AlertTitle>{t('admin.preview.warnings')}</AlertTitle>
@@ -75,7 +84,7 @@ export function PreviewPage() {
         </Alert>
       )}
 
-      {v.status !== 'published' && p.chunks.length > 0 && (
+      {!live && p.chunks.length > 0 && (
         <div className="bg-background/95 sticky top-0 z-10 -mx-4 flex flex-wrap items-center gap-3 border-y px-4 py-3 backdrop-blur">
           <PublishButton
             versionId={v.id}
@@ -96,16 +105,40 @@ export function PreviewPage() {
         </div>
       )}
 
+      {p.chunks.length > 0 && (
+        <div className="relative max-w-md">
+          <Search
+            className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2"
+            aria-hidden
+          />
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t('admin.preview.search')}
+            aria-label={t('admin.preview.search')}
+            className="pl-9"
+          />
+        </div>
+      )}
+
       {p.chunks.length === 0 ? (
         <p className="text-muted-foreground text-sm">{t('admin.preview.noPunkts')}</p>
+      ) : shown.length === 0 && deferred ? (
+        <p className="text-muted-foreground text-sm">{t('admin.preview.noMatch')}</p>
       ) : (
         <ol className="grid gap-2">
           {shown.map((c) => (
-            <li key={c.id} className={cn('rounded-lg border border-l-4 px-4 py-3', CHANGE_STYLE[c.change])}>
+            <li
+              key={c.id}
+              className={cn('rounded-lg border border-l-4 px-4 py-3', !live && CHANGE_STYLE[c.change])}
+            >
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <Badge variant={c.change === 'same' ? 'outline' : 'secondary'}>
-                  {t(`admin.preview.change.${c.change}`)}
-                </Badge>
+                {!live && (
+                  <Badge variant={c.change === 'same' ? 'outline' : 'secondary'}>
+                    {t(`admin.preview.change.${c.change}`)}
+                  </Badge>
+                )}
                 <span className="text-muted-foreground font-mono break-all">{c.id}</span>
                 {c.inferred && <Badge variant="outline">{t('admin.preview.inferred')}</Badge>}
               </div>

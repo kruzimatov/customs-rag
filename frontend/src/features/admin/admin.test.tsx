@@ -108,3 +108,16 @@ test('quality filters by kind and opens the whole exchange', async () => {
   expect(within(dialog).getByText('Не хватает норм по количеству')).toBeInTheDocument()
   expect(within(dialog).getByText('Ответ без источников')).toBeInTheDocument()
 })
+
+test('a published version shows its whole text, searchable, with no diff', async () => {
+  const { user } = renderApp('/admin/documents/2978666')
+  await user.click(await screen.findByRole('link', { name: 'Текст' }, LAZY))
+  expect(await screen.findByText('1. Утвердить Положение.', undefined, LAZY)).toBeInTheDocument()
+  expect(screen.getByText('7. Новый пункт.')).toBeInTheDocument()
+  expect(screen.queryByText(/Добавлено:/)).toBeNull()
+  expect(screen.queryByText('Проверьте перед публикацией')).toBeNull()
+
+  await user.type(screen.getByLabelText('Поиск по тексту акта'), 'новый')
+  await expect.poll(() => screen.queryByText('1. Утвердить Положение.')).toBeNull()
+  expect(screen.getByText('7. Новый пункт.')).toBeInTheDocument()
+})
