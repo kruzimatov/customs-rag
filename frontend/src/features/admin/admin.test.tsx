@@ -129,6 +129,6 @@ test('the project page shows the setup, comparisons and what was tried', async (
   expect(await screen.findByRole('heading', { level: 1, name: 'О проекте' }, LAZY)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'О проекте' })).toHaveAttribute('aria-current', 'page')
   expect(screen.getByRole('list', { name: 'Качество ответа по моделям' })).toBeInTheDocument()
-  expect(screen.getAllByText('Qwen3-Embedding-8B (GPU Modal L40S)')).toHaveLength(1)
+  expect(screen.getAllByText('bge-m3 (GPU Modal)')).toHaveLength(1)
   expect(screen.getByText('Что пробовали')).toBeInTheDocument()
 })

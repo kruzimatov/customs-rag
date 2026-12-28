@@ -6,7 +6,7 @@ export type Bar = { label: string; note: string; value: number; shown: string; l
 export const SETUP: { step: string; live: string; before: string }[] = [
   {
     step: 'Векторы для поиска',
-    live: 'Qwen3-Embedding-8B (GPU Modal L40S)',
+    live: 'bge-m3 (GPU Modal)',
     before: 'gemini-embedding-2 (OpenRouter)',
   },
   { step: 'Поиск по словам и слияние', live: 'Postgres full-text + pgvector, RRF', before: 'то же' },
@@ -34,9 +34,9 @@ export const MODELS: Bar[] = [
 // share of 176 dev questions with a correct пункт in the top 8 the model reads; no chat model involved
 export const SEARCH: Bar[] = [
   { label: 'gemini-embedding-2', note: 'облако, до 28.12', value: 0.93, shown: '93%' },
-  { label: 'Qwen3-Embedding-8B', note: 'GPU, сейчас в работе', value: 0.88, shown: '88%', live: true },
+  { label: 'Qwen3-Embedding-8B', note: 'GPU, проверен 28.12', value: 0.88, shown: '88%' },
   { label: 'bge-m3 + bge-reranker-v2-m3', note: 'GPU', value: 0.86, shown: '86%' },
-  { label: 'bge-m3', note: 'GPU, 27.12', value: 0.8, shown: '80%' },
+  { label: 'bge-m3', note: 'GPU, сейчас в работе', value: 0.8, shown: '80%', live: true },
 ]
 
 export const TRIED: { idea: string; result: string; kept: 'kept' | 'dropped' | 'option' }[] = [
@@ -78,8 +78,18 @@ export const TRIED: { idea: string; result: string; kept: 'kept' | 'dropped' | '
   },
   {
     idea: 'Открытые модели вместо облака (27–28.12)',
-    result: 'всё на наших GPU; Qwen3-Embedding: 88% против 80% у bge-m3',
+    result: 'Qwen3-30B и bge-m3 на наших GPU, ни один вопрос не уходит в Google или OpenAI',
     kept: 'kept',
+  },
+  {
+    idea: 'Векторы Qwen3-Embedding-8B вместо bge-m3 (28.12)',
+    result: 'поиск лучше (88% против 80%), но ответы 30B хуже: F1 0.47 против 0.55 на 20 вопросах',
+    kept: 'dropped',
+  },
+  {
+    idea: 'Отдельный реранкер bge-reranker-v2-m3 (28.12)',
+    result: 'поиск bge-m3: 80% → 86% в первых 8; в ответах ещё не проверен',
+    kept: 'option',
   },
   {
     idea: 'Уточнять вопрос только при необходимости (28.12)',
