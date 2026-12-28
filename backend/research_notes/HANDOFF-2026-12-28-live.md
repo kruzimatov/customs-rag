@@ -33,25 +33,15 @@ ssh -i ~/Downloads/kitobon_pem_login.pem ubuntu@35.168.92.96
 | Backups | cron 03:30 `backup.sh`, 7 days in /var/www/customs-rag/backups; restore tested 26 Dec |
 | Make admin | `cd /var/www/customs-rag/app && set -a && . ../.env && set +a && ../venv/bin/python -m app.api.make_admin EMAIL` (user must sign in once first) |
 
-## How to deploy a change (nothing is on GitHub)
+## How to deploy a change
 
-Origin of both repos is the academy GitHub; nothing was pushed (permission to reuse not confirmed). Deploy from the Mac.
+Push to `main` of kruzimatov/customs-rag (private, folder `~/Desktop/Projects/customs-rag-app`, `backend/` + `frontend/`, both histories kept). Do all work there; the old folders customs-rag and customs-rag-ui point to the academy GitHub and no longer deploy.
 
-Backend:
-```
-cd ~/Desktop/Projects/customs-rag
-git archive admin-panel app ingest sql requirements.txt | gzip > /tmp/backend.tgz
-scp -i ~/Downloads/kitobon_pem_login.pem /tmp/backend.tgz ubuntu@35.168.92.96:/tmp/
-ssh ... 'cd /var/www/customs-rag && sh backup.sh && rm -rf app.prev && mv app app.prev && mkdir app && tar xzf /tmp/backend.tgz -C app && echo <commit> > app/REVISION && venv/bin/pip install -q -r app/requirements.txt && PGPASSWORD=$(cat .db-password) psql -h 127.0.0.1 -U customs_rag -d customs_rag -q -f app/sql/app.sql && sudo systemctl restart customs-rag'
-```
-Run `sql/app.sql` before the new code starts (it is idempotent). Rollback: swap app.prev back and restart.
+Backend: `.github/workflows/deploy-backend.yml` runs on pushes that change `backend/` (or by hand: Actions tab, Run workflow). Job `test` runs the offline pytest suite; job `deploy` then SSHes in with a key locked in authorized_keys to `command="sh /var/www/customs-rag/repo/backend/deploy.sh",restrict`. deploy.sh: backup.sh, fetch origin/main, check out, pip install, sql/app.sql, restart, poll /health 60 s; on failure it checks out the previous commit and restarts. Deployed commit in /var/www/customs-rag/REVISION. A change to deploy.sh itself takes effect from the next deploy. By hand on the server: `sh /var/www/customs-rag/repo/backend/deploy.sh`.
+- Server checkout: /var/www/customs-rag/repo (read-only deploy key ~/.ssh/customs_rag_deploy, Host alias github-customs-rag); `app` is a symlink to repo/backend; app.prev = the last copied release (28 Dec).
+- GitHub secrets: DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS, DEPLOY_HOST. Rotate: new key pair, replace the secret and the authorized_keys line.
 
-Frontend (deploys local files, including uncommitted ones):
-```
-rsync -a --delete --exclude node_modules --exclude .vercel --exclude dist ~/Desktop/Projects/customs-rag-ui/ <copy dir>/
-cd <copy dir> && vercel link --yes --project customs-rag-demo && vercel deploy --prod --yes
-```
-Do not deploy from customs-rag-ui itself: its `.vercel` links the old `customs-rag-ui` project. Vercel env (production): BACKEND_URL, PROXY_SECRET (= server .env), VITE_SEAL_PUBLIC_KEY (= /var/www/customs-rag/seal-public-key.txt).
+Frontend: Vercel project customs-rag-demo (customs-rag-chatbot.vercel.app) builds `frontend/` on every push to main. Vercel env (production): BACKEND_URL, PROXY_SECRET (= server .env), VITE_SEAL_PUBLIC_KEY (= /var/www/customs-rag/seal-public-key.txt).
 
 ## Gotchas
 
@@ -72,7 +62,7 @@ Do not deploy from customs-rag-ui itself: its `.vercel` links the old `customs-r
 1. Rehearse live: Word upload of 8344992 (`research_notes/word-samples/8344992 (lex.uz Save in MS Word).doc`, Lex ID 8344992), then rollback.
 2. Top up OpenRouter if interviewers will use it (about $0.008 per question).
 3. Optional: real subdomain instead of sslip.io (A record to 35.168.92.96, new nginx server_name + certbot, update Vercel BACKEND_URL, redeploy).
-4. Optional: user's own GitHub repos, then `git pull` on the server and Vercel auto-deploy.
+4. Done 28 Dec: own repo kruzimatov/customs-rag with auto-deploy (see How to deploy).
 5. Roadmap (not built): lex.uz update checker (needs per-language fetch and a title-insensitive compare), edition and entry-into-force dates on versions, bad answer -> reason -> test case loop, richer document page (пункты, version diff, citing answers), editor vs approver roles.
 
 ## Rules
