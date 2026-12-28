@@ -54,6 +54,22 @@ Interview and demo explainer (architecture, pipeline, security, models, deploy, 
 - Version page (777adfe): a published version shows its whole text with search; first Vercel build from GitHub turned Ready.
 - Live DB has only 2 questions, so the quality page is empty there (demo activity was local only).
 
+## 28 Dec: live switched to open models
+
+- Live since about 10:18: Qwen3-30B-A3B (Modal app customs-rag-llm, L40S, MODAL_LLM_IDLE=3600 for the demo) + Qwen3-Embedding-8B (app customs-rag-embedder-qwen, L40S, 1 h idle, column chunks.embedding_qwen3_8b, 1024 dims cut from 4096, query instruction EMBED_QUERY_PREFIX). MAX_OUTPUT_TOKENS=2000. Server .env: open-model keys appended after a comment line; Gemini settings in /var/www/customs-rag/.env.gemini-backup (switch back: cp it to .env, restart). bge-m3 column also filled on the server.
+- The user's Modal token is on the server (~/.modal.toml, 600) at their request; it controls the whole Modal account. After the demo: idle back to 300 s, or stop apps if Modal is no longer used; consider a server-only token; set a Modal spending limit.
+- Checked on the server: currency question answered in 13 s with a citation, plov not_found in 3 s.
+- Code (b24fdf4): Qwen3-Embedding support, Qwen3-Reranker branch in gpu/reranker.py, multi-GPU and per-app vLLM version in gpu/llm.py (settings travel in the image env), Decide asks back only when needed, output-cap overflow counts as nothing found (LENGTH_FAILURES), admin page О проекте (frontend/src/features/admin/project-facts.ts holds the numbers).
+- Measured (20 dev questions, citation F1 / right status): Gemini 0.73/0.85, Qwen3-235B 0.66/0.75 (4 x H100, stopped), Qwen3-Next-80B 0.65/0.80 (2 x H100, app customs-rag-llm-mid, stopped; needs MODAL_LLM_VLLM="vllm==0.11.0,transformers==4.57.1"), Qwen3-30B 0.55/0.75 (new prompt, bge-m3 search). Search, gold in top 8 of 176 dev: Gemini 93%, Qwen3-Embedding-8B 88%, bge-m3 + bge-reranker 86%, bge-m3 80%. Qwen3-Reranker-4B check was still running.
+- The 30B looped to the 8000-token cap on one question with Qwen3-Embedding context; fixed by the guard plus the 2000 cap.
+- Guide HTML with the dashboard chapter: ~/Desktop/customs-rag-guide.html (user publishes it with another Claude; my artifact was deleted).
+
+## 28 Dec 10:40: embedder back to bge-m3
+
+- Live now: Qwen3-30B (customs-rag-llm, 1 h idle) + bge-m3 (customs-rag-embedder, 1 h idle), no cross-encoder. Measured end to end with the 30B on 20 dev: Qwen3-Embedding F1 0.47 vs bge-m3 0.55 (per-question CI -0.17 to -0.01), right status 0.80 vs 0.75. Qwen3-Embedding vectors stay in chunks.embedding_qwen3_8b; to switch back set EMBED_MODEL/EMBED_COLUMN/MODAL_EMBED_APP/EMBED_QUERY_PREFIX in the server .env (see the comment lines there).
+- Stopped: customs-rag-llm-big, customs-rag-llm-mid, customs-rag-embedder-qwen, both reranker apps. Qwen3-Reranker check was cut (user: not needed now).
+- After the demo: set MODAL_LLM_IDLE / MODAL_EMBED_IDLE back to 300/120 (redeploy), or stop the apps if Modal is not used.
+
 ## Gotchas
 
 - The rtk hook swallows output of piped or redirected ssh (and an scp into the scratchpad came out empty); write ssh output to a file under /private/tmp/claude-501 and cat it. To move a secret from the server into Vercel, use a small python `subprocess` script; never echo secrets.
