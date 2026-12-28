@@ -1,5 +1,6 @@
 import {
   FileText,
+  Gauge,
   History,
   LayoutDashboard,
   ListChecks,
@@ -30,6 +31,7 @@ const SECTIONS = [
   ['jobs', ListChecks],
   ['audit', History],
   ['usage', Wallet],
+  ['project', Gauge],
 ] as const
 
 const item =

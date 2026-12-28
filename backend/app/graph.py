@@ -10,6 +10,7 @@ import logging
 import uuid
 from functools import lru_cache
 
+import openai
 import psycopg
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
@@ -25,6 +26,7 @@ from app.state import Answer, Decision, Ranking, Rewrite, State
 
 log = logging.getLogger(__name__)
 RERANK_FAILURES = 0  # reranker answers that were not valid JSON; those questions keep the pool order
+LENGTH_FAILURES = 0  # 28 Dec: Qwen3-30B looped to the output cap in generate; such a step counts as finding nothing
 
 NOT_FOUND = "В предоставленных документах ответ не найден."
 
@@ -119,10 +121,23 @@ def on_topic(docs):
     return max((d.metadata["best_similarity"] for d in docs), default=0) >= config.MIN_SIMILARITY
 
 
+def structured(llm, schema, messages):
+    """The parsed answer, or None (logged, counted) when the model ran into the output cap without finishing."""
+    try:
+        return llm.with_structured_output(schema).invoke(messages)
+    except openai.LengthFinishReasonError:
+        global LENGTH_FAILURES
+        LENGTH_FAILURES += 1
+        log.warning("%s output hit MAX_OUTPUT_TOKENS (%d so far); treated as nothing found", schema.__name__, LENGTH_FAILURES)
+        return None
+
+
 def decide(state: State):
     """The model names the asked items and the shown пункты stating each; IDs it was not shown are dropped."""
     task = f"Пункты:\n{context(state['docs'])}\n\nВопрос: {state['question']}"
-    d = answer_llm().with_structured_output(Decision).invoke([SystemMessage(prompts.DECIDE), HumanMessage(task)])
+    d = structured(answer_llm(), Decision, [SystemMessage(prompts.DECIDE), HumanMessage(task)])
+    if d is None:
+        return {"selected": [], "clarification": None}
     return verdict_update(d, {doc.metadata["id"] for doc in state["docs"]})
 
 
@@ -166,11 +181,11 @@ def generate(state: State):
     task = f"Пункты:\n{context(answer_docs(state))}\n\nВопрос: {state['question']}"
     if state["feedback"]:
         task += f"\n\nПредыдущий ответ отклонён: {state['feedback']}"
-    ask = lambda decided: answer_llm().with_structured_output(Answer).invoke([SystemMessage(answer_system(decided)), HumanMessage(task)])
+    ask = lambda decided: structured(answer_llm(), Answer, [SystemMessage(answer_system(decided)), HumanMessage(task)])
     a = ask(False)
-    sentences = a.sentences if a.found else []
+    sentences = a.sentences if a and a.found else []
     if not sentences and state.get("selected"):  # Decide owns the status: a refusal here is asked again without the refusal rule
-        sentences = ask(True).sentences
+        sentences = getattr(ask(True), "sentences", [])
     answer = [{"text": s.text, "citation_ids": [_id(i) for i in s.citation_ids]} for s in sentences]
     return {"answer": answer, "attempts": state["attempts"] + 1}
 

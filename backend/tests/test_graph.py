@@ -203,3 +203,26 @@ def test_ask_reports_each_stage_as_it_starts_and_returns_the_final_state():
     stages = []
     r = graph.ask(g.compile(), "q", "t1", stages.append)
     assert stages == ["understand"] and (r["status"], r["text"]) == ("answered", "ok")
+
+
+def test_output_cap_overflow_counts_as_nothing_found():
+    import openai
+
+    class Looping:  # a model that runs into MAX_OUTPUT_TOKENS without finishing its JSON
+        def with_structured_output(self, schema):
+            return self
+
+        def invoke(self, messages):
+            raise openai.LengthFinishReasonError(completion=type("C", (), {"usage": None})())
+
+    before = graph.LENGTH_FAILURES
+    assert graph.structured(Looping(), Answer, []) is None
+    assert graph.LENGTH_FAILURES == before + 1
+    original = graph.answer_llm
+    graph.answer_llm = lambda: Looping()
+    try:
+        state = {**_state([], [("a", "Пункт.", {"path": "p"})]), "question": "q", "feedback": "", "attempts": 0}
+        assert graph.decide(state) == {"selected": [], "clarification": None}
+        assert graph.generate({**state, "selected": ["a"]})["answer"] == []
+    finally:
+        graph.answer_llm = original

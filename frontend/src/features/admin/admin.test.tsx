@@ -123,3 +123,12 @@ test('a published version shows its whole text, searchable, with no diff', async
   await expect.poll(() => screen.queryByText('1. Утвердить Положение.')).toBeNull()
   expect(screen.getByText('7. Новый пункт.')).toBeInTheDocument()
 })
+
+test('the project page shows the setup, comparisons and what was tried', async () => {
+  renderApp('/admin/project')
+  expect(await screen.findByRole('heading', { level: 1, name: 'О проекте' }, LAZY)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'О проекте' })).toHaveAttribute('aria-current', 'page')
+  expect(screen.getByRole('list', { name: 'Качество ответа по моделям' })).toBeInTheDocument()
+  expect(screen.getAllByText('Qwen3-Embedding-8B (GPU Modal L40S)')).toHaveLength(1)
+  expect(screen.getByText('Что пробовали')).toBeInTheDocument()
+})

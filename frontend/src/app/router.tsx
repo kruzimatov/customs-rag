@@ -62,6 +62,7 @@ export const routes: RouteObject[] = [
                       { path: 'jobs', lazy: admin('JobsPage') },
                       { path: 'audit', lazy: admin('AuditPage') },
                       { path: 'usage', lazy: admin('UsagePage') },
+                      { path: 'project', lazy: admin('ProjectPage') },
                       { path: '*', element: <Navigate to="overview" replace /> },
                     ],
                   },
