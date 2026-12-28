@@ -35,7 +35,14 @@ export function StatusChart({ days }: { days: Day[] }) {
       </ul>
       <div className="relative" aria-hidden>
         <span className="text-muted-foreground absolute -top-1 left-0 text-[11px] tabular-nums">{max}</span>
-        <div className="border-border/70 flex h-44 items-end gap-0.5 border-b pt-4 pl-6 sm:gap-1">
+        <div className="border-border/70 relative flex h-44 items-end gap-0.5 border-b pt-4 pl-6 sm:gap-1">
+          <div className="pointer-events-none absolute top-4 right-0 bottom-0 left-6">
+            <div className="border-border/60 absolute inset-x-0 top-0 border-t border-dashed" />
+            <div className="border-border/60 absolute inset-x-0 top-1/2 border-t border-dashed" />
+            <span className="text-muted-foreground absolute top-1/2 -left-6 -translate-y-1/2 text-[11px] tabular-nums">
+              {Math.round(max / 2)}
+            </span>
+          </div>
           {days.map((d) => {
             const sum = total(d)
             return (

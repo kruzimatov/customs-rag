@@ -22,9 +22,15 @@ export function answerRuns(message: Pick<Message, 'sentences' | 'citations'>): A
   return runs
 }
 
+/** The пункт path without the act title, which acts with no chapters repeat as their first level. */
+function pathAfterTitle(c: Pick<Citation, 'act_title' | 'path'>): string {
+  const [first, ...rest] = c.path.split(' > ')
+  return first?.trim() === c.act_title.trim() ? rest.join(' > ') : c.path
+}
+
 /** Plain-text quote of a пункт for pasting into a document. */
 export function citationText(c: Citation): string {
-  return [c.act_title, c.path, c.text, c.source_url].join('\n\n')
+  return [c.act_title, pathAfterTitle(c), c.text, c.source_url].filter(Boolean).join('\n\n')
 }
 
 /** Plain-text answer with numbered sources, for pasting into a document. */
@@ -33,6 +39,8 @@ export function answerText(message: Pick<Message, 'text' | 'sentences' | 'citati
   const body = answerRuns(message)
     .map((r) => `${r.text} ${r.marks.map((n) => `[${n}]`).join('')}`.trim())
     .join(' ')
-  const sources = message.citations.map((c, i) => `[${i + 1}] ${c.act_title}, ${c.path}. ${c.source_url}`)
+  const sources = message.citations.map(
+    (c, i) => `[${i + 1}] ${[c.act_title, pathAfterTitle(c)].filter(Boolean).join(', ')}. ${c.source_url}`,
+  )
   return [body, ...sources].join('\n')
 }

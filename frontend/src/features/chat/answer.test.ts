@@ -39,3 +39,9 @@ test('answerText lists sources after the marked text', () => {
   const text = answerText({ text: '', citations: [a], sentences: [{ text: 'Один.', citation_ids: [a.id] }] })
   expect(text).toBe(`Один. [1]\n[1] ${a.act_title}, ${a.path}. ${a.source_url}`)
 })
+
+test('answerText does not repeat the act title when the path starts with it', () => {
+  const c = { ...a, act_title: 'О мерах', path: 'О мерах > п. 1' }
+  const text = answerText({ text: '', citations: [c], sentences: [{ text: 'Один.', citation_ids: [c.id] }] })
+  expect(text).toBe(`Один. [1]\n[1] О мерах, п. 1. ${c.source_url}`)
+})

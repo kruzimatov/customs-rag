@@ -151,11 +151,11 @@ export function DocumentsPage() {
                 </thead>
                 <tbody className="divide-y">
                   {shown.slice(0, limit).map((d) => (
-                    <tr key={d.lex_id} className="hover:bg-muted/40">
+                    <tr key={d.lex_id} className="hover:bg-muted/40 relative cursor-pointer">
                       <td className="max-w-md px-4 py-2.5">
                         <Link
                           to={`/admin/documents/${d.lex_id}`}
-                          className="focus-visible:ring-ring/50 line-clamp-2 rounded font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-2"
+                          className="focus-visible:ring-ring/50 line-clamp-2 rounded font-medium underline-offset-4 outline-none after:absolute after:inset-0 hover:underline focus-visible:ring-2"
                         >
                           {d.title}
                         </Link>

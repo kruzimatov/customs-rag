@@ -92,7 +92,7 @@
   /* admin charts: answer statuses, categorical slots 1-3 of the validated reference palette */
   --viz-answered: #2a78d6;
   --viz-clarification: #eb6834;
-  --viz-not-found: #1baf7a;
+  --viz-not-found: #9ca3af;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -143,7 +143,7 @@
   --warning: oklch(0.8 0.12 75);
   --viz-answered: #3987e5;
   --viz-clarification: #d95926;
-  --viz-not-found: #199e70;
+  --viz-not-found: #6b7280;
 }
 
 @layer base {

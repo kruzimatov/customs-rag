@@ -49,7 +49,13 @@ export function DocumentPage() {
             <span>
               {t('admin.documents.punkts')}: {doc.chunk_count}
             </span>
-            <span>{doc.searchable ? t('admin.detail.searchable') : t('admin.documents.hidden')}</span>
+            <span>
+              {doc.status === 'repealed'
+                ? t('admin.detail.repealedOut')
+                : doc.searchable
+                  ? t('admin.detail.searchable')
+                  : t('admin.documents.hidden')}
+            </span>
           </div>
         )}
         <div className="mt-2 flex flex-wrap gap-2">
