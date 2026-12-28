@@ -8,7 +8,7 @@ ROOT=/var/www/customs-rag
 release() {
   git -C "$ROOT/repo" checkout -q --detach "$1" &&
     "$ROOT/venv/bin/pip" install -q -r "$ROOT/app/requirements.txt" &&
-    PGPASSWORD=$(cat "$ROOT/.db-password") psql -h 127.0.0.1 -U customs_rag -d customs_rag -q -v ON_ERROR_STOP=1 \
+    PGPASSWORD=$(cat "$ROOT/.db-password") PGOPTIONS="-c client_min_messages=warning" psql -h 127.0.0.1 -U customs_rag -d customs_rag -q -v ON_ERROR_STOP=1 \
       -f "$ROOT/app/sql/app.sql" &&
     sudo systemctl restart customs-rag &&
     healthy
