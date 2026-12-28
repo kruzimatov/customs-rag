@@ -83,6 +83,8 @@ test('the admin panel is its own app: overview first, no chat history', async ()
   expect(screen.queryByRole('navigation', { name: 'История' })).toBeNull()
   expect(screen.getAllByRole('link', { name: 'Открыть чат' })[0]).toHaveAttribute('href', '/')
   expect(await screen.findByText('Как оформить ввоз дрона?')).toBeInTheDocument() // unanswered list
+  expect(screen.getByRole('heading', { name: 'Точность на тестовом наборе' })).toBeInTheDocument()
+  expect(screen.getByText('0.68')).toBeInTheDocument()
 })
 
 test('blocking a user asks first and is logged', async () => {

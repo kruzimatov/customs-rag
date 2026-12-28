@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { formatDateTime } from '@/shared/lib/format-date'
+import { formatDate, formatDateTime } from '@/shared/lib/format-date'
 import { cn } from '@/shared/lib/utils'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { type AuditRow, type Overview, useAudit, useOverview } from './api'
@@ -13,6 +13,17 @@ import { PageHeader } from './PageHeader'
 import { StatusChart } from './StatusChart'
 
 const PERIODS = [7, 30, 90] as const
+// Final test-split run, 3 Dec 2026 (backend/docs/RAG_RESEARCH.md R166). Live answers have no answer key, so accuracy
+// comes from this hand-labelled run; update these numbers only after a new full test run.
+const TEST_RUN = {
+  questions: 114,
+  f1: 0.68,
+  status: 84,
+  notFound: '15/15',
+  precision: 0.77,
+  recall: 0.65,
+  date: '2026-12-03',
+}
 const pct = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0)
 
 function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
@@ -149,6 +160,27 @@ function OverviewBody({ o, audit }: { o: Overview; audit?: AuditRow[] }) {
           hint={t('admin.overview.hidden', { count: o.hidden_documents })}
         />
       </div>
+
+      <Card title={t('admin.overview.accuracy')}>
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {(
+            [
+              ['f1', TEST_RUN.f1.toFixed(2)],
+              ['status', `${TEST_RUN.status}%`],
+              ['notFoundRight', TEST_RUN.notFound],
+              ['precisionRecall', `${TEST_RUN.precision.toFixed(2)} / ${TEST_RUN.recall.toFixed(2)}`],
+            ] as const
+          ).map(([key, value]) => (
+            <div key={key}>
+              <dt className="text-muted-foreground text-xs">{t(`admin.overview.test.${key}`)}</dt>
+              <dd className="text-xl font-semibold tracking-tight tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-muted-foreground text-xs">
+          {t('admin.overview.accuracyNote', { count: TEST_RUN.questions, date: formatDate(TEST_RUN.date) })}
+        </p>
+      </Card>
 
       <Card title={t('admin.overview.perDay')}>
         {o.questions === 0 ? (
